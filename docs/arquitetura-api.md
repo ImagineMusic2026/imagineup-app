@@ -7476,6 +7476,8 @@ Para ligar, na ordem:
 4. Trocar para `enforce` quando as builds antigas saírem de uso (as que não mandam o token passam a receber 403). Junto com o `enforce`, uma métrica de log sobre a linha `api` com o `code` `app_check_failed` e um alerta por taxa, ao canal de 31.4: com a atestação quebrada numa build, todo pedido do fã recebe 403, o alerta (b) de 31.4 só olha os 5xx, e o `GET /health`, que vem antes do App Check, segue 200 (seção 32, 32.16).
 5. Depois, ligar a exigência do App Check no console para o Firestore e o Storage (o perfil e a foto, que o app acessa direto) e, no painel, o reCAPTCHA Enterprise com o `enforceAppCheck` nas callables. Isso é do painel e de outra rodada.
 
+Andamento (30/11/2026): o passo 1 foi feito nos consoles, só com o App Attest no iPhone (sem o DeviceCheck, que pede outra chave `.p8`), sem exigir nada; o passo 2 está na seção 42, na branch `app-check`, e muda o fingerprint (build 0.1.2). A `api` segue em `off`.
+
 ### 27.6 `artists` fechado para o fã
 
 A regra deixava qualquer conta logada ler e listar as centrais publicadas (`where('status', '==', 'published')`). O app lê as centrais pela API desde o bloco 4, e nada no app lê `artists` direto; a leitura direta só servia para alguém com uma conta de fã gastar leituras do projeto num laço. Agora:
@@ -14019,3 +14021,107 @@ No Android do dono, em 28/11/2026, com o celular ligado ao PC por cabo (adb): um
 - No Android, a splash do `expo-splash-screen` segura o desenho da tela inteira (um `OnPreDrawListener` no conteúdo) até o `hideAsync`. O `onDisplay` do expo-image chega mesmo assim, porque avisa quando a imagem vai para a view, e não quando ela é desenhada; um gatilho que esperasse um quadro desenhado para tirar a splash nunca dispararia (41.1).
 - O mock do Reanimated tem o `interpolate` vazio (devolve `undefined`): o teste que confere um `transform` calculado troca o `interpolate` por uma conta em linha reta (`launch-splash.test.tsx`, 41.3).
 - No Android, a "Escala de animação de transição" das Opções do desenvolvedor em 0 conta como reduzir movimento, mesmo com o "Remover animações" da acessibilidade desligado. O React Native e o Reanimated leem o `transition_animation_scale`, e o app desliga a abertura e as outras animações. Antes de achar que uma animação sumiu num aparelho, conferir com `adb shell settings get global transition_animation_scale` (41.4).
+
+## 42. App Check no app: o token do aparelho
+
+Origem: a pergunta do dono de 29/11/2026 sobre a segurança do projeto, cujo retrato pôs o App Check desligado em primeiro lugar, e o plano de 30/11/2026, com as três decisões do dono: os aparelhos sem Google Play ou com root ficam de fora quando o `enforce` ligar; os passos dos consoles, feitos em 30/11/2026 no Chrome do dono, com o ok dele; e a 0.1.2 junta o App Check, o calendário e o patch do Expo. É o passo 2 de 27.5 e a etapa 3 do plano (42.9).
+
+Estado: construído em 30/11/2026 na branch `app-check` do app, a partir da `main` `f433e24`, depois do teste de viabilidade do mesmo dia (42.5). Conferido nos testes e no emulador Android, com a build de desenvolvimento do teste. Nada é exigido: a `api` segue em `off`, e o console não exige o App Check em nenhum serviço. O aviso de versão mínima, que o plano põe na mesma etapa, fica para um PR próprio (42.10).
+
+Trava: muda o fingerprint dos dois sistemas (os pacotes nativos, os plugins, o entitlement e o `.gitignore`), e só chega aos celulares na build 0.1.2 (etapa 4). Depois do merge, os EAS Updates da `main` só servem à 0.1.2: um conserto para os binários 0.1.1 (Android `a7c110e3a2ec0320a0794bf7dfe243a3c578bf96` e iOS `e78af876143c09a663c1762f9b9b8d5c5c6d445f`) sai de uma branch a partir do último commit da `main` antes do merge, com os dois fingerprints conferidos. Por isso, o merge fica para perto da build 0.1.2.
+
+### 42.1 Decisões
+
+1. **O React Native Firebase só para o token.** O `@react-native-firebase/app` e o `app-check` (27.2.0) pedem o atestado: o Play Integrity no Android e o App Attest no iPhone, sem o DeviceCheck, que pede outra chave `.p8`. O resto continua no SDK JS (decisão 2 do `CLAUDE.md`), que recebe o token por um `CustomProvider`: o login, o banco e as fotos passam a mandá-lo sozinhos. A API o recebe no cabeçalho `X-Firebase-AppCheck`, pelo interceptador do axios.
+2. **A depuração em desenvolvimento e nas builds internas (canal `preview`).** Elas não vêm da loja, e o Play Integrity e o App Attest as recusariam. Cada instalação tem o seu segredo, registrado no console (42.6).
+3. **Fora do Expo Go e dos emuladores.** O Expo Go não tem o módulo nativo (no Jest, o `isRunningInExpoGo()` também é verdadeiro), e os emuladores usam o projeto demo. Nos dois, o app segue como antes, sem o token. Os módulos (o nativo e o `firebase/app-check`, cujo build ESM não roda no Jest) só carregam dentro do `startAppCheck`.
+4. **Nada trava no app.** Sem o token, o pedido sai sem ele, e quem decide é o servidor (27.5). Cada pedido ao nativo espera até 5 s (`APP_CHECK_TOKEN_TIMEOUT_MS`); passado o prazo, o SDK JS segue com o token de erro dele, a API vai sem o cabeçalho, e o atestado continua no nativo, para depois. Depois de uma falha do nativo (o prazo ou o erro), o provedor falha na hora por 30 s (`APP_CHECK_FAILURE_COOLDOWN_MS`): com o nativo travado, cada chamada do login, do banco e da API esperaria o prazo de novo. A revogação da Apple espera o token só 2 s, dentro do prazo de 10 s dela. O nativo que falha ao ligar só avisa no log.
+5. **A renovação do SDK JS pede um token novo ao nativo** (`nativeTokenSource`). O SDK JS renova o token antes do fim, na metade da validade e mais 5 minutos, contados da emissão (`iat`) do próprio JWT, e o nativo devolve o token guardado enquanto ele vale. Com o mesmo token de volta, a renovação rodaria de novo na hora, sem parar (a revisão de 30/11/2026 achou 66 chamadas por segundo com um token guardado havia 40 minutos, 42.5). Por isso, o mesmo token de antes força a renovação no nativo, no máximo uma vez a cada 5 minutos (`APP_CHECK_FORCED_REFRESH_MIN_MS`, que segura também o relógio do aparelho adiantado); fora disso, o provedor falha, e o SDK JS espera (de 30 s a 16 min) com o token que tem, que ainda vale. A validade vem do `exp` do JWT (em base64url), porque o `getToken` do React Native Firebase só devolve o token; sem o `exp`, 15 minutos (com 5, a renovação rodaria na hora).
+6. **A versão e o sistema do app em cada pedido da API** (`X-App-Version` e `X-App-Platform`): no `monitor` (etapa 5), o log separa a build que deveria mandar o token das de antes, que chegam sem esses cabeçalhos. A versão é a do binário, pelo `expo-application` (módulo nativo novo na 0.1.2); sem ele (no Expo Go e nos binários de antes), a da config do JS, que um EAS Update pode trazer de uma versão mais nova com o mesmo nativo (a `version` fica fora do fingerprint, seção 39). O pacote só carrega quando o módulo nativo está no binário (42.5).
+7. **A revogação da Apple leva o token à mão.** Ela vai direto ao REST do Auth, por fora do SDK JS (39.4); com o cabeçalho, segue funcionando quando a exigência do App Check no login ligar (etapa 7).
+8. **Os arquivos do Firebase nativo nunca entram no repositório, que é público.** O `googleServicesFile` dos dois sistemas vem das variáveis de arquivo da EAS (42.7), e o `.gitignore` cobre os dois nomes. Sem elas, a config carrega (o CI e o `expo config` seguem), mas o prebuild para com o erro do React Native Firebase.
+9. **O servidor segue em `off`.** O `monitor` é a etapa 5, com a 0.1.2 nas lojas e o deploy das funções pelo dono. Esta etapa só põe a versão e o sistema no aviso do `monitor`.
+
+### 42.2 App
+
+| Recurso                                                          | Caminho                                                                                                                                        |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| O App Check: liga o nativo e o SDK JS e entrega o token          | `src/firebase/app-check.ts` (`startAppCheck`, `nativeTokenSource`, `getAppCheckToken`, `appCheckHeaders`, `usesDebugProvider` e `tokenExpiry`) |
+| Liga logo depois do `initializeApp`, antes do login e do banco   | `src/firebase/config.ts` (`getFirebaseApp`)                                                                                                    |
+| O token, a versão e o sistema em cada pedido da API              | `src/services/api/client.ts` (o interceptador)                                                                                                 |
+| A versão do binário                                              | `src/services/app-version.ts` (`currentAppVersion`)                                                                                            |
+| A revogação da Apple com o token                                 | `src/domains/auth/apple-account.ts` (`revokeAppleToken`)                                                                                       |
+| Os arquivos do Firebase, o App Attest e os plugins               | `app.config.ts`                                                                                                                                |
+| Os pacotes                                                       | `package.json`: o React Native Firebase 27.2.0, o `expo-build-properties` ~57.0.24 e o `expo-application` ~57.0.3                              |
+| O `firebase/app-check` e o React Native Firebase só no App Check | `eslint.config.js` (fora de `src/firebase`, o lint barra)                                                                                      |
+| Os dois arquivos fora do git                                     | `.gitignore`                                                                                                                                   |
+
+O `expo-build-properties` liga os frameworks dinâmicos no iPhone (`ios.useFrameworks: "dynamic"`): o React Native Firebase 27 só usa SPM no iOS, e a opção estática quebra o prebuild.
+
+### 42.3 Servidor
+
+- `functions/src/api/app-check.ts`: o `APP_VERSION_HEADER`, o `APP_PLATFORM_HEADER` e o `appClientOf`, que lê os dois cabeçalhos (sem os espaços das pontas, com até 32 caracteres, e `null` sem eles). O aviso do `monitor` ("api: pedido sem App Check válido") passa a levar `version` e `platform`, além do `problem` e da `route`; as builds de antes ficam com `null`.
+- O `APP_CHECK_MODE` continua `off`: publicar esta mudança não muda nada no ar.
+
+### 42.4 Testes
+
+- `src/firebase/__tests__/app-check.test.ts` (23): o provedor de depuração e o da loja, pelo `__DEV__` e pelo canal; a validade em base64url e a reserva; o Expo Go e os emuladores sem nada; o nativo ligado uma vez, com o token dele no `CustomProvider`, e a renovação que força o nativo; os pedidos por fora do SDK JS com o token, sem ele quando o atestado falha e com o prazo de espera; o nativo que falha ao ligar; o prazo de 5 s; a fonte do token do nativo (o mesmo token que força a renovação, o intervalo entre as forçadas, a forçada que devolve o mesmo token, o token que o nativo trocou sozinho e a espera depois da falha e do prazo); e as travas da build (as variáveis da EAS, o `.gitignore`, os plugins e o entitlement).
+- `src/services/__tests__/app-version.test.ts` (5): a versão do binário; a da config no Expo Go e no binário sem o módulo, sem carregar o pacote; e `null` sem as duas.
+- `src/services/api/__tests__/client.test.ts` (mais 4): o `X-Firebase-AppCheck` com o token e sem ele, e a versão e o sistema, até sem sessão.
+- `src/domains/auth/__tests__/apple-account.test.ts` (mais 2): a revogação com o token, esperando por ele só 2 s, e a sessão que troca durante a espera.
+- `functions/src/api/app-check.test.ts` (mais 3) e `functions/src/api/index.test.ts` (mais 1, e o aviso do `monitor` com `version` e `platform` em `null`).
+- Em 30/11/2026: o app com 230 suítes e 4.368 testes, as funções com 78 arquivos e 3.007 testes (4 pulados), e os tipos e o lint limpos.
+- **Jest numa worktree no Windows:** dentro de `.claude\worktrees`, o `testPathIgnorePatterns` com `<rootDir>` não casa (o `\.` da pasta vira o ponto do regex), e o `npm test` pega também os testes das funções (vitest) e os de regras. Ali, rode `npx jest --roots src`; num clone normal e no CI, nada muda.
+
+### 42.5 Conferência
+
+- **O teste de viabilidade** (30/11/2026), na branch `app-check-teste` de um clone limpo. As builds de desenvolvimento da EAS para Android (`44d8a1a5`) e para o simulador do iOS (`90a2c6e3`) concluíram: o iOS compilou com os frameworks dinâmicos, o maior risco do caminho. No emulador Android:
+  - o Firebase recusou o pedido (403 "App attestation failed") até o registro do token de depuração; depois dele, o token veio na primeira tentativa;
+  - o SDK JS recebeu o mesmo token pelo `CustomProvider`;
+  - o `verifyToken` do firebase-admin aceitou o token (o app Android, o `aud` com o número e o id do projeto, 60 minutos) e recusou uma cópia adulterada, pela assinatura;
+  - o app abriu normal na 1k.
+- **O código desta branch**, no mesmo emulador e na mesma build, que não tem o `expo-application`. Um trecho temporário no `_layout`, fora do commit, mostrou os cabeçalhos de um `GET /health` sem ir à rede: o pedido levou o token (946 caracteres, aceito pelo firebase-admin), a versão da config (`0.1.1`, porque a build não tem o módulo) e `android`. A 1k abriu sem erro no log.
+- **O pacote sem o módulo nativo:** na primeira rodada, o `expo-application` carregado num binário sem o módulo deu "Cannot find native module 'ExpoApplication'" no log de erro, mesmo com o `catch`: o React Native reporta o módulo que lança ao carregar. Desde então, o `currentAppVersion` só carrega o pacote quando o `requireOptionalNativeModule` acha o módulo.
+- **A revisão independente** (30/11/2026) achou o laço da renovação (42.1, decisão 5) e a espera longa com o nativo lento (decisão 4). Conferido sem rede, com a renovação de verdade do SDK JS (`@firebase/app-check`) e o código da branch: antes, 66 chamadas ao provedor por segundo com um token guardado havia 40 minutos; depois, 2 chamadas (uma renovação forçada) nesse caso, 1 com o token novo, 1 com o token sem `exp` e 3 com o relógio 40 minutos adiantado, que depois espera.
+- **Ambiente:** o emulador de sempre tinha 6 GB e 315 MB livres, menos que o APK de 346 MB, e o teste usou um emulador à parte, o `ImagineUP_AppCheck` (10 GB, a mesma imagem do Android 36.1). A build de desenvolvimento tem o pacote do app da loja com outra assinatura: não instala no celular que tem o app da loja. Sem o `.env`, a worktree roda o app nas fixtures, sem o Firebase, e o App Check nem liga; para conferir, copie o `.env` local, que fica fora do git.
+- **Falta o iPhone**, que precisa de um aparelho registrado na build de desenvolvimento (`eas device:create`) ou do TestFlight da 0.1.2.
+
+### 42.6 Tokens de depuração
+
+- O provedor de depuração imprime o segredo da instalação: no Android, no logcat ("Enter this debug secret into the allow list in the Firebase Console for your project"); no iPhone, no console do Xcode. Num emulador novo, que escreve muito no log, a linha se perde; o segredo fica nas `shared_prefs` do app (`com.google.firebase.appcheck.debug.store.*`), que a build de desenvolvimento deixa ler pelo `adb shell run-as br.com.imaginegroup.imagineup`.
+- O registro: no console do Firebase, em App Check, na aba Apps, no menu do app e em "Gerenciar tokens de depuração"; ou pela API (`POST https://firebaseappcheck.googleapis.com/v1/projects/1086341207703/apps/<appId>/debugTokens`), com uma conta que tenha o papel no projeto (a conta da CLI do gcloud desta máquina tem).
+- Depois de 3 recusas, o SDK do Android responde "Too many attempts" e espera: registrar o token e reabrir o app zera a espera.
+- O segredo nunca entra no repositório. Apague o token quando o aparelho sair dos testes. Registrado em 30/11/2026: "Teste de viabilidade no emulador, 30/11/2026", no app Android, para o emulador `ImagineUP_AppCheck`.
+
+### 42.7 Os arquivos do Firebase nativo
+
+- O `google-services.json` e o `GoogleService-Info.plist` vêm das variáveis de arquivo da EAS `GOOGLE_SERVICES_JSON` e `GOOGLE_SERVICE_INFO_PLIST`, com a visibilidade "secret". Em 30/11/2026, elas existem só no ambiente `development`: antes da build 0.1.2, faltam as do `production` (e as do `preview`, se houver build interna), com o ok do dono.
+- Na máquina, as duas variáveis apontam para cópias fora do repositório, baixadas do console do Firebase (Configurações do projeto, Seus apps).
+
+### 42.8 A build 0.1.2
+
+- **De um clone normal, nunca de uma worktree.** Na worktree, o `.git` é um arquivo que aponta para fora; na EAS, a pasta `android` gerada passa a contar como projeto "bare", e a build para no `CONFIGURE_EXPO_UPDATES` com "Runtime version mismatch".
+- **Com os arquivos do Firebase na máquina.** O fingerprint conta o conteúdo do arquivo de fora (`expoConfigExternalFile`): sem as duas variáveis apontando para cópias de mesmo conteúdo, o fingerprint local sai diferente do da EAS, com o mesmo erro. Exporte as duas antes do `eas build` e do `fingerprint:generate`.
+- **O `eas update` também precisa das duas variáveis.** O runtime do update é o fingerprint local: sem as cópias de mesmo conteúdo, o update sai para um runtime que nenhum binário 0.1.2 tem, e não chega a ninguém. O `fingerprint:generate` de antes de cada update de produção pega o erro, desde que rode com as variáveis.
+- **O primeiro build iOS com o App Attest roda interativo**, no terminal do dono: ele sincroniza a capacidade App Attest no App ID e gera o perfil novo, como o primeiro com a Apple (39.11). Nunca pelo `testflight-ios.yml`.
+- **A versão** sobe para 0.1.2 no `app.config.ts` (fora do fingerprint), e junto vão o calendário, cujo modo segue com o dono, e o patch do Expo.
+
+### 42.9 As etapas do plano (30/11/2026)
+
+| #   | Etapa                                                                                                                                        | Estado                                      |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| 1   | Teste de viabilidade                                                                                                                         | feito em 30/11/2026 (42.5)                  |
+| 2   | Consoles: o Play Integrity ligado ao projeto do Cloud; os 3 SHA-256 da assinatura do Google Play e o Team ID; os dois provedores, sem exigir | feito em 30/11/2026                         |
+| 3   | Código: o App Check no Firebase e na API, fora do Expo Go e dos testes; o aviso de versão mínima; os testes e esta seção                     | o App Check, nesta seção; o aviso, em 42.10 |
+| 4   | Build 0.1.2, com o calendário e o patch do Expo                                                                                              | depois do merge                             |
+| 5   | `APP_CHECK_MODE = 'monitor'`, com o deploy do dono, até os pedidos sem token serem só das builds de antes                                    | com a 0.1.2 nas lojas                       |
+| 6   | `enforce`, com a métrica de log e o alerta de 27.5                                                                                           | quando as builds de antes saírem de uso     |
+| 7   | Exigir no console, um de cada vez: o Firestore, o Storage e o Authentication (este ainda em prévia)                                          | depois                                      |
+| 8   | Painel: o reCAPTCHA Enterprise e a exigência nas callables                                                                                   | outra rodada                                |
+
+### 42.10 O que fica para depois
+
+- **O aviso de versão mínima** ("Atualize o app", com o link da loja), da etapa 3: num PR só de JS, que também sai por EAS Update para os binários 0.1.1, de uma branch a partir da `main` de antes deste merge. Precisa estar no ar antes do `enforce`, e usa o `currentAppVersion`.
+- As variáveis de arquivo da EAS do `production` (42.7).
+- A conferência no iPhone.
+- Apagar o emulador `ImagineUP_AppCheck` e o token de depuração dele quando não servirem mais.

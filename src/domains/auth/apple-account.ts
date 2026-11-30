@@ -2,9 +2,10 @@ import type { User } from 'firebase/auth';
 
 import { firebaseEmulatorHost, firebaseEnv } from '@/config/env';
 import { getFirebaseAuth } from '@/firebase';
+import { appCheckHeaders } from '@/firebase/app-check';
 import { storage, StorageKeys } from '@/storage/storage';
 
-import { APPLE_REVOKE_TIMEOUT_MS, IOS_BUNDLE_ID } from './consts';
+import { APPLE_REVOKE_APP_CHECK_WAIT_MS, APPLE_REVOKE_TIMEOUT_MS, IOS_BUNDLE_ID } from './consts';
 
 // A Apple na conta, sem React e sem o `api.ts` (que importa este arquivo):
 // quem a conta tem na Apple, o nome que a Apple manda uma vez e a revogação do
@@ -101,11 +102,21 @@ export async function revokeAppleToken(authorizationCode: string, user: User): P
     async (signal) => {
       const idToken = await user.getIdToken(); // o da reautenticação recém-feita
       if (!isCurrent()) return false;
+      // O pedido vai direto ao Auth, por fora do SDK JS: o token do aparelho
+      // vai à mão, para a revogação seguir com a exigência do App Check no
+      // login ligada (etapa 7 de 42.9). A espera é curta, e a sessão é
+      // conferida de novo depois dela.
+      const deviceHeaders = await appCheckHeaders(APPLE_REVOKE_APP_CHECK_WAIT_MS);
+      if (!isCurrent()) return false;
       const response = await fetch(
         `${REVOKE_TOKEN_URL}?key=${encodeURIComponent(firebaseApiKey)}`,
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-Ios-Bundle-Identifier': IOS_BUNDLE_ID },
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Ios-Bundle-Identifier': IOS_BUNDLE_ID,
+            ...deviceHeaders,
+          },
           body: JSON.stringify({
             providerId: APPLE_PROVIDER_ID,
             tokenType: 'CODE',

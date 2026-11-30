@@ -45,13 +45,23 @@ const restrictedImports = {
 
 // O SDK do Storage só em src/firebase (bloco 9): importado por um api.ts, o
 // build ESM dele quebraria no Jest quase toda suíte, que só mocka o @/firebase.
-const storageImport = {
-  name: 'firebase/storage',
-  message: 'Use @/firebase: fora dele, o Jest quebra.',
-};
+// O mesmo vale para o App Check do SDK JS, e o React Native Firebase não roda
+// no Expo Go (seção 42): os dois só em src/firebase/app-check.ts.
+const firebaseOnlyImports = [
+  { name: 'firebase/storage', message: 'Use @/firebase: fora dele, o Jest quebra.' },
+  { name: 'firebase/app-check', message: 'Use @/firebase/app-check: fora dele, o Jest quebra.' },
+  {
+    name: '@react-native-firebase/app',
+    message: 'Use @/firebase/app-check: o Expo Go não tem o módulo nativo.',
+  },
+  {
+    name: '@react-native-firebase/app-check',
+    message: 'Use @/firebase/app-check: o Expo Go não tem o módulo nativo.',
+  },
+];
 const restrictedWithStorage = {
   ...restrictedImports,
-  paths: [...restrictedImports.paths, storageImport],
+  paths: [...restrictedImports.paths, ...firebaseOnlyImports],
 };
 
 module.exports = defineConfig([

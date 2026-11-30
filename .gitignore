@@ -66,3 +66,9 @@ serviceAccountKey*.json
 # generated native folders
 /ios
 /android
+
+# Arquivos do Firebase nativo (App Check, seção 42 de docs/arquitetura-api.md):
+# vêm das variáveis de arquivo da EAS e, na máquina, de fora do repositório,
+# que é público. Nunca entram no git.
+google-services.json
+GoogleService-Info.plist
