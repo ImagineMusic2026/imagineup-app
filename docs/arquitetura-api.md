@@ -10079,7 +10079,7 @@ Cada etapa do plano de construção acrescenta aqui o ponto em que o código dec
 
 Origem: o estudo de consumo e custo de 30/11/2026, só de leitura, que fica fora do repositório (seções 1.5, 5 e 6). Cada pedido de fã à `api` deixa uns 4,1 KB de log, em quatro entradas, e a linha `acesso` é guardada duas vezes. Hoje tudo cabe nos 50 GiB grátis do projeto, mas, com 10 mil fãs ativos por dia, os logs da `api` passam deles. O pedido do mesmo dia: levar o log por pedido para perto de 1 KB, com o registro de acesso inteiro no bucket `registros-de-acesso`, por 184 dias.
 
-Estado: construído em 30/11/2026 na branch `logs-por-pedido`, a partir da `main` `b8bb8f6`. Nada foi aplicado na produção. A linha `api` nova entra com o deploy da `api`, e as duas exclusões entram pelo `gcloud`. Cada passo de 31.15.5 espera o ok do dono.
+Estado: construído em 30/11/2026 na branch `logs-por-pedido`, a partir da `main` `b8bb8f6` (PR #123). Nada foi aplicado na produção. A linha `api` nova entra com o deploy da `api`, e as duas exclusões entram pelo `gcloud`. Cada passo de 31.15.5 espera o ok do dono.
 
 Trava: só o servidor e a configuração dos logs. Nada muda no app, no fingerprint, no que a `api` responde, nas regras, nos índices nem nas outras funções.
 
