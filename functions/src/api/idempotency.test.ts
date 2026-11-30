@@ -187,6 +187,7 @@ function deps(db: Firestore, random: () => number): ResolvedDeps {
     files: MISSING_FAN_PHOTO_FILES,
     rateLimiter: null,
     appCheck: { mode: 'off', verify: vi.fn() },
+    minimumVersion: async () => ({ android: null, ios: null }),
   };
 }
 

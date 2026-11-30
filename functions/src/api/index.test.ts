@@ -1867,6 +1867,108 @@ describe('rota de saúde: o GET /health (32.2)', () => {
   });
 });
 
+describe('a versão mínima do app: o GET /app/version (seção 43)', () => {
+  const untouchable = new Proxy(
+    {},
+    {
+      get() {
+        throw new Error('usou o Firestore');
+      },
+    },
+  ) as Firestore;
+
+  it('200 com a versão de cada sistema e no-store, sem login, com o App Check exigido, sem o ritmo e sem as linhas', async () => {
+    const verifyIdToken = vi.fn();
+    const verify = vi.fn();
+    // Um limitador sem ficha nenhuma: qualquer pedido que passasse por ele seria 429.
+    const rateLimiter = { take: vi.fn(() => 60) };
+    const minimumVersion = vi.fn(async () => ({ android: '0.1.2', ios: null }));
+    const handler = createApiHandler({
+      db: untouchable,
+      auth: { verifyIdToken },
+      now: () => NOW,
+      appCheck: { mode: 'enforce', verify },
+      rateLimiter,
+      minimumVersion,
+    });
+    const { res, sent } = response();
+    await handler(request('GET', '/app/version', { headers: { Authorization: '' } }), res);
+
+    expect(sent).toEqual({
+      status: 200,
+      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+      body: { minimumVersion: { android: '0.1.2', ios: null } },
+    });
+    expect(verifyIdToken).not.toHaveBeenCalled();
+    expect(verify).not.toHaveBeenCalled();
+    expect(rateLimiter.take).not.toHaveBeenCalled();
+    // Nem a linha `acesso` nem a `api`: o app pergunta a cada abertura.
+    expect(logger.info).not.toHaveBeenCalled();
+    expect(logger.warn).not.toHaveBeenCalled();
+    expect(logger.error).not.toHaveBeenCalled();
+  });
+
+  it('sem a fonte trocada, lê o config/app do Firestore', async () => {
+    const get = vi.fn(async () => ({ data: () => ({ minimumVersion: { ios: '0.1.2' } }) }));
+    const doc = vi.fn(() => ({ get }));
+    const handler = createApiHandler({
+      db: { doc } as unknown as Firestore,
+      auth: { verifyIdToken: vi.fn() },
+      now: () => NOW,
+    });
+    const { res, sent } = response();
+    await handler(request('GET', '/app/version'), res);
+
+    expect(doc).toHaveBeenCalledWith('config/app');
+    expect(sent.body).toEqual({ minimumVersion: { android: null, ios: '0.1.2' } });
+  });
+
+  it('a leitura que falha é 503 unavailable, com o Retry-After e o aviso no log', async () => {
+    const handler = createApiHandler({
+      db: untouchable,
+      auth: { verifyIdToken: vi.fn() },
+      now: () => NOW,
+      minimumVersion: vi.fn(async () => {
+        throw new Error('deadline-exceeded');
+      }),
+    });
+    const { res, sent } = response();
+    await handler(request('GET', '/app/version'), res);
+
+    expect(sent.status).toBe(503);
+    expect(sent.headers['Retry-After']).toBe('30');
+    expect(sent.body).toMatchObject({ code: 'unavailable' });
+    expect(logger.warn).toHaveBeenCalledWith('api: versão mínima do app indisponível', {
+      error: 'Error: deadline-exceeded',
+    });
+  });
+
+  it('só o GET com o caminho exato: o POST e os caminhos parecidos dão 404 not_found', async () => {
+    const minimumVersion = vi.fn();
+    const handler = createApiHandler({
+      db: untouchable,
+      auth: { verifyIdToken: vi.fn() },
+      now: () => NOW,
+      minimumVersion,
+    });
+    for (const [method, path] of [
+      ['POST', '/app/version'],
+      ['GET', '/app/version/'],
+      ['GET', '/app/versions'],
+    ]) {
+      const { res, sent } = response();
+      await handler(request(method, path), res);
+      expect(sent.status).toBe(404);
+      expect(sent.body).toMatchObject({ code: 'not_found' });
+    }
+    expect(minimumVersion).not.toHaveBeenCalled();
+  });
+
+  it('fica fora da API_ROUTES: nenhuma rota da tabela começa com /app', () => {
+    expect(API_ROUTES.filter((route) => route.pattern.startsWith('/app'))).toEqual([]);
+  });
+});
+
 describe('fã-clube gerido pelo fã (seção 34)', () => {
   const thrower = (error: unknown): ApiRoute[] => [
     {

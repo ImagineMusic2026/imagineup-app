@@ -1878,6 +1878,12 @@
     "spoken": "{{points}} pontos",
     "spokenOne": "{{points}} ponto"
   },
+  "appUpdate": {
+    "title": "Atualize o ImagineUP",
+    "message": "Esta versão do app não é mais aceita. Atualize pela loja para continuar acompanhando seus artistas.",
+    "installed": "Você está na versão {{version}}.",
+    "action": "Atualizar o app"
+  },
   "suspension": {
     "short": "Sua conta está suspensa. Fale com a equipe do ImagineUP.",
     "title": "Sua conta está suspensa",
