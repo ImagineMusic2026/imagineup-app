@@ -414,7 +414,8 @@ describe('home (1b): o check-in diário', () => {
   const PENDING_ICON = 'Check-in de hoje por fazer, vale 5 pontos';
   const DONE_ICON = 'Check-in de hoje feito. 5 dias seguidos.';
   const OPEN = 'Check-in diário. 4 dias seguidos. Termina em 4 horas.';
-  const DONE_FOOTER = 'Check-in de hoje feito. Rendeu 5 pontos. Amanhã vale 6 pontos.';
+  const DONE_TRACK =
+    'Dia 5 de 7. Check-in de hoje feito. Rendeu 5 pontos. Amanhã vale 6 pontos. O dia 7 vale 15 pontos.';
   const ACTION = 'Fazer check-in, vale 5 pontos';
   const hidden = { includeHiddenElements: true } as const;
 
@@ -599,7 +600,7 @@ describe('home (1b): o check-in diário', () => {
     fireEvent.press(await screen.findByRole('button', { name: PENDING_ICON }));
     fireEvent.press(await screen.findByRole('button', { name: ACTION }));
 
-    expect(await screen.findByLabelText(DONE_FOOTER)).toBeTruthy();
+    expect(await screen.findByRole('progressbar', { name: DONE_TRACK })).toBeTruthy();
     expect(screen.queryByRole('button', { name: ACTION })).toBeNull();
     expect(screen.queryByRole('header', { name: OPEN })).toBeNull();
     expect(screen.getByRole('button', { name: DONE_ICON })).toBeTruthy();

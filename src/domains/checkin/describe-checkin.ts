@@ -111,43 +111,67 @@ export function checkinSummary(state: CheckinState, now: Date): string {
 }
 
 /**
- * - `done`: dia do ciclo já feito (lima cheio, com o check);
+ * - `done`: dia do ciclo já feito;
  * - `today`: o dia do check-in de hoje, ainda por fazer;
+ * - `tomorrow`: a próxima recompensa, depois de fazer o check-in de hoje;
  * - `upcoming`: os dias seguintes.
  */
-export type CheckinCellStatus = 'done' | 'today' | 'upcoming';
+export type CheckinCellStatus = 'done' | 'today' | 'tomorrow' | 'upcoming';
 
 /** Um dia da trilha do ciclo. */
 export interface CheckinCell {
-  /** O lugar no ciclo, de 1 a `cycle.length`. */
+  /** A posição na trilha. A prévia do próximo ciclo vem depois do último dia. */
   day: number;
   status: CheckinCellStatus;
-  /** "+5": quanto o dia vale. */
-  value: string;
-  /** "Hoje" ou "Dia 5", embaixo da célula. */
+  /** "+5": quanto vale. Dias anteriores feitos não têm valor no histórico da API. */
+  value: string | null;
+  /** "Hoje", "Amanhã" ou "Dia 5". */
   label: string;
 }
 
 /**
- * A trilha do ciclo, uma célula por valor que o servidor mandou (a
- * quantidade e os valores são do painel): os dias antes do `cycleDay` feitos,
- * o `cycleDay` como hoje e os seguintes por vir. Com o check-in de hoje
- * feito, o `cycleDay` também entra nos feitos (o card ainda está na tela
- * enquanto encolhe).
+ * Uma célula por valor que o servidor mandou. Depois de fazer o de hoje,
+ * destaca a recompensa de amanhã, inclusive quando abre o próximo ciclo.
  */
 export function checkinCells(state: CheckinState): CheckinCell[] {
-  const doneThrough = state.checkedInToday ? state.cycleDay : state.cycleDay - 1;
-  return state.cycle.map((points, index) => {
+  const cells = state.cycle.map<CheckinCell>((points, index) => {
     const day = index + 1;
-    const status: CheckinCellStatus =
-      day <= doneThrough ? 'done' : day === state.cycleDay ? 'today' : 'upcoming';
+    if (day < state.cycleDay) {
+      return { day, status: 'done', value: null, label: t('checkin.day', { day }) };
+    }
+    if (day === state.cycleDay) {
+      return {
+        day,
+        status: state.checkedInToday ? 'done' : 'today',
+        value: formatPointsDelta(state.todayPoints),
+        label: t('checkin.today'),
+      };
+    }
+    if (state.checkedInToday && day === state.cycleDay + 1) {
+      return {
+        day,
+        status: 'tomorrow',
+        value: formatPointsDelta(points),
+        label: t('checkin.tomorrow'),
+      };
+    }
     return {
       day,
-      status,
+      status: 'upcoming',
       value: formatPointsDelta(points),
-      label: status === 'today' ? t('checkin.today') : t('checkin.day', { day }),
+      label: t('checkin.day', { day }),
     };
   });
+
+  if (cells.length > 0 && state.checkedInToday && state.cycleDay === cells.length) {
+    cells.push({
+      day: cells.length + 1,
+      status: 'tomorrow',
+      value: formatPointsDelta(nextCheckinPoints(state)),
+      label: t('checkin.tomorrow'),
+    });
+  }
+  return cells;
 }
 
 /** Os dias do ciclo já feitos, para o valor da trilha lida como progresso. */
@@ -157,18 +181,19 @@ export function doneCycleDays(state: CheckinState): number {
 }
 
 /**
- * A trilha inteira num rótulo só: "Dia 5 de 7. O check-in de hoje vale 5
- * pontos. O dia 7 vale 15 pontos." No último dia, sem a última frase.
+ * A trilha inteira num rótulo só. Depois do toque, confirma o check-in e
+ * indica quanto vale amanhã. Se amanhã for o último dia, não repete seu valor.
  */
 export function trackLabel(state: CheckinState): string {
   const total = state.cycle.length;
-  const label = t('checkin.track.label', {
-    day: state.cycleDay,
-    total,
-    points: formatPointsSpoken(state.todayPoints),
-  });
+  const position = t('checkin.track.position', { day: state.cycleDay, total });
+  const status = state.checkedInToday
+    ? completedTrackMessage(state)
+    : t('checkin.track.today', { points: formatPointsSpoken(state.todayPoints) });
   const last = state.cycle[total - 1] ?? 0;
-  if (state.cycleDay >= total || last <= 0) return label;
+  const describedThrough = state.cycleDay + (state.checkedInToday ? 1 : 0);
+  const label = `${position} ${status}`;
+  if (describedThrough >= total || last <= 0) return label;
   return `${label} ${t('checkin.track.last', { total, points: formatPointsSpoken(last) })}`;
 }
 
@@ -194,40 +219,8 @@ export function nextCheckinPoints(state: CheckinState): number {
   return state.cycle[state.cycleDay % total] ?? 0;
 }
 
-/** Um texto com o valor no meio, em pedaços, para o valor sair em lima. */
-export interface PointsText {
-  before: string;
-  /** "+6". */
-  points: string;
-  after: string;
-}
-
-function pointsText(key: 'checkin.done.earned' | 'checkin.done.next', points: number): PointsText {
-  const [before = '', after = ''] = t(key).split('{{points}}');
-  return { before, points: formatPointsDelta(points), after };
-}
-
-/**
- * A linha de baixo do "Check-in de hoje feito", no pé do card: quanto o de
- * hoje rendeu ("+5 hoje") e quanto vale o de amanhã ("Amanhã vale +6"), cada
- * um só quando vale mais que 0 (o ciclo com 0 num dia).
- */
-export function doneMeta(state: CheckinState): {
-  earned: PointsText | null;
-  next: PointsText | null;
-} {
-  const next = nextCheckinPoints(state);
-  return {
-    earned: state.todayPoints > 0 ? pointsText('checkin.done.earned', state.todayPoints) : null,
-    next: next > 0 ? pointsText('checkin.done.next', next) : null,
-  };
-}
-
-/**
- * O pé do card com o de hoje feito num rótulo só: "Check-in de hoje feito.
- * Rendeu 5 pontos. Amanhã vale 6 pontos."
- */
-export function doneFooterLabel(state: CheckinState): string {
+/** Confirmação e recompensas lidas com a trilha, sem uma faixa separada no card. */
+function completedTrackMessage(state: CheckinState): string {
   const parts = [t('checkin.done.todaySpoken')];
   if (state.todayPoints > 0) {
     parts.push(t('checkin.done.earnedSpoken', { points: formatPointsSpoken(state.todayPoints) }));

@@ -41,7 +41,7 @@ function HomeListHeader({ focused }: { focused: boolean }) {
     <View>
       <HomeHeader accessory={<CheckinHeaderButton panel={checkin} active={focused} />} />
       <SuspendedNotice style={styles.suspended} />
-      <CheckinSection panel={checkin} />
+      <CheckinSection panel={checkin} focused={focused} />
       <DailyMissionSection celebrate={focused} style={styles.mission} />
       <CentralsSection />
       {/* "Dos seus fã-clubes" (seção 34): só depois da trava e só com publicação. */}

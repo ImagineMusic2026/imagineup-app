@@ -37,7 +37,7 @@ export const motion = {
     contentIn: 280,
     contentOut: 160,
     rise: 12,
-    // Aberto, a troca de altura do conteúdo (o botão que vira o pé do "feito").
+    // Aberto, a troca de altura do conteúdo (o botão do check-in, que sai com o de hoje feito).
     resize: 250,
   },
   // A abertura da marca (`LaunchSplash`), por cima da splash nativa: a espera

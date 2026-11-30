@@ -102,10 +102,11 @@ const server = () => new ApiError('server', 'caiu', 503);
 /** O ícone do calendário, com o de hoje por fazer e feito. */
 const PENDING_ICON = 'Check-in de hoje por fazer, vale 5 pontos';
 const DONE_ICON = 'Check-in de hoje feito. 5 dias seguidos.';
-/** O topo do card, por fazer e feito, e o pé do "feito". */
+/** O topo do card, por fazer e feito, e a trilha após o check-in. */
 const OPEN = 'Check-in diário. 4 dias seguidos. Termina em 4 horas.';
 const DONE_HEADER = 'Check-in diário. 5 dias seguidos.';
-const DONE_FOOTER = 'Check-in de hoje feito. Rendeu 5 pontos. Amanhã vale 6 pontos.';
+const DONE_TRACK =
+  'Dia 5 de 7. Check-in de hoje feito. Rendeu 5 pontos. Amanhã vale 6 pontos. O dia 7 vale 15 pontos.';
 const ACTION = 'Fazer check-in, vale 5 pontos';
 
 /** Promessa que o teste resolve quando quiser. */
@@ -317,7 +318,7 @@ describe('check-in da Início: o que aparece', () => {
     expect(shouldPersistQuery(query, true)).toBe(false);
   });
 
-  it('com o check-in de hoje já feito, o ícone sem a bolinha, e o card abre com o pé do "feito", sem botão', async () => {
+  it('com o check-in de hoje já feito, o ícone perde a bolinha e o card abre com a trilha marcada e sem botão', async () => {
     mockDataSource = 'api';
     get.mockResolvedValue({ data: DONE });
     render(<CheckinHome />, { wrapper });
@@ -328,13 +329,13 @@ describe('check-in da Início: o que aparece', () => {
 
     fireEvent.press(icon);
     expect(screen.getByRole('header', { name: DONE_HEADER })).toBeTruthy();
-    expect(screen.getByLabelText(DONE_FOOTER)).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: DONE_TRACK })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Fazer check-in/ })).toBeNull();
     expect(announcements()).toEqual([]);
     expect(jest.mocked(haptics.trigger).mock.calls).toEqual([['selection']]);
     // Aberto sem o toque do check-in, fica: o fechar sozinho é só depois dele.
     act(() => jest.advanceTimersByTime(CLOSE_AFTER_CHECKIN_MS * 2));
-    expect(screen.getByLabelText(DONE_FOOTER)).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: DONE_TRACK })).toBeTruthy();
   });
 
   it('com a chave desligada, nada aparece, nada é anunciado e nada vibra', async () => {
@@ -490,8 +491,8 @@ describe('check-in da Início: o toque', () => {
     render(<CheckinHome />, { wrapper });
     fireEvent.press(await openAction());
 
-    // O pé do "feito" toma o lugar do botão, e o dia de hoje entra na trilha como feito.
-    expect(await screen.findByLabelText(DONE_FOOTER)).toBeTruthy();
+    // O botão sai e o dia de hoje entra na trilha como feito.
+    expect(await screen.findByRole('progressbar', { name: DONE_TRACK })).toBeTruthy();
     expect(screen.getByRole('header', { name: DONE_HEADER })).toBeTruthy();
     expect(screen.queryByRole('button', { name: ACTION })).toBeNull();
     expect(screen.getByTestId('checkin-points', hidden)).toHaveTextContent('+5');
@@ -517,7 +518,7 @@ describe('check-in da Início: o toque', () => {
     // o leitor de tela ligado, o card não fecha (o caso seguinte).
     act(() => jest.advanceTimersByTime(CLOSE_AFTER_CHECKIN_MS));
     expect(screen.queryByTestId('checkin-points', hidden)).toBeNull();
-    expect(screen.queryByLabelText(DONE_FOOTER)).toBeNull();
+    expect(screen.queryByRole('progressbar', { name: DONE_TRACK })).toBeNull();
     expect(screen.getByTestId('checkin-panel', hidden)).toHaveProp('pointerEvents', 'none');
     const icon = screen.getByRole('button', { name: DONE_ICON });
     expect(icon).toHaveProp('accessibilityState', expect.objectContaining({ expanded: false }));
@@ -525,7 +526,7 @@ describe('check-in da Início: o toque', () => {
 
     // O toque no ícone abre de novo, com a sequência, o que rendeu e o valor de amanhã.
     fireEvent.press(icon);
-    expect(screen.getByLabelText(DONE_FOOTER)).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: DONE_TRACK })).toBeTruthy();
     expect(screen.getByRole('header', { name: DONE_HEADER })).toBeTruthy();
   });
 
@@ -535,32 +536,32 @@ describe('check-in da Início: o toque', () => {
     render(<CheckinHome />, { wrapper });
     fireEvent.press(await openAction());
 
-    expect(await screen.findByLabelText(DONE_FOOTER)).toBeTruthy();
+    expect(await screen.findByRole('progressbar', { name: DONE_TRACK })).toBeTruthy();
     await waitFor(() =>
       expect(announcements()).toEqual([
         ['Check-in feito. 5 dias seguidos. Mais 5 pontos.', { queue: true }],
       ]),
     );
     act(() => jest.advanceTimersByTime(CLOSE_AFTER_CHECKIN_MS * 2));
-    expect(screen.getByLabelText(DONE_FOOTER)).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: DONE_TRACK })).toBeTruthy();
     expect(screen.getByTestId('checkin-panel')).toHaveProp('pointerEvents', 'auto');
 
     fireEvent.press(screen.getByRole('button', { name: DONE_ICON }));
-    expect(screen.queryByLabelText(DONE_FOOTER)).toBeNull();
+    expect(screen.queryByRole('progressbar', { name: DONE_TRACK })).toBeNull();
   });
 
-  it('o "feito" que chega por uma busca (o check-in feito noutro aparelho) troca o botão pelo pé do "feito" e deixa o card aberto', async () => {
+  it('o check-in feito noutro aparelho marca a trilha e deixa o card aberto', async () => {
     mockDataSource = 'api';
     get.mockResolvedValueOnce({ data: PENDING }).mockResolvedValue({ data: DONE });
     render(<CheckinHome />, { wrapper });
     await openAction();
 
     await pull();
-    expect(await screen.findByLabelText(DONE_FOOTER)).toBeTruthy();
+    expect(await screen.findByRole('progressbar', { name: DONE_TRACK })).toBeTruthy();
     expect(screen.getByRole('button', { name: DONE_ICON })).toBeTruthy();
     // Sem o toque do fã, sem festa e sem fechar sozinho.
     act(() => jest.advanceTimersByTime(CLOSE_AFTER_CHECKIN_MS * 2));
-    expect(screen.getByLabelText(DONE_FOOTER)).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: DONE_TRACK })).toBeTruthy();
     expect(screen.queryByTestId('checkin-points', hidden)).toBeNull();
     expect(post).not.toHaveBeenCalled();
     expect(announcements()).toEqual([]);
@@ -598,9 +599,13 @@ describe('check-in da Início: o toque', () => {
     });
 
     expect(
-      await screen.findByLabelText('Check-in de hoje feito. Rendeu 15 pontos. Amanhã vale 3 pontos.'),
+      await screen.findByRole('progressbar', {
+        name: 'Dia 7 de 7. Check-in de hoje feito. Rendeu 15 pontos. Amanhã vale 3 pontos.',
+      }),
     ).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Check-in de hoje feito. 7 dias seguidos.' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Check-in de hoje feito. 7 dias seguidos.' }),
+    ).toBeTruthy();
     expect(client.getQueryData(checkinKeys.state())).toMatchObject({
       checkedInToday: true,
       streak: 7,
@@ -622,7 +627,7 @@ describe('check-in da Início: o toque', () => {
     );
   });
 
-  it('sem pontos (o segundo toque do dia, feito em outro aparelho), o pé do "feito" entra sem o "+N", o fã ouve o resultado e o card fecha sozinho', async () => {
+  it('no segundo toque do dia, a trilha fica marcada, o fã ouve o resultado e o card fecha sozinho', async () => {
     mockDataSource = 'api';
     get.mockResolvedValue({ data: PENDING });
     post.mockResolvedValue({ data: result({ pointsAwarded: 0 }) });
@@ -631,7 +636,7 @@ describe('check-in da Início: o toque', () => {
 
     fireEvent.press(await openAction());
 
-    expect(await screen.findByLabelText(DONE_FOOTER)).toBeTruthy();
+    expect(await screen.findByRole('progressbar', { name: DONE_TRACK })).toBeTruthy();
     expect(screen.queryByTestId('checkin-points', hidden)).toBeNull();
     expect(announcements()).toEqual([['Check-in feito. 5 dias seguidos.', { queue: true }]]);
     expect(jest.mocked(haptics.trigger).mock.calls).toEqual([['selection'], ['confirm']]);
@@ -639,7 +644,7 @@ describe('check-in da Início: o toque', () => {
     expect(client.getQueryState(profileKeys.wallet())?.isInvalidated).toBe(false);
 
     act(() => jest.advanceTimersByTime(CLOSE_AFTER_CHECKIN_MS));
-    expect(screen.queryByLabelText(DONE_FOOTER)).toBeNull();
+    expect(screen.queryByRole('progressbar', { name: DONE_TRACK })).toBeNull();
     expect(screen.getByRole('button', { name: DONE_ICON })).toBeTruthy();
   });
 
@@ -690,7 +695,7 @@ describe('check-in da Início: a falha do toque', () => {
     expect(get).toHaveBeenCalledTimes(1);
 
     fireEvent.press(screen.getByRole('button', { name: ACTION }));
-    expect(await screen.findByLabelText(DONE_FOOTER)).toBeTruthy();
+    expect(await screen.findByRole('progressbar', { name: DONE_TRACK })).toBeTruthy();
     expect(post).toHaveBeenCalledTimes(2);
     const [first, second] = sentKeys();
     expect(first).toMatch(/^checkin-/);
@@ -724,7 +729,7 @@ describe('check-in da Início: a falha do toque', () => {
 
       // O novo toque repete a chave, recebe a resposta guardada e festeja.
       fireEvent.press(screen.getByRole('button', { name: ACTION }));
-      expect(await screen.findByLabelText(DONE_FOOTER)).toBeTruthy();
+      expect(await screen.findByRole('progressbar', { name: DONE_TRACK })).toBeTruthy();
       const [first, second] = sentKeys();
       expect(first).toMatch(/^checkin-/);
       expect(second).toBe(first);
@@ -752,7 +757,7 @@ describe('check-in da Início: a falha do toque', () => {
     // A recusa é clara: nada foi gravado, e a carteira não busca de novo.
     expect(client.getQueryState(profileKeys.wallet())?.isInvalidated).toBe(false);
     fireEvent.press(screen.getByRole('button', { name: ACTION }));
-    expect(await screen.findByLabelText(DONE_FOOTER)).toBeTruthy();
+    expect(await screen.findByRole('progressbar', { name: DONE_TRACK })).toBeTruthy();
 
     const [first, second] = sentKeys();
     expect(second).toMatch(/^checkin-/);
@@ -815,7 +820,7 @@ describe('check-in da Início: a virada do dia', () => {
     checkinFixture.setEnabled(true);
     render(<CheckinHome />, { wrapper });
     fireEvent.press(await openAction());
-    expect(await screen.findByLabelText(DONE_FOOTER)).toBeTruthy();
+    expect(await screen.findByRole('progressbar', { name: DONE_TRACK })).toBeTruthy();
     act(() => jest.advanceTimersByTime(CLOSE_AFTER_CHECKIN_MS));
 
     // Um minuto antes da meia-noite, o ícone de hoje continua feito.
@@ -833,7 +838,9 @@ describe('check-in da Início: a virada do dia', () => {
 
     fireEvent.press(icon);
     expect(
-      screen.getByRole('header', { name: 'Check-in diário. 5 dias seguidos. Termina em 23 horas.' }),
+      screen.getByRole('header', {
+        name: 'Check-in diário. 5 dias seguidos. Termina em 23 horas.',
+      }),
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Fazer check-in, vale 6 pontos' })).toBeEnabled();
   });
@@ -977,7 +984,7 @@ describe('check-in da Início: a resposta fora de hora', () => {
     ).toBeTruthy();
 
     fireEvent.press(screen.getByRole('button', { name: ACTION }));
-    expect(await screen.findByLabelText(DONE_FOOTER)).toBeTruthy();
+    expect(await screen.findByRole('progressbar', { name: DONE_TRACK })).toBeTruthy();
     const [first, second] = sentKeys();
     expect(second).toMatch(/^checkin-/);
     expect(second).not.toBe(first);
@@ -997,7 +1004,7 @@ describe('check-in da Início: a resposta fora de hora', () => {
     await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
 
     fireEvent.press(button);
-    expect(await screen.findByLabelText(DONE_FOOTER)).toBeTruthy();
+    expect(await screen.findByRole('progressbar', { name: DONE_TRACK })).toBeTruthy();
 
     // A resposta dela, lida antes de o check-in gravar, chega por último.
     await act(async () => {
@@ -1009,7 +1016,7 @@ describe('check-in da Início: a resposta fora de hora', () => {
       fetchStatus: 'idle',
       data: { checkedInToday: true, streak: 5 },
     });
-    expect(screen.getByLabelText(DONE_FOOTER)).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: DONE_TRACK })).toBeTruthy();
     expect(screen.getByRole('button', { name: DONE_ICON })).toBeTruthy();
     expect(screen.queryByRole('button', { name: ACTION })).toBeNull();
     expect(get).toHaveBeenCalledTimes(2);
