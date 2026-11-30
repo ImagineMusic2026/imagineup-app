@@ -147,12 +147,41 @@ export async function waitFor(
 
 export type Fan = { uid: string; token: string; email: string; password: string };
 
+/**
+ * A fila dos cadastros: um de cada vez, mesmo de dentro de um `Promise.all`.
+ * Cada cadastro dispara o `createUserProfile`, cuja transação lê os candidatos
+ * a @ (o mesmo `usernames/{base}` para o mesmo nome) e grava um shard dos
+ * números do dia. Juntas, essas transações disputam as mesmas travas, e o
+ * emulador do Firestore responde "10 ABORTED: Transaction lock timeout" a
+ * alguma delas: o gatilho morre, e o perfil não chega no prazo (o CI do PR
+ * #117, em 30/11/2026, com dez fãs de mesmo nome). Os testes disputam o que
+ * vem depois do cadastro (o resgate, a curtida, o @), e não o cadastro.
+ */
+let signUps: Promise<unknown> = Promise.resolve();
+
 /** Fã que se cadastra pela API do Auth, como o app, e ganha o perfil pelo gatilho. */
-export async function signUpFan(
+export function signUpFan(
   db: Firestore,
   displayName = 'Fã de Teste',
   email = `${unique('fa')}@teste.dev`,
 ): Promise<Fan> {
+  const signUp = signUps.then(() => signUpNow(db, displayName, email));
+  signUps = signUp.catch(() => undefined);
+  return signUp;
+}
+
+/**
+ * O token devolvido é o de uma entrada com a senha logo depois do cadastro, e
+ * não o do cadastro. No emulador do Auth da firebase-tools 15.32.0, o cadastro
+ * lê o relógio duas vezes: o `auth_time` do token sai da primeira leitura, e o
+ * `validSince` da conta, da segunda, em segundos. Na virada do segundo, o token
+ * do cadastro nasce mais velho que a conta, e o firebase-admin, que com o
+ * emulador sempre confere a revogação (mesmo sem `checkRevoked`), o recusa: a
+ * `api` dava 401 (o CI da `main` em 28/11/2026, nas marcações do fã-clube). A
+ * entrada nasce depois do `validSince` e passa sempre. A firebase-tools 15.36.0
+ * corrige a corrida; com ela, a entrada a mais pode sair.
+ */
+async function signUpNow(db: Firestore, displayName: string, email: string): Promise<Fan> {
   const password = 'senha-do-fa-1';
   const response = await fetch(
     `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=chave-falsa`,
@@ -166,7 +195,7 @@ export async function signUpFan(
   if (!body.localId || !body.idToken) throw new Error(`Não criou ${email}.`);
   const uid = body.localId;
   await waitFor('o perfil do fã', async () => (await db.doc(`users/${uid}`).get()).exists, 30_000);
-  return { uid, token: body.idToken, email, password };
+  return { uid, token: await signIn(email, password), email, password };
 }
 
 /** Entra pela API do Auth e devolve o ID token. */

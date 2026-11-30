@@ -14019,3 +14019,85 @@ No Android do dono, em 28/11/2026, com o celular ligado ao PC por cabo (adb): um
 - No Android, a splash do `expo-splash-screen` segura o desenho da tela inteira (um `OnPreDrawListener` no conteúdo) até o `hideAsync`. O `onDisplay` do expo-image chega mesmo assim, porque avisa quando a imagem vai para a view, e não quando ela é desenhada; um gatilho que esperasse um quadro desenhado para tirar a splash nunca dispararia (41.1).
 - O mock do Reanimated tem o `interpolate` vazio (devolve `undefined`): o teste que confere um `transform` calculado troca o `interpolate` por uma conta em linha reta (`launch-splash.test.tsx`, 41.3).
 - No Android, a "Escala de animação de transição" das Opções do desenvolvedor em 0 conta como reduzir movimento, mesmo com o "Remover animações" da acessibilidade desligado. O React Native e o Reanimated leem o `transition_animation_scale`, e o app desliga a abertura e as outras animações. Antes de achar que uma animação sumiu num aparelho, conferir com `adb shell settings get global transition_animation_scale` (41.4).
+
+## 43. A versão mínima do app: o aviso de atualizar
+
+Origem: o plano do App Check de 30/11/2026, cuja etapa 3 pede o aviso antes do `enforce` (27.5): quem está numa versão que não manda o token do aparelho precisa ver que deve atualizar, e não só erros em toda tela. O pedido do dono no mesmo dia: "Faça o aviso de versão mínima". O App Check em si está na seção 42 (PR #116).
+
+Estado: construído em 30/11/2026 na branch `versao-minima` do app, a partir da `main` `f433e24`, e revisado no mesmo dia por uma revisão independente (as correções estão em 43.1, decisões 6, 8 e 10, e em 43.6). Conferido nos testes, nos emuladores do Firebase e no emulador Android (43.5). Nada muda para o fã enquanto o `config/app` não pedir uma versão maior que a dele.
+
+Trava: só JS e servidor. O fingerprint dos builds 0.1.1 não muda (Android `a7c110e3a2ec0320a0794bf7dfe243a3c578bf96` e iOS `e78af876143c09a663c1762f9b9b8d5c5c6d445f`, calculados na branch), e o aviso chega a eles por EAS Update. Por isso, o merge vem antes do merge do App Check, que muda o fingerprint.
+
+### 43.1 Decisões
+
+1. **O mínimo vem do servidor, por uma rota pública da `api`**: o `GET /app/version`, antes do login e do App Check, como a de saúde. Com o `enforce`, a versão de antes do token é barrada em toda rota, menos nesta. Lido direto do Firestore, o mínimo também ficaria barrado quando o console exigir o App Check no banco (etapa 7 de 42.9).
+2. **O valor mora no `config/app`** (`minimumVersion.android` e `minimumVersion.ios`), que a equipe edita no console do Firebase. Cada instância o guarda por 1 minuto. Sem o documento, ou com um valor fora do formato (até três números, como "0.1.2"), não há mínimo.
+3. **O aviso toma o app inteiro, sem saída.** Com o App Check exigido, a versão de antes não fala mais com o servidor, e um aviso que se fecha levaria a erros em toda tela. O botão abre a página do app na loja do sistema.
+4. **Cada sistema tem o seu mínimo**: o Android e o iPhone saem das lojas em dias diferentes, e o mínimo de cada um só sobe com a versão nova ao alcance de todos na loja dele (43.6).
+5. **Nada liga o aviso por engano.** Sem resposta, com a falha dela ou com a `api` de antes (o 404), vale o que o app já sabia; sem uma das versões, ou fora do formato, não há aviso. Enquanto a resposta não chega, o app segue.
+6. **O app pergunta de novo, mais depressa com o aviso na tela.** A resposta fica guardada no aparelho com o resto do cache (o React Query): na abertura sem rede, o aviso que já valia continua. Sem o aviso, o app pergunta ao abrir e ao voltar para a frente, passados 30 minutos. Com o aviso, pergunta a cada abertura, a cada volta e a cada minuto: o mínimo subido por engano, e corrigido no console, solta o app em até uns 2 minutos (o minuto do cache do servidor e o da pergunta), e não em meia hora. A revisão de 30/11/2026 achou a espera de meia hora.
+7. **O pedido sai por um `fetch` à parte do cliente da API**: sem o token da sessão, que espera o `authStateReady` (até 60 s no React Native com rede ruim), e sem o App Check.
+8. **A versão instalada é a do binário**, pelo app.config gravado nele no build: o `manifest` nativo do expo-constants (texto JSON no Android, mapa no iPhone), que o EAS Update não troca. Sem ele (no Expo Go, onde seria a do próprio Expo Go), vale a da config do JS. A config do JS sozinha não serve: a `version` fica fora do fingerprint (seção 39), e um EAS Update de uma versão mais nova com o mesmo nativo diria a dele e esconderia o aviso. A revisão de 30/11/2026 achou esse caso.
+9. **Fora das linhas `acesso` e `api`**, como a saúde, porque o app pergunta a cada abertura. A leitura que falha vai ao log como aviso e volta 503 `unavailable`, com `Retry-After`.
+10. **Risco aceito: a sessão que cai apaga o mínimo guardado.** O `useAuthListener` limpa o cache inteiro, e o fã preso no aviso vê a tela de entrar até a próxima resposta, que vem na hora com rede. Sem rede, ele não entraria de qualquer jeito.
+
+### 43.2 Servidor
+
+- `functions/src/api/app-version.ts`: o `APP_VERSION_PATH`, o `APP_CONFIG_DOC`, o `minimumVersionOf` (o formato) e o `createMinimumVersionSource` (o cache de 1 minuto; a leitura que falha não fica no cache).
+- `functions/src/api/index.ts`: a rota logo depois da de saúde, e o `minimumVersion` nas dependências (`types.ts`), com a fonte do `config/app` por padrão.
+- A resposta: `200 { "minimumVersion": { "android": ..., "ios": ... } }`, com `Cache-Control: no-store`. A leitura que falha dá 503 `unavailable`, com `Retry-After: 30`. O POST e os caminhos parecidos seguem o caminho de hoje (404 `not_found`).
+- Nenhuma regra nova: o `config/app` fica fechado para o cliente pelo `match /config/{docId}`.
+
+### 43.3 App
+
+| Recurso                            | Caminho                                                                       |
+| ---------------------------------- | ----------------------------------------------------------------------------- |
+| A consulta, guardada no aparelho   | `src/domains/app-update/queries.ts` (`useMinimumVersionQuery`)                |
+| O pedido                           | `src/domains/app-update/api.ts` (`fetchMinimumVersion`)                       |
+| O formato e a comparação           | `src/domains/app-update/version.ts`                                           |
+| O mínimo que barra o app instalado | `src/domains/app-update/blocking.ts` (`blocksInstalledApp`)                   |
+| A versão instalada, a do binário   | `src/domains/app-update/installed-version.ts` (`installedVersion`)            |
+| O aviso ("Atualize o ImagineUP")   | `src/domains/app-update/views/update-required-screen.tsx`                     |
+| O portão em volta da pilha         | `src/domains/app-update/components/update-gate.tsx` e o `src/app/_layout.tsx` |
+| Os links das lojas                 | `src/config/links.ts` (`STORE_URLS`)                                          |
+| Os textos                          | `appUpdate` no `src/i18n/translations.json`                                   |
+
+- O aviso tem a logo, o título "Atualize o ImagineUP", a frase "Esta versão do app não é mais aceita. Atualize pela loja para continuar acompanhando seus artistas.", a versão instalada e o botão "Atualizar o app". O título é cabeçalho para o leitor de tela.
+- O `UpdateGate` fica em volta da pilha: com o aviso, nenhuma tela monta nem chama a API. A abertura da marca (seção 41) segue por cima dele e tira a splash nativa como antes.
+- Os links: no Android, a página do pacote no Google Play; no iPhone, a do id da App Store (o `ascAppId` do `eas.json`), conferida em 30/11/2026.
+
+### 43.4 Testes
+
+- `src/domains/app-update/__tests__/` (38 no total):
+  - `version.test.ts`: o formato e a comparação;
+  - `api.test.ts`: o pedido sem a sessão, o 404 da `api` de antes, a falha e o prazo;
+  - `installed-version.test.ts`: a versão do binário no Android (texto) e no iPhone (mapa), mesmo com um update de versão mais nova, e a da config no Expo Go e sem o app.config embutido;
+  - `update-gate.test.tsx`: o aviso abaixo do mínimo, com o botão abrindo a loja do sistema; o app na versão mínima ou acima; o mínimo só do sistema que está rodando; o app que segue sem a resposta e com a falha dela; o mínimo guardado que vale sem rede, com a pergunta que falha; a pergunta na abertura com o aviso, mesmo com o mínimo recém-guardado, e o mínimo corrigido que solta o app; a pergunta a cada minuto com o aviso; e nenhuma pergunta a mais sem ele.
+- `functions/src/api/app-version.test.ts` (o formato e o cache) e `functions/src/api/index.test.ts` (a rota sem login, com o App Check exigido, sem o ritmo e sem as linhas; o `config/app` lido por padrão; o 503; e o 404 do POST e dos caminhos parecidos).
+- Em 30/11/2026: o app com 232 suítes e 4.372 testes, as funções com 79 arquivos e 3.019 testes (4 pulados), e os tipos e o lint limpos.
+
+### 43.5 Conferência
+
+- **Nos emuladores do Firebase** (`npm run emulators`), em 30/11/2026: sem o `config/app`, a rota devolveu `null` nos dois sistemas; com o mínimo 0.1.2 gravado e passado o minuto do cache, `0.1.2`; o POST, 404.
+- **No emulador Android**, com a build de desenvolvimento (0.1.1) e o `.env` dos emuladores:
+  - o app abriu direto no aviso, com "Você está na versão 0.1.1.", e o botão abriu o Google Play com o link do app (o emulador, sem conta na loja, parou na tela de entrar dela);
+  - com a `version` do `app.config.ts` trocada só na máquina para 0.1.9 (a config do JS dizia 0.1.9), o aviso continuou com "Você está na versão 0.1.1.": a versão vem do binário;
+  - com o mínimo baixado para 0.1.1 no `config/app`, o aviso saiu sozinho em 40 s, e o app voltou à 1k.
+- **O fingerprint** da branch deu os runtimes dos builds 0.1.1 nos dois sistemas.
+
+### 43.6 Publicação
+
+1. O merge deste PR, antes do merge do App Check (PR #116).
+2. O deploy da função `api` pelo dono, na receita de "Publicar" do `CLAUDE.md`: só ela muda. Antes dele, a rota dá 404, e o app segue sem aviso.
+3. Um EAS Update de produção para os binários 0.1.1, com o ok do dono, depois de conferir que o `fingerprint:generate` dá os runtimes deles.
+4. Com a 0.1.2 nas lojas e a maior parte dos fãs nela: gravar o `config/app.minimumVersion` de cada sistema, e só então o `enforce` (etapa 6 de 42.9). Antes de gravar o de cada sistema:
+   - a versão nova tem de estar ao alcance de todos, e não só aprovada: no Google Play, com o lançamento em 100% (no lançamento parcial, quem fica de fora não consegue atualizar); na App Store, publicada;
+   - num aparelho ainda na 0.1.1, a página da loja tem de mostrar "Atualizar".
+
+Os binários 0.1.0 (os runtimes Android `6924bd1b370b3dd93d49799cbdf57c29573359c4` e iOS `031ba9e485a80abfc582a8c9711676ad180d5e8d`) só recebem o aviso com um EAS Update próprio, de uma branch a partir da `a88c70b` com este código. É uma decisão do dono, conforme quantos fãs ainda estejam neles.
+
+### 43.7 O que fica para depois
+
+- O campo no painel, para a equipe trocar o mínimo sem o console.
+- O PR #116 pode trocar o `currentAppVersion` (que lê o `expo-application`) pelo `installedVersion` daqui, que lê o binário sem módulo nativo novo, e dispensar o `expo-application`.
+- O EAS Update para os binários 0.1.0, se o dono decidir.

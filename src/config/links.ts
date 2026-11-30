@@ -17,3 +17,13 @@ export const PRIVACY_URL = 'https://imagineup-painel.vercel.app/privacidade/';
  * `{{email}}`, preenchido daqui, e um teste confere.
  */
 export const SUPPORT_EMAIL = 'music@imaginegroup.com.br';
+
+/**
+ * A página do app em cada loja (seção 43): o aviso de atualizar abre a do
+ * sistema. O Android pelo pacote; o iPhone pelo id da App Store, o `ascAppId`
+ * do `eas.json`.
+ */
+export const STORE_URLS = {
+  android: 'https://play.google.com/store/apps/details?id=br.com.imaginegroup.imagineup',
+  ios: 'https://apps.apple.com/br/app/id6838384976',
+} as const;

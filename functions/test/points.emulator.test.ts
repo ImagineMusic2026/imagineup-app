@@ -83,26 +83,25 @@ type Fan = { uid: string; token: string };
 
 /** Fã que se cadastra pela API do Auth, como o app, e ganha o perfil pelo gatilho. */
 async function signUpFan(displayName = 'Camila Ribeiro'): Promise<Fan> {
+  const email = `${unique('fa')}@teste.dev`;
+  const password = 'senha-do-fa-1';
   const response = await fetch(
     `http://${authHost}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=chave-falsa`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        email: `${unique('fa')}@teste.dev`,
-        password: 'senha-do-fa-1',
-        displayName,
-        returnSecureToken: true,
-      }),
+      body: JSON.stringify({ email, password, displayName, returnSecureToken: true }),
     },
   );
-  const { localId, idToken } = (await response.json()) as { localId: string; idToken: string };
+  const { localId } = (await response.json()) as { localId: string };
   const deadline = Date.now() + 30_000;
   while (!(await db.doc(`users/${localId}`).get()).exists) {
     if (Date.now() > deadline) throw new Error('O perfil do fã não apareceu.');
     await sleep(200);
   }
-  return { uid: localId, token: idToken };
+  // O token de uma entrada, e não o do cadastro: a corrida do segundo no
+  // emulador do Auth (o `signUpNow` de support.ts).
+  return { uid: localId, token: await signInToken(email, password) };
 }
 
 async function waitFor(what: string, check: () => Promise<boolean>): Promise<void> {

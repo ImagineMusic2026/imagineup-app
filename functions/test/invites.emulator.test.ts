@@ -116,7 +116,9 @@ async function signUpFan(
   if (!body.localId || !body.idToken) throw new Error(`Não criou ${email}.`);
   const uid = body.localId;
   await waitFor('o perfil do fã', () => exists(`users/${uid}`));
-  return { uid, token: body.idToken, email };
+  // O token de uma entrada, e não o do cadastro: a corrida do segundo no
+  // emulador do Auth (o `signUpNow` de support.ts).
+  return { uid, token: await signIn(email, 'senha-do-fa-1'), email };
 }
 
 /** A chave da pessoa como a api do emulador calcula (o mesmo segredo do .secret.local). */

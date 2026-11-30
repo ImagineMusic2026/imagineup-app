@@ -246,9 +246,11 @@ async function signUpFan(displayName: string): Promise<Member> {
       body: JSON.stringify({ email, password, displayName, returnSecureToken: true }),
     },
   );
-  const { localId, idToken } = (await response.json()) as { localId: string; idToken: string };
+  const { localId } = (await response.json()) as { localId: string };
   await profileOf(localId);
-  return { uid: localId, email, password, token: idToken };
+  // O token de uma entrada, e não o do cadastro: a corrida do segundo no
+  // emulador do Auth (o `signUpNow` de support.ts).
+  return { uid: localId, email, password, token: await signIn(email, password) };
 }
 
 type InviteLink = { inviteId: string; inviteUrl: string; expiresAt: string; emailStatus: string };
