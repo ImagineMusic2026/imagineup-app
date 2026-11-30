@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Platform, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { blur, blurFallback, colors, typography } from '@/theme';
+import { blur, colors, typography } from '@/theme';
 import { withAlpha } from '@/utils/color';
 
 import { TabBar, type TabItem } from '..';
@@ -69,17 +69,17 @@ describe('TabBar', () => {
     expect(gradient.props.locations).toEqual([0, 0.45]);
   });
 
-  it('no Android, que não desfoca, o degradê começa mais fechado para o conteúdo não vazar', () => {
+  it('no Android, que não desfoca, a barra é sólida em todas as abas, para nada aparecer por baixo', () => {
     jest.replaceProperty(Platform, 'OS', 'android');
     renderBar();
+    // Mesmo com o degradê começando em .82, o "Compartilhar" lima aparecia na
+    // faixa de cima da barra.
     expect(screen.UNSAFE_queryByType(BlurView)).toBeNull();
-    const gradient = screen.UNSAFE_getByType(LinearGradient);
-    expect(gradient.props.colors).toEqual([
-      withAlpha(colors.background, blurFallback.tabBar),
-      colors.background,
-    ]);
-    // Sólido antes da linha dos ícones: o texto de baixo não aparece entre eles.
-    expect(gradient.props.locations).toEqual([0, 0.2]);
+    expect(screen.UNSAFE_queryByType(LinearGradient)).toBeNull();
+    const bar = screen.root.find(
+      (node) => typeof node.type === 'string' && node.props.accessibilityRole === 'tablist',
+    );
+    expect(StyleSheet.flatten(bar.props.style).backgroundColor).toBe(colors.background);
   });
 
   it('no Ranking a barra fica sólida, sem desfoque', () => {
