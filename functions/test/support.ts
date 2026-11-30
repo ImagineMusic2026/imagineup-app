@@ -147,12 +147,30 @@ export async function waitFor(
 
 export type Fan = { uid: string; token: string; email: string; password: string };
 
+/**
+ * A fila dos cadastros: um de cada vez, mesmo de dentro de um `Promise.all`.
+ * Cada cadastro dispara o `createUserProfile`, cuja transação lê os candidatos
+ * a @ (o mesmo `usernames/{base}` para o mesmo nome) e grava um shard dos
+ * números do dia. Juntas, essas transações disputam as mesmas travas, e o
+ * emulador do Firestore responde "10 ABORTED: Transaction lock timeout" a
+ * alguma delas: o gatilho morre, e o perfil não chega no prazo (o CI do PR
+ * #117, em 30/11/2026, com dez fãs de mesmo nome). Os testes disputam o que
+ * vem depois do cadastro (o resgate, a curtida, o @), e não o cadastro.
+ */
+let signUps: Promise<unknown> = Promise.resolve();
+
 /** Fã que se cadastra pela API do Auth, como o app, e ganha o perfil pelo gatilho. */
-export async function signUpFan(
+export function signUpFan(
   db: Firestore,
   displayName = 'Fã de Teste',
   email = `${unique('fa')}@teste.dev`,
 ): Promise<Fan> {
+  const signUp = signUps.then(() => signUpNow(db, displayName, email));
+  signUps = signUp.catch(() => undefined);
+  return signUp;
+}
+
+async function signUpNow(db: Firestore, displayName: string, email: string): Promise<Fan> {
   const password = 'senha-do-fa-1';
   const response = await fetch(
     `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=chave-falsa`,
