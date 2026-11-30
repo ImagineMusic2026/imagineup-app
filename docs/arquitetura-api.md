@@ -14024,7 +14024,7 @@ No Android do dono, em 28/11/2026, com o celular ligado ao PC por cabo (adb): um
 
 Origem: o plano do App Check de 30/11/2026, cuja etapa 3 pede o aviso antes do `enforce` (27.5): quem está numa versão que não manda o token do aparelho precisa ver que deve atualizar, e não só erros em toda tela. O pedido do dono no mesmo dia: "Faça o aviso de versão mínima". O App Check em si está na seção 42 (PR #116).
 
-Estado: construído em 30/11/2026 na branch `versao-minima` do app, a partir da `main` `f433e24`, e revisado no mesmo dia por uma revisão independente (as correções estão em 43.1, decisões 6, 8 e 10, e em 43.6). Conferido nos testes, nos emuladores do Firebase e no emulador Android (43.5). Nada muda para o fã enquanto o `config/app` não pedir uma versão maior que a dele.
+Estado: construído em 30/11/2026 na branch `versao-minima` do app, a partir da `main` `f433e24`, e revisado no mesmo dia por uma revisão independente (as correções estão em 43.1, decisões 6, 8 e 10, e em 43.6). Conferido nos testes, nos emuladores do Firebase e no emulador Android (43.5). Nada muda para o fã enquanto o `config/app` não pedir uma versão maior que a dele. No ar desde 30/11/2026, com o merge do PR #117 (`main` `9f8d43b`), o deploy da `api` e o EAS Update do canal `production` (43.6).
 
 Trava: só JS e servidor. O fingerprint dos builds 0.1.1 não muda (Android `a7c110e3a2ec0320a0794bf7dfe243a3c578bf96` e iOS `e78af876143c09a663c1762f9b9b8d5c5c6d445f`, calculados na branch), e o aviso chega a eles por EAS Update. Por isso, o merge vem antes do merge do App Check, que muda o fingerprint.
 
@@ -14087,9 +14087,13 @@ Trava: só JS e servidor. O fingerprint dos builds 0.1.1 não muda (Android `a7c
 
 ### 43.6 Publicação
 
-1. O merge deste PR, antes do merge do App Check (PR #116).
-2. O deploy da função `api` pelo dono, na receita de "Publicar" do `CLAUDE.md`: só ela muda. Antes dele, a rota dá 404, e o app segue sem aviso.
-3. Um EAS Update de produção para os binários 0.1.1, com o ok do dono, depois de conferir que o `fingerprint:generate` dá os runtimes deles.
+1. **Merge:** o PR #117, com o CI verde (check, firestore-rules e functions), às 11:58Z de 30/11/2026, na `main` `9f8d43b`, antes do merge do App Check (PR #116).
+2. **Deploy só da função `api`:** às 12:03Z de 30/11/2026 (09:03 em Brasília), pelo Claude, com o ok do dono ("pode vc mesmo fazer"); o `deploy --only functions:api`, sem `--force`, passou pelo modo automático. Saiu da pasta do deploy no `9f8d43b`, com o `npm ci` das funções (o #114 mudou o lock) e o `functions/.env.imagine-up-app`. Foram junto as atualizações de segurança do #114 nas dependências da `api` (`body-parser` 2.4, `qs` 6.17.1, `fast-xml-parser` 5.12 e outras menores); as outras 69 funções ficam com as de antes até o deploy completo do #114. No endereço do app (`cloudfunctions.net`), a `GET /app/version` devolveu `{"minimumVersion":{"android":null,"ios":null}}`, com `Cache-Control: no-store`, e, sem login, o `/me/wallet` deu 401 e uma rota que não existe, 404.
+3. **EAS Update do canal `production`:** às 12:09Z de 30/11/2026 (09:09 em Brasília), com o mesmo ok. Saiu da pasta do deploy no `9f8d43b`, depois do `npm ci` (o #114 mudou o lock do app), com o `EXPO_NO_DOTENV=1` e com os fingerprints do 0.1.1:
+   - o grupo `0bfc95bf` no Android (runtime `a7c110e3`);
+   - o grupo `80a89e5b` no iPhone (runtime `e78af876`);
+   - o rodapé dos Ajustes em 30/11 e `01a22c5c`;
+   - além do aviso, só os pacotes JS do #114 (`zod` 4.6.7, `follow-redirects` 1.16.3, `re2js` 2.10.0 e outros menores); o servidor de updates da Expo já entregava o grupo novo aos dois runtimes.
 4. Com a 0.1.2 nas lojas e a maior parte dos fãs nela: gravar o `config/app.minimumVersion` de cada sistema, e só então o `enforce` (etapa 6 de 42.9). Antes de gravar o de cada sistema:
    - a versão nova tem de estar ao alcance de todos, e não só aprovada: no Google Play, com o lançamento em 100% (no lançamento parcial, quem fica de fora não consegue atualizar); na App Store, publicada;
    - num aparelho ainda na 0.1.1, a página da loja tem de mostrar "Atualizar".
