@@ -150,3 +150,36 @@ export const photoFallbackPairs = [
   [palette.violet, palette.pink],
   [palette.cyan, palette.pink],
 ] as const;
+
+/**
+ * A arte do card do check-in diário (`checkin-artwork.tsx`, o card novo de
+ * 30/11/2026): a chama da sequência, a moeda dos dias e o presente do último
+ * dia do ciclo, com tons próprios de fogo, de metal e de presente, que só ela
+ * usa. Fogem da regra de cor (rosa para ação, lima só para pontos): a exceção
+ * espera a decisão do dono (seção 40, 40.15 da nota).
+ */
+export const artwork = {
+  flame: {
+    tip: '#FFBE63',
+    center: '#FF8D3F',
+    base: '#EE5E2E',
+    edge: '#FFB461',
+    core: '#FFE29A',
+  },
+  coin: {
+    highlight: '#FFF0AD',
+    center: '#FFD36E',
+    gold: '#ED9B32',
+    ring: '#C47E32',
+    shadow: '#A65D1D',
+    note: '#784010',
+  },
+  gift: {
+    top: '#FF9EC8',
+    edge: '#FF72AE',
+    rose: '#E94589',
+    fuchsia: '#C8216C',
+    ribbon: '#FFCB84',
+    highlight: '#FFF0C2',
+  },
+} as const;

@@ -150,7 +150,7 @@ export type RevealExpandableProps = Omit<ExpandableProps, 'progress'>;
  * O conteúdo precisa estar medido antes de abrir: o `onLayout` dele dá a
  * altura do caminho, e um conteúdo que só monta na abertura começa o caminho
  * com a altura 0 e pula quando a medida chega. Aberto, uma troca de altura do
- * conteúdo (o botão que vira o pé do "feito") anda, e não pula. Como no
+ * conteúdo (o botão do check-in, que sai com o de hoje feito) anda, e não pula. Como no
  * `Expandable`, nada de `entering` nem `LinearTransition`, e, fechado, o bloco
  * sai do leitor de tela e do toque.
  */

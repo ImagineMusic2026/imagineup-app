@@ -1,5 +1,6 @@
 export { borderWidths, radii } from './borders';
 export {
+  artwork,
   avatarFallbacks,
   colors,
   photoFallbackPairs,

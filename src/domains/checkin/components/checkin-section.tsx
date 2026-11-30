@@ -27,6 +27,8 @@ const GAP_BOTTOM = spacing.xs;
 
 export interface CheckinSectionProps {
   panel: CheckinPanel;
+  /** A tela da Início está à vista. */
+  focused?: boolean;
   /** Vai no conteúdo do card, dentro do recorte, depois do espaço de cima e de baixo. */
   style?: StyleProp<ViewStyle>;
 }
@@ -40,13 +42,14 @@ export interface CheckinSectionProps {
  * sem anúncio e sem toque. Fechado, tem altura 0: a Início não pula quando o
  * estado chega.
  */
-export function CheckinSection({ panel, style }: CheckinSectionProps) {
+export function CheckinSection({ panel, focused = false, style }: CheckinSectionProps) {
   if (!panel.state) return null;
   return (
     <CheckinPanelView
       state={panel.state}
       now={panel.now}
       open={panel.open}
+      focused={focused}
       onClose={panel.close}
       style={style}
     />
@@ -56,8 +59,8 @@ export function CheckinSection({ panel, style }: CheckinSectionProps) {
 /**
  * Fecha o card passado o `CLOSE_AFTER_CHECKIN_MS` depois de cada check-in que
  * deu certo com ele aberto (o `completed` da mutação), e só dele: o estado
- * "feito" que chega por uma busca (o check-in feito noutro aparelho) troca o
- * botão pelo pé do "feito" e deixa o card aberto. Nada fecha se o fã fechar
+ * "feito" que chega por uma busca (o check-in feito noutro aparelho) atualiza
+ * a trilha e deixa o card aberto. Nada fecha se o fã fechar
  * antes, se o dia virar e o de hoje voltar a estar por fazer (a resposta de um
  * toque perto da meia-noite), ou com o leitor de tela ligado: lá, o card fica
  * aberto para o anúncio do check-in não ser cortado, e o fã fecha pelo ícone.
@@ -112,12 +115,14 @@ function CheckinPanelView({
   state,
   now,
   open,
+  focused,
   onClose,
   style,
 }: {
   state: CheckinState;
   now: Date;
   open: boolean;
+  focused: boolean;
   onClose: () => void;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -136,6 +141,7 @@ function CheckinPanelView({
         <CheckinCard
           state={state}
           now={now}
+          active={focused && open}
           online={online}
           pending={isPending}
           failure={failure}

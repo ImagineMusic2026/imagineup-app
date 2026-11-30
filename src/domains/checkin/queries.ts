@@ -108,7 +108,7 @@ interface Attempt {
  * hoje).
  *
  * No sucesso, o estado novo entra no cache na hora (o card troca o botão pelo
- * pé do "feito"), por cima da busca do estado que ainda estivesse indo,
+ * dia de hoje marcado na trilha), por cima da busca do estado que ainda estivesse indo,
  * cancelada antes: ela saiu antes do toque e traria o estado de antes. A
  * resposta de um toque perto da meia-noite de São Paulo que chega depois da
  * virada traz o dia que acabou (o prazo dela já passou): o estado de hoje

@@ -91,6 +91,17 @@ export const layout = {
   eventHeroMinHeight: 186,
   rewardHeroMinHeight: 196,
   rewardTileHeight: 74,
+  // As células da trilha do check-in, com a fonte padrão (crescem com ela até
+  // 200%): a de hoje, por fazer, e a de amanhã, depois do check-in, mais
+  // largas; o selo do dia feito no canto da moeda, com o check dentro.
+  checkinTile: {
+    width: 72,
+    highlightedWidth: 96,
+    minHeight: 84,
+    markSize: 14,
+    markIcon: 8,
+    iconSlot: 32,
+  },
   // Altura mínima das células tracejadas da 1l ("+N artistas" e "Buscar por
   // nome"), sem foto; o card de artista é 4:5 da coluna (`centralTileAspect`).
   artistTileHeight: 154,

@@ -72,10 +72,11 @@ const RESULT: CheckinResult = {
 };
 
 const ACTION = 'Fazer check-in, vale 5 pontos';
-const DONE_FOOTER = 'Check-in de hoje feito. Rendeu 5 pontos. Amanhã vale 6 pontos.';
+const DONE_TRACK =
+  'Dia 5 de 7. Check-in de hoje feito. Rendeu 5 pontos. Amanhã vale 6 pontos. O dia 7 vale 15 pontos.';
 
 // No aparelho, quem dá a altura do card é o `onLayout` do conteúdo dele; o
-// Jest não tem layout. São alturas de exemplo: com o botão e com o pé do "feito".
+// Jest não tem layout. São alturas de exemplo: com o botão e após o check-in.
 const CARD_HEIGHT = 213;
 const DONE_HEIGHT = 196;
 /** Um quadro: o tempo de o Reanimated aplicar um valor que mudou. */
@@ -291,16 +292,16 @@ describe('o card do check-in: abrir e fechar pelo ícone', () => {
 });
 
 describe('o card do check-in: depois do toque', () => {
-  it('fica aberto com o pé do "feito" o tempo do "+N", com a troca de altura andando, e fecha sozinho, animado', async () => {
+  it('fica aberto com a trilha marcada durante o "+N", muda de altura suavemente e fecha sozinho', async () => {
     const answer = deferred<{ data: CheckinResult }>();
     post.mockReturnValue(answer.promise);
     await renderOpen();
     fireEvent.press(screen.getByRole('button', { name: ACTION }));
     await settle(() => answer.resolve({ data: RESULT }));
-    expect(screen.getByLabelText(DONE_FOOTER)).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: DONE_TRACK })).toBeTruthy();
     measure(DONE_HEIGHT);
 
-    // O pé do "feito" é mais baixo que o botão: a gaveta encolhe andando, e não pula.
+    // Sem o botão, a gaveta encolhe até a altura medida depois do check-in.
     pass(2 * FRAME_MS);
     const resizing = getAnimatedStyle(panel());
     expect(resizing.height).toBeLessThan(CARD_HEIGHT);
@@ -337,12 +338,12 @@ describe('o card do check-in: depois do toque', () => {
     fireEvent.press(icon());
     pass(CLOSE_AFTER_CHECKIN_MS + OPEN_MS);
     expect(panel()).toHaveProp('pointerEvents', 'auto');
-    expect(screen.getByLabelText(DONE_FOOTER)).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: DONE_TRACK })).toBeTruthy();
   });
 
   it('do feito ao por fazer com o card aberto (o dia do servidor virou), o botão volta, ligado, e o card não fecha sozinho', async () => {
     await renderOpen(DONE);
-    expect(screen.getByLabelText(DONE_FOOTER)).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: DONE_TRACK })).toBeTruthy();
 
     // O estado de hoje chega com o card na tela: outro prazo, o check-in por fazer.
     await settle(() => {
@@ -440,5 +441,74 @@ describe('o ícone do check-in: o fade e o pulso', () => {
     fireEvent.press(icon());
     pass(FRAME_MS);
     expect(panel()).toHaveAnimatedStyle({ height: 0, opacity: 0 });
+  });
+});
+
+/** A Início em miniatura com a tela em foco, como a `HomeListHeader` passa o `focused`. */
+function FocusedCheckinHome() {
+  const panel = useCheckinPanel();
+  return (
+    <>
+      <CheckinHeaderButton panel={panel} />
+      <CheckinSection panel={panel} focused />
+    </>
+  );
+}
+
+/** Uma volta do balanço da chama, a do `checkin-artwork.tsx`. */
+const SWAY_MS = 3600;
+
+/** O giro da chama, em graus, no estilo que o Reanimated aplicou. */
+function flameAngle(): number {
+  const style = getAnimatedStyle(screen.getByTestId('checkin-flame-body', hidden)) as {
+    transform?: { rotate?: string }[];
+  };
+  return Number.parseFloat(style.transform?.[0]?.rotate ?? '0');
+}
+
+describe('a chama do cabeçalho do card', () => {
+  it('com o card aberto e a Início à vista, balança em laço, para os dois lados; fechado o card, volta ao lugar e para', async () => {
+    get.mockResolvedValue({ data: PENDING });
+    render(<FocusedCheckinHome />, { wrapper });
+    await screen.findByTestId('checkin-header-button');
+    measure(CARD_HEIGHT);
+    // Com a gaveta fechada, a chama fica parada.
+    pass(SWAY_MS / 4);
+    expect(flameAngle()).toBe(0);
+
+    fireEvent.press(icon());
+    // Um quarto da volta: inclinada para um lado; três quartos: para o outro.
+    pass(SWAY_MS / 4);
+    expect(flameAngle()).toBeGreaterThan(1);
+    pass(SWAY_MS / 2);
+    expect(flameAngle()).toBeLessThan(-1);
+    // E de novo na volta seguinte: é um laço, e não um balanço só.
+    pass(SWAY_MS);
+    expect(flameAngle()).toBeLessThan(-1);
+
+    fireEvent.press(icon());
+    pass(FRAME_MS);
+    expect(flameAngle()).toBe(0);
+    pass(SWAY_MS / 4);
+    expect(flameAngle()).toBe(0);
+  });
+
+  it('com reduzir movimento, fica parada com o card aberto', async () => {
+    mockReducedMotion = true;
+    get.mockResolvedValue({ data: PENDING });
+    render(<FocusedCheckinHome />, { wrapper });
+    await screen.findByTestId('checkin-header-button');
+    measure(CARD_HEIGHT);
+    fireEvent.press(icon());
+    pass(SWAY_MS / 4);
+    expect(flameAngle()).toBe(0);
+    pass(SWAY_MS / 2);
+    expect(flameAngle()).toBe(0);
+  });
+
+  it('com a Início fora de vista (outra aba, uma tela por cima), fica parada mesmo com o card aberto', async () => {
+    await renderOpen();
+    pass(SWAY_MS / 4);
+    expect(flameAngle()).toBe(0);
   });
 });

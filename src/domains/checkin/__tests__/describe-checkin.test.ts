@@ -9,8 +9,6 @@ import {
   checkinRollover,
   checkinSummary,
   doneCycleDays,
-  doneFooterLabel,
-  doneMeta,
   endsInText,
   headerButtonLabel,
   isCheckinUnavailable,
@@ -197,7 +195,11 @@ describe('os textos do check-in', () => {
   it.each<[string, CheckinState, string]>([
     ['por fazer, com o valor de hoje', state(), 'Check-in de hoje por fazer, vale 5 pontos'],
     ['por fazer, valendo 1', state({ todayPoints: 1 }), 'Check-in de hoje por fazer, vale 1 ponto'],
-    ['por fazer, valendo 0 (o ciclo zerado)', state({ todayPoints: 0 }), 'Check-in de hoje por fazer'],
+    [
+      'por fazer, valendo 0 (o ciclo zerado)',
+      state({ todayPoints: 0 }),
+      'Check-in de hoje por fazer',
+    ],
     ['feito', DONE, 'Check-in de hoje feito. 5 dias seguidos.'],
     [
       'feito no primeiro dia',
@@ -235,10 +237,10 @@ describe('a trilha do ciclo', () => {
 
   it('uma célula por valor do servidor, com o "+N" e o dia; a de hoje diz "Hoje"', () => {
     expect(checkinCells(state())).toEqual([
-      { day: 1, status: 'done', value: '+3', label: 'Dia 1' },
-      { day: 2, status: 'done', value: '+3', label: 'Dia 2' },
-      { day: 3, status: 'done', value: '+4', label: 'Dia 3' },
-      { day: 4, status: 'done', value: '+4', label: 'Dia 4' },
+      { day: 1, status: 'done', value: null, label: 'Dia 1' },
+      { day: 2, status: 'done', value: null, label: 'Dia 2' },
+      { day: 3, status: 'done', value: null, label: 'Dia 3' },
+      { day: 4, status: 'done', value: null, label: 'Dia 4' },
       { day: 5, status: 'today', value: '+5', label: 'Hoje' },
       { day: 6, status: 'upcoming', value: '+6', label: 'Dia 6' },
       { day: 7, status: 'upcoming', value: '+15', label: 'Dia 7' },
@@ -265,10 +267,22 @@ describe('a trilha do ciclo', () => {
       0,
     ],
     [
-      'com o de hoje feito, o dia de hoje entra nos feitos',
+      'com o de hoje feito, o dia de hoje entra nos feitos, e o seguinte vira o de amanhã',
       DONE,
-      ['done', 'done', 'done', 'done', 'done', 'upcoming', 'upcoming'],
+      ['done', 'done', 'done', 'done', 'done', 'tomorrow', 'upcoming'],
       5,
+    ],
+    [
+      'com o último dia feito, a prévia de amanhã entra depois do ciclo, numa 8ª célula',
+      state({ checkedInToday: true, streak: 7, best: 7, cycleDay: 7, todayPoints: 15 }),
+      ['done', 'done', 'done', 'done', 'done', 'done', 'done', 'tomorrow'],
+      7,
+    ],
+    [
+      'num ciclo de um dia só, feito, a prévia de amanhã é o mesmo dia de novo',
+      state({ checkedInToday: true, streak: 1, best: 1, cycle: [5], cycleDay: 1, todayPoints: 5 }),
+      ['done', 'tomorrow'],
+      1,
     ],
     [
       'um ciclo de outro tamanho, do painel: tantas células quantos valores',
@@ -321,26 +335,28 @@ describe('o check-in feito', () => {
     expect(nextCheckinPoints(value)).toBe(points);
   });
 
-  it('o pé do card vem em pedaços, para os valores de hoje e de amanhã saírem em lima', () => {
-    expect(doneMeta(DONE)).toEqual({
-      earned: { before: '', points: '+5', after: ' hoje' },
-      next: { before: 'Amanhã vale ', points: '+6', after: '' },
-    });
-    expect(
-      doneMeta(state({ checkedInToday: true, streak: 1, cycleDay: 1, todayPoints: 3 })),
-    ).toEqual({
-      earned: { before: '', points: '+3', after: ' hoje' },
-      next: { before: 'Amanhã vale ', points: '+3', after: '' },
-    });
+  it('hoje feito preserva o rótulo e amanhã ganha destaque na trilha', () => {
+    expect(checkinCells(DONE).slice(4, 6)).toEqual([
+      { day: 5, status: 'done', value: '+5', label: 'Hoje' },
+      { day: 6, status: 'tomorrow', value: '+6', label: 'Amanhã' },
+    ]);
   });
 
-  it('o pé do card num rótulo só, com o que rendeu hoje e o valor de amanhã', () => {
-    expect(doneFooterLabel(DONE)).toBe(
-      'Check-in de hoje feito. Rendeu 5 pontos. Amanhã vale 6 pontos.',
+  it('com o último dia feito, amanhã vale o primeiro dia do ciclo seguinte, na célula depois da última', () => {
+    const lastDone = state({ checkedInToday: true, streak: 7, cycleDay: 7, todayPoints: 15 });
+    expect(checkinCells(lastDone).slice(6)).toEqual([
+      { day: 7, status: 'done', value: '+15', label: 'Hoje' },
+      { day: 8, status: 'tomorrow', value: '+3', label: 'Amanhã' },
+    ]);
+  });
+
+  it('a trilha lê o que rendeu hoje e o valor de amanhã, sem repetição no último dia', () => {
+    expect(trackLabel(DONE)).toBe(
+      'Dia 5 de 7. Check-in de hoje feito. Rendeu 5 pontos. Amanhã vale 6 pontos. O dia 7 vale 15 pontos.',
     );
-    expect(doneFooterLabel(state({ checkedInToday: true, todayPoints: 1, cycle: [1, 1] }))).toBe(
-      'Check-in de hoje feito. Rendeu 1 ponto. Amanhã vale 1 ponto.',
-    );
+    expect(
+      trackLabel(state({ checkedInToday: true, cycleDay: 1, todayPoints: 1, cycle: [1, 1] })),
+    ).toBe('Dia 1 de 2. Check-in de hoje feito. Rendeu 1 ponto. Amanhã vale 1 ponto.');
   });
 
   it('o anúncio do toque que deu certo diz a sequência', () => {
@@ -350,22 +366,17 @@ describe('o check-in feito', () => {
     );
   });
 
-  it('o valor que é 0 sai do pé: com o ciclo zerado, só o "Check-in de hoje feito"', () => {
+  it('com os valores em zero, a trilha lê a posição e a confirmação', () => {
     const zeroed = state({
       checkedInToday: true,
       streak: 5,
       cycle: [0, 0, 0, 0, 0, 0, 0],
       todayPoints: 0,
     });
-    expect(doneMeta(zeroed)).toEqual({ earned: null, next: null });
-    expect(doneFooterLabel(zeroed)).toBe('Check-in de hoje feito.');
+    expect(trackLabel(zeroed)).toBe('Dia 5 de 7. Check-in de hoje feito.');
 
     const freeToday = state({ checkedInToday: true, cycle: [0, 4], cycleDay: 1, todayPoints: 0 });
-    expect(doneMeta(freeToday)).toEqual({
-      earned: null,
-      next: { before: 'Amanhã vale ', points: '+4', after: '' },
-    });
-    expect(doneFooterLabel(freeToday)).toBe('Check-in de hoje feito. Amanhã vale 4 pontos.');
+    expect(trackLabel(freeToday)).toBe('Dia 1 de 2. Check-in de hoje feito. Amanhã vale 4 pontos.');
   });
 });
 

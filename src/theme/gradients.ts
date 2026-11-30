@@ -1,6 +1,6 @@
 import { withAlpha } from '@/utils/color';
 
-import { colors, palette, photoFallbackPairs } from './colors';
+import { artwork, colors, palette, photoFallbackPairs, tints } from './colors';
 import { layout } from './spacings';
 
 /** Duas cores ou mais, como o `expo-linear-gradient` e o Skia pedem. */
@@ -114,6 +114,21 @@ export const gradients = {
   // O ícone quadrado de iniciais do fã-clube no modo gestor (135°, de canto a canto).
   clubMark: {
     colors: [palette.pink, palette.electric],
+    locations: [0, 1],
+    start: { x: 0, y: 0 },
+    end: { x: 1, y: 1 },
+  } as const satisfies LinearGradientToken,
+  // O brilho quente no canto de cima do card do check-in, atrás da chama: a
+  // cor dela a .1, apagando até perto do meio do card.
+  checkinGlow: {
+    colors: [withAlpha(artwork.flame.center, tints.faint.fill), withAlpha(artwork.flame.center, 0)],
+    locations: [0, 1],
+    start: { x: 0, y: 0 },
+    end: { x: 0.6, y: 0.7 },
+  } as const satisfies LinearGradientToken,
+  // O reflexo branco da célula de amanhã, na trilha do check-in (135°).
+  checkinHighlight: {
+    colors: [withAlpha(palette.white, tints.soft.border), withAlpha(palette.white, 0)],
     locations: [0, 1],
     start: { x: 0, y: 0 },
     end: { x: 1, y: 1 },

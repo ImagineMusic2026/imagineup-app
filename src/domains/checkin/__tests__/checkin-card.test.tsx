@@ -1,17 +1,22 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Check } from 'lucide-react-native';
 
-import { borderWidths, colors, tints } from '@/theme';
-import { withAlpha } from '@/utils/color';
+import { colors } from '@/theme';
 
+import { CheckinCoin, CheckinGift } from '../components/checkin-artwork';
 import { CheckinCard, type CheckinCardProps } from '../components/checkin-card';
 import type { CheckinState } from '../types';
 
 // O card do check-in, por fazer e feito, só com o estado que o servidor
-// manda: o cabeçalho, a trilha num elemento só e o botão ou o pé do "feito".
+// manda: o cabeçalho, a trilha rolável e o botão enquanto há check-in por fazer.
+// As células da trilha são desenho, fora do leitor (quem fala é a trilha
+// inteira): as buscas nelas levam o `hidden`. Onde a rolagem para fica no
+// `checkin-track.test.tsx`.
 
 /** 20 h de São Paulo de 10 de novembro de 2026: faltam 4 horas para a meia-noite. */
 const NOW = new Date('2026-11-10T23:00:00.000Z');
+
+const hidden = { includeHiddenElements: true } as const;
 
 /** O estado do seed: 4 dias seguidos até ontem, o de hoje por fazer (o dia 5 do ciclo). */
 function state(fields: Partial<CheckinState> = {}): CheckinState {
@@ -44,6 +49,16 @@ function renderCard(props: Partial<CheckinCardProps> = {}) {
   return onCheckin;
 }
 
+/** A célula de um dia da trilha. */
+const cellOf = (day: number) => screen.getByTestId(`checkin-cell-${day}`, hidden);
+
+/** O valor de uma célula numa linha só, encolhendo para caber, como os outros textos dela. */
+function expectOneShrinkingLine(text: ReturnType<typeof screen.getByText>) {
+  expect(text).toHaveProp('numberOfLines', 1);
+  expect(text).toHaveProp('adjustsFontSizeToFit', true);
+  expect(text).toHaveProp('minimumFontScale', 0.7);
+}
+
 describe('card do check-in de hoje', () => {
   it('o selo, a sequência e o prazo são lidos juntos e abrem a seção como cabeçalho', () => {
     renderCard();
@@ -68,20 +83,22 @@ describe('card do check-in de hoje', () => {
     ).toBeTruthy();
   });
 
-  it('a trilha é um elemento só, lido como progresso, com os dias feitos, o de hoje e os seguintes', () => {
+  it('a trilha rola na horizontal e reúne os dias num indicador de progresso', () => {
     renderCard();
+    expect(screen.getByTestId('checkin-scroll', hidden)).toHaveProp('horizontal', true);
     const track = screen.getByRole('progressbar', {
       name: 'Dia 5 de 7. O check-in de hoje vale 5 pontos. O dia 7 vale 15 pontos.',
     });
+    expect(track).toHaveProp('testID', 'checkin-track');
     expect(track).toHaveProp('accessibilityValue', { min: 0, max: 7, now: 4 });
-    // Os dias feitos mostram o check, sem o valor; o de hoje e os seguintes, o "+N".
-    expect(screen.queryByText('+3')).toBeNull();
-    expect(screen.queryByText('+4')).toBeNull();
-    expect(screen.getByText('+5')).toBeTruthy();
-    expect(screen.getByText('+6')).toBeTruthy();
-    expect(screen.getByText('+15')).toBeTruthy();
-    expect(screen.getByText('Hoje')).toBeTruthy();
-    expect(screen.getAllByText(/^Dia \d$/).map((node) => node.props.children)).toEqual([
+    expect(screen.getAllByText('Feito', hidden)).toHaveLength(4);
+    expect(screen.queryByText('+3', hidden)).toBeNull();
+    expect(screen.queryByText('+4', hidden)).toBeNull();
+    expect(screen.getByText('+5', hidden)).toBeTruthy();
+    expect(screen.getByText('+6', hidden)).toBeTruthy();
+    expect(screen.getByText('+15', hidden)).toBeTruthy();
+    expect(screen.getByText('Hoje', hidden)).toBeTruthy();
+    expect(screen.getAllByText(/^Dia \d$/, hidden).map((node) => node.props.children)).toEqual([
       'Dia 1',
       'Dia 2',
       'Dia 3',
@@ -91,34 +108,39 @@ describe('card do check-in de hoje', () => {
     ]);
   });
 
-  it('o dia feito vai em lima cheio com o check, o de hoje com o contorno lima e o "+N" em lima, e o seguinte apagado', () => {
+  it('a rolagem e as células ficam fora do leitor: no Android, a rolagem nasceria focável e seria uma segunda parada', () => {
+    renderCard();
+    const scroll = screen.getByTestId('checkin-scroll', hidden);
+    expect(scroll).toHaveProp('importantForAccessibility', 'no-hide-descendants');
+    expect(scroll).toHaveProp('accessibilityElementsHidden', true);
+    // Fora do `hidden`, nada da trilha aparece além dela mesma.
+    expect(screen.queryByText('Feito')).toBeNull();
+    expect(screen.queryByText('+5')).toBeNull();
+    expect(screen.getAllByRole('progressbar')).toHaveLength(1);
+  });
+
+  it('mostra o check nos dias feitos, a moeda nos dias comuns e o presente no último dia', () => {
     renderCard();
 
-    const done = screen.getByTestId('checkin-cell-1');
-    expect(done).toHaveStyle({ backgroundColor: colors.points, borderColor: colors.points });
-    expect(within(done).UNSAFE_getByType(Check).props.color).toBe(colors.onPoints);
-    expect(within(done).queryByText(/\+/)).toBeNull();
-    expect(screen.getByText('Dia 1')).toHaveStyle({ color: colors.textMuted });
+    const done = cellOf(1);
+    expect(within(done).getByText('Feito', hidden)).toBeTruthy();
+    expect(within(done).UNSAFE_getByType(Check)).toBeTruthy();
+    expect(within(done).queryByText(/\+/, hidden)).toBeNull();
 
-    const today = screen.getByTestId('checkin-cell-5');
-    expect(today).toHaveStyle({
-      borderWidth: borderWidths.strong,
-      borderColor: colors.points,
-      backgroundColor: withAlpha(colors.points, tints.faint.fill),
-    });
-    expect(within(today).getByText('+5')).toHaveStyle({ color: colors.points });
+    const today = cellOf(5);
+    expect(within(today).getByText('Hoje', hidden)).toBeTruthy();
+    expect(within(today).getByText('+5', hidden)).toHaveStyle({ color: colors.points });
+    expect(within(today).UNSAFE_getByType(CheckinCoin)).toBeTruthy();
     expect(within(today).UNSAFE_queryByType(Check)).toBeNull();
-    expect(screen.getByText('Hoje')).toHaveStyle({ color: colors.text });
 
-    const upcoming = screen.getByTestId('checkin-cell-6');
-    expect(upcoming).toHaveStyle({
-      borderWidth: borderWidths.default,
-      borderColor: colors.border,
-      backgroundColor: colors.glass,
-    });
-    expect(within(upcoming).getByText('+6')).toHaveStyle({ color: colors.textSecondary });
+    const upcoming = cellOf(6);
+    expect(within(upcoming).getByText('+6', hidden)).toHaveStyle({ color: colors.text });
+    expect(within(upcoming).UNSAFE_getByType(CheckinCoin)).toBeTruthy();
     expect(within(upcoming).UNSAFE_queryByType(Check)).toBeNull();
-    expect(screen.getByText('Dia 6')).toHaveStyle({ color: colors.textMuted });
+
+    const last = cellOf(7);
+    expect(within(last).getByText('+15', hidden)).toBeTruthy();
+    expect(within(last).UNSAFE_getByType(CheckinGift)).toBeTruthy();
   });
 
   it('desenha uma célula por valor do servidor: o ciclo não é fixo em 7 no app', () => {
@@ -128,24 +150,18 @@ describe('card do check-in de hoje', () => {
         name: 'Dia 1 de 3. O check-in de hoje vale 1 ponto. O dia 3 vale 9 pontos.',
       }),
     ).toHaveProp('accessibilityValue', { min: 0, max: 3, now: 0 });
-    expect(screen.getAllByText(/^(Hoje|Dia \d)$/)).toHaveLength(3);
-    expect(screen.getAllByTestId(/^checkin-cell-\d+$/)).toHaveLength(3);
-    expect(screen.getByText('+9')).toBeTruthy();
+    expect(screen.getAllByText(/^(Hoje|Dia \d)$/, hidden)).toHaveLength(3);
+    expect(screen.getAllByTestId(/^checkin-cell-\d+$/, hidden)).toHaveLength(3);
+    expect(screen.getByText('+9', hidden)).toBeTruthy();
+    expect(within(cellOf(3)).UNSAFE_getByType(CheckinGift)).toBeTruthy();
   });
 
-  it('o maior valor de um dia do ciclo (999, o teto do servidor e do painel) vai na célula numa linha só, encolhendo para caber, e inteiro no rótulo da trilha e no botão', () => {
+  it('o maior valor de um dia (999, o teto do servidor e do painel) vai numa linha só, encolhendo para caber, hoje e nos dias seguintes, e inteiro no rótulo e no botão', () => {
     renderCard({ state: state({ cycle: [3, 3, 4, 4, 999, 6, 999], todayPoints: 999 }) });
 
     // Na célula de hoje e numa das seguintes: três algarismos, nunca quatro.
-    const today = within(screen.getByTestId('checkin-cell-5')).getByText('+999');
-    const upcoming = within(screen.getByTestId('checkin-cell-7')).getByText('+999');
-    expect(today).toHaveStyle({ color: colors.points });
-    expect(upcoming).toHaveStyle({ color: colors.textSecondary });
-    for (const value of [today, upcoming]) {
-      expect(value).toHaveProp('numberOfLines', 1);
-      expect(value).toHaveProp('adjustsFontSizeToFit', true);
-      expect(value).toHaveProp('minimumFontScale', 0.7);
-    }
+    expectOneShrinkingLine(within(cellOf(5)).getByText('+999', hidden));
+    expectOneShrinkingLine(within(cellOf(7)).getByText('+999', hidden));
     // O valor inteiro, por extenso, para o leitor de tela, e no botão.
     expect(
       screen.getByRole('progressbar', {
@@ -234,47 +250,59 @@ describe('card com o check-in de hoje feito', () => {
     expect(screen.queryByText(/Termina em/)).toBeNull();
   });
 
-  it('o dia de hoje entra nos feitos da trilha, e o pé do "feito" toma o lugar do botão', () => {
+  it('a trilha confirma o check-in com os pontos de hoje e destaca, em lima cheio, quanto vale amanhã', () => {
     renderCard({ state: done });
     expect(
       screen.getByRole('progressbar', {
-        name: 'Dia 5 de 7. O check-in de hoje vale 5 pontos. O dia 7 vale 15 pontos.',
+        name: 'Dia 5 de 7. Check-in de hoje feito. Rendeu 5 pontos. Amanhã vale 6 pontos. O dia 7 vale 15 pontos.',
       }),
     ).toHaveProp('accessibilityValue', { min: 0, max: 7, now: 5 });
-    expect(within(screen.getByTestId('checkin-cell-5')).UNSAFE_getByType(Check)).toBeTruthy();
-    expect(screen.queryByText('Hoje')).toBeNull();
-    // Sem toque: o card aberto depois do check-in é estado, e não ação.
+
+    const today = cellOf(5);
+    expect(within(today).getByText('Hoje', hidden)).toBeTruthy();
+    expect(within(today).getByText('+5', hidden)).toHaveStyle({ color: colors.points });
+    expect(within(today).UNSAFE_getByType(Check)).toBeTruthy();
+
+    const tomorrow = cellOf(6);
+    expect(tomorrow).toHaveStyle({ backgroundColor: colors.points, borderColor: colors.points });
+    expect(within(tomorrow).getByText('Amanhã', hidden)).toHaveStyle({ color: colors.onPoints });
+    expect(within(tomorrow).getByText('+6', hidden)).toHaveStyle({ color: colors.onPoints });
+
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByTestId('checkin-action')).toBeNull();
+    expect(screen.queryByText('Check-in de hoje feito', hidden)).toBeNull();
   });
 
-  it('o pé é um elemento só, com o que rendeu hoje e o valor de amanhã, os dois em lima', () => {
-    renderCard({ state: done });
-    const footer = screen.getByTestId('checkin-done');
-    expect(footer).toHaveProp('accessible', true);
-    expect(footer).toHaveProp(
-      'accessibilityLabel',
-      'Check-in de hoje feito. Rendeu 5 pontos. Amanhã vale 6 pontos.',
-    );
-    // Texto, e não cabeçalho: o cabeçalho do card é o topo.
-    expect(footer).not.toHaveProp('accessibilityRole', 'header');
-    expect(within(footer).getByText('Check-in de hoje feito')).toBeTruthy();
-    expect(within(footer).getByText('+5 hoje · Amanhã vale +6')).toBeTruthy();
-    expect(within(footer).getByText('+5')).toHaveStyle({ color: colors.points });
-    expect(within(footer).getByText('+6')).toHaveStyle({ color: colors.points });
+  it('amanhã valendo 999 também vai numa linha só, encolhendo para caber, na fonte maior do destaque', () => {
+    renderCard({
+      state: state({
+        checkedInToday: true,
+        streak: 6,
+        cycle: [3, 3, 4, 4, 5, 6, 999],
+        cycleDay: 6,
+        todayPoints: 6,
+      }),
+    });
+    expectOneShrinkingLine(within(cellOf(7)).getByText('+999', hidden));
   });
 
-  it('no último dia do ciclo, amanhã vale o primeiro de novo', () => {
+  it('depois do último dia, a prévia de amanhã usa o valor do primeiro dia sem aumentar o total do ciclo', () => {
     renderCard({ state: state({ checkedInToday: true, streak: 7, cycleDay: 7, todayPoints: 15 }) });
-    const footer = screen.getByTestId('checkin-done');
-    expect(footer).toHaveProp(
-      'accessibilityLabel',
-      'Check-in de hoje feito. Rendeu 15 pontos. Amanhã vale 3 pontos.',
-    );
-    expect(within(footer).getByText('+15 hoje · Amanhã vale +3')).toBeTruthy();
+    expect(
+      screen.getByRole('progressbar', {
+        name: 'Dia 7 de 7. Check-in de hoje feito. Rendeu 15 pontos. Amanhã vale 3 pontos.',
+      }),
+    ).toHaveProp('accessibilityValue', { min: 0, max: 7, now: 7 });
+    const today = cellOf(7);
+    expect(within(today).getByText('Hoje', hidden)).toBeTruthy();
+    expect(within(today).UNSAFE_getByType(CheckinGift)).toBeTruthy();
+    const tomorrow = cellOf(8);
+    expect(within(tomorrow).getByText('Amanhã', hidden)).toBeTruthy();
+    expect(within(tomorrow).getByText('+3', hidden)).toBeTruthy();
+    expect(within(tomorrow).UNSAFE_getByType(CheckinCoin)).toBeTruthy();
   });
 
-  it('com o ciclo zerado, o pé fica só com o "Check-in de hoje feito"', () => {
+  it('com o ciclo zerado, a trilha anuncia o check-in concluído sem prometer pontos', () => {
     renderCard({
       state: state({
         checkedInToday: true,
@@ -283,9 +311,10 @@ describe('card com o check-in de hoje feito', () => {
         todayPoints: 0,
       }),
     });
-    const footer = screen.getByTestId('checkin-done');
-    expect(footer).toHaveProp('accessibilityLabel', 'Check-in de hoje feito.');
-    expect(within(footer).getByText('Check-in de hoje feito')).toBeTruthy();
-    expect(within(footer).queryByText(/hoje ·|Amanhã/)).toBeNull();
+    expect(
+      screen.getByRole('progressbar', { name: 'Dia 5 de 7. Check-in de hoje feito.' }),
+    ).toHaveProp('accessibilityValue', { min: 0, max: 7, now: 5 });
+    expect(within(cellOf(5)).getByText('Hoje', hidden)).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });
