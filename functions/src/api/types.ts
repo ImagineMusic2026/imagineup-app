@@ -64,6 +64,12 @@ export type ApiDeps = {
    * `config/app` do `db`. Os testes trocam.
    */
   minimumVersion?: MinimumVersionSource;
+  /**
+   * O sorteio da amostra da linha `api` (31.15): `true` escreve a linha de um
+   * pedido comum (abaixo de 400, rápido e sem repetição). Sem ele, 1 em cada
+   * 100 (`API_LINE_SAMPLE_RATE`). Os testes fixam.
+   */
+  sampleApiLine?: () => boolean;
 };
 
 export type ResolvedDeps = Required<ApiDeps>;

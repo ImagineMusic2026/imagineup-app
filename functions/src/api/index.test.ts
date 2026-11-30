@@ -17,6 +17,7 @@ import { DEFAULT_POINTS_CONFIG, staticConfigSource } from '../points/config';
 import { PostError } from '../posts/model';
 import { RewardError } from '../rewards/model';
 import {
+  API_LINE_SAMPLE_RATE,
   API_ROUTES,
   APP_CHECK_MODE,
   apiError,
@@ -24,6 +25,7 @@ import {
   createRateLimiter,
   HEALTH_BODY,
   idempotencyDocId,
+  SLOW_REQUEST_MS,
 } from './index';
 import type { ApiDeps, ApiRequest, ApiRoute } from './types';
 
@@ -123,9 +125,19 @@ async function call(
   req: ApiRequest,
   routes: readonly ApiRoute[] = API_ROUTES,
   db: Firestore = emptyDb,
+  extra: Partial<ApiDeps> = {},
 ) {
   const handler = createApiHandler(
-    { db, auth, now: () => NOW, random: () => 0, config: staticConfigSource() },
+    {
+      db,
+      auth,
+      now: () => NOW,
+      random: () => 0,
+      config: staticConfigSource(),
+      // Fora da amostra: o pedido comum não escreve a linha `api` (31.15).
+      sampleApiLine: () => false,
+      ...extra,
+    },
     routes,
   );
   const { res, sent } = response();
@@ -143,14 +155,8 @@ describe('formato da resposta e dos erros', () => {
       headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
       body: { balance: 0, xp: 0, seasonPoints: 0, updatedAt: null },
     });
-    expect(logger.info).toHaveBeenCalledWith('api', {
-      method: 'GET',
-      route: 'GET /me/wallet',
-      status: 200,
-      ms: expect.any(Number),
-      uid: 'uid-camila',
-      replayed: false,
-    });
+    // O pedido comum, fora da amostra, só deixa a linha `acesso` (31.15).
+    expect(vi.mocked(logger.info).mock.calls.map(([message]) => message)).toEqual(['acesso']);
   });
 
   it('progresso de quem não tem carteira: nível 1, próximo 2, semana e números zerados', async () => {
@@ -1688,8 +1694,11 @@ describe('filtro do que o fã publica (seção 30)', () => {
     expect(lastLine()).not.toHaveProperty('reason');
   });
 
-  it('a linha de sucesso não muda: só method, route, status, ms, uid e replayed', async () => {
-    expect((await call(request('GET', '/me/wallet'))).status).toBe(200);
+  it('a linha de sucesso, quando sai na amostra, não muda: só method, route, status, ms, uid e replayed', async () => {
+    const sampled = { sampleApiLine: () => true };
+    expect((await call(request('GET', '/me/wallet'), API_ROUTES, emptyDb, sampled)).status).toBe(
+      200,
+    );
     expect(Object.keys(lastLine()).sort()).toEqual(
       ['method', 'ms', 'replayed', 'route', 'status', 'uid'].sort(),
     );
@@ -1772,10 +1781,138 @@ describe('registro de acesso: a linha `acesso` (31.6)', () => {
     expect(JSON.stringify(vi.mocked(logger.info).mock.calls)).not.toContain('outro');
   });
 
-  it('a `acesso` vem logo antes da `api`, que continua a última do pedido', async () => {
-    await call(request('GET', '/me/wallet', { headers: forged }));
+  it('a `acesso` vem logo antes da `api`, que continua a última do pedido quando sai', async () => {
+    const sampled = { sampleApiLine: () => true };
+    await call(request('GET', '/me/wallet', { headers: forged }), API_ROUTES, emptyDb, sampled);
     await call(request('GET', '/nao/existe', { headers: forged }));
-    expect(messages()).toEqual(['acesso', 'api', 'acesso', 'api']);
+    // Fora da amostra, o pedido comum só deixa a `acesso`; o 404 deixa as duas.
+    await call(request('GET', '/me/wallet', { headers: forged }));
+    expect(messages()).toEqual(['acesso', 'api', 'acesso', 'api', 'acesso']);
+  });
+});
+
+describe('a linha `api`: só no erro, no lento, na repetição e na amostra (31.15)', () => {
+  const messages = () => vi.mocked(logger.info).mock.calls.map(([message]) => message);
+  const apiLines = () =>
+    vi
+      .mocked(logger.info)
+      .mock.calls.filter(([message]) => message === 'api')
+      .map(([, fields]) => fields);
+
+  /** O relógio do handler (o `Date.now`), que a rota abaixo adianta. */
+  let clock = NOW;
+  /** Uma rota que só lê e leva o tempo dado no handler. */
+  const timed = (ms: number): ApiRoute[] => [
+    {
+      method: 'GET',
+      pattern: '/teste/tempo',
+      writes: false,
+      handle: async () => {
+        clock += ms;
+        return { ok: true };
+      },
+    },
+  ];
+
+  it('o limite e a amostra: 1 s e 1 em cada 100', () => {
+    expect(SLOW_REQUEST_MS).toBe(1000);
+    expect(API_LINE_SAMPLE_RATE).toBe(0.01);
+  });
+
+  it('o pedido comum sorteia: fora da amostra, só a `acesso`; na amostra, a `api` de sempre', async () => {
+    const outside = vi.fn(() => false);
+    await call(request('GET', '/me/wallet'), API_ROUTES, emptyDb, { sampleApiLine: outside });
+    expect(messages()).toEqual(['acesso']);
+    expect(outside).toHaveBeenCalledTimes(1);
+
+    await call(request('GET', '/me/wallet'), API_ROUTES, emptyDb, { sampleApiLine: () => true });
+    expect(apiLines()).toEqual([
+      {
+        method: 'GET',
+        route: 'GET /me/wallet',
+        status: 200,
+        ms: expect.any(Number),
+        uid: 'uid-camila',
+        replayed: false,
+      },
+    ]);
+  });
+
+  it('a recusa e o erro sempre escrevem, sem sortear: o 401, o 404 e o 500', async () => {
+    const sample = vi.fn(() => false);
+    const extra = { sampleApiLine: sample };
+    const broken: ApiRoute[] = [
+      {
+        method: 'GET',
+        pattern: '/teste/erro',
+        writes: false,
+        handle: async () => {
+          throw new Error('quebrou');
+        },
+      },
+    ];
+    const noToken = request('GET', '/me/wallet', { headers: { Authorization: '' } });
+    expect((await call(noToken, API_ROUTES, emptyDb, extra)).status).toBe(401);
+    expect((await call(request('GET', '/nao/existe'), API_ROUTES, emptyDb, extra)).status).toBe(
+      404,
+    );
+    expect((await call(request('GET', '/teste/erro'), broken, emptyDb, extra)).status).toBe(500);
+    expect(apiLines()).toEqual([
+      expect.objectContaining({ route: 'GET /me/wallet', status: 401, code: 'unauthenticated' }),
+      expect.objectContaining({ route: 'unmatched', status: 404, code: 'not_found' }),
+      expect.objectContaining({ route: 'GET /teste/erro', status: 500, code: 'internal' }),
+    ]);
+    expect(sample).not.toHaveBeenCalled();
+  });
+
+  it('o pedido lento escreve a partir de 1 s, sem sortear; o de 999 ms sorteia', async () => {
+    const now = vi.spyOn(Date, 'now').mockImplementation(() => clock);
+    try {
+      const sample = vi.fn(() => false);
+      const extra = { sampleApiLine: sample };
+      await call(request('GET', '/teste/tempo'), timed(SLOW_REQUEST_MS - 1), emptyDb, extra);
+      expect(apiLines()).toEqual([]);
+      expect(sample).toHaveBeenCalledTimes(1);
+
+      sample.mockClear();
+      await call(request('GET', '/teste/tempo'), timed(SLOW_REQUEST_MS), emptyDb, extra);
+      expect(apiLines()).toEqual([
+        {
+          method: 'GET',
+          route: 'GET /teste/tempo',
+          status: 200,
+          ms: SLOW_REQUEST_MS,
+          uid: 'uid-camila',
+          replayed: false,
+        },
+      ]);
+      expect(sample).not.toHaveBeenCalled();
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  // A repetição pela chave de idempotência escreve sem sortear: o teste da
+  // repetição do check-in (seção 40) roda com o sorteio desligado.
+
+  it('o sorteio padrão: Math.random abaixo de 0,01 escreve; de 0,01 para cima, não', async () => {
+    const random = vi.spyOn(Math, 'random');
+    try {
+      const handler = createApiHandler({
+        db: emptyDb,
+        auth,
+        now: () => NOW,
+        random: () => 0,
+        config: staticConfigSource(),
+      });
+      random.mockReturnValue(0.0099);
+      await handler(request('GET', '/me/wallet'), response().res);
+      random.mockReturnValue(0.01);
+      await handler(request('GET', '/me/wallet'), response().res);
+      expect(messages()).toEqual(['acesso', 'api', 'acesso']);
+    } finally {
+      random.mockRestore();
+    }
   });
 });
 
@@ -2662,6 +2799,8 @@ describe('check-in diário (seção 40)', () => {
       now: () => NOW,
       random: () => 0,
       config: staticConfigSource({ points }),
+      // Fora da amostra: a recusa e a repetição escrevem a linha `api` mesmo assim (31.15).
+      sampleApiLine: () => false,
     });
     const { res, sent } = response();
     await handler(req, res);

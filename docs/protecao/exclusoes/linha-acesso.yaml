@@ -1,0 +1,12 @@
+# Exclusão do sink _Default (31.15 da nota): a linha `acesso` deixa de ter a
+# segunda cópia no _Default e fica só no bucket registros-de-acesso, com 184
+# dias (31.7). O filtro é o mesmo do sink (registro-acesso/filtro-linha-acesso.txt).
+# Aplicar, da raiz do repositório:
+#   gcloud logging sinks update _Default --flags-file=docs/protecao/exclusoes/linha-acesso.yaml --project=imagine-up-app
+--add-exclusion:
+  name: linha-acesso
+  description: 'Linha acesso: guardada no bucket registros-de-acesso (184 dias), nota do app 31.15.'
+  filter: |-
+    resource.type="cloud_run_revision"
+    log_id("run.googleapis.com/stdout")
+    jsonPayload.message="acesso"

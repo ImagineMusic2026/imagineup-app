@@ -1,0 +1,13 @@
+# Exclusão do sink _Default (31.15 da nota): o registro de pedido do Cloud Run
+# da `api` com status abaixo de 500 sai do _Default. Os 5xx continuam, para o
+# "O que fazer" do alerta (b) de 31.4.
+# Aplicar, da raiz do repositório:
+#   gcloud logging sinks update _Default --flags-file=docs/protecao/exclusoes/pedidos-api.yaml --project=imagine-up-app
+--add-exclusion:
+  name: pedidos-da-api-abaixo-de-500
+  description: 'Registro de pedido da api com status abaixo de 500; os 5xx continuam no _Default. Nota do app 31.15.'
+  filter: |-
+    resource.type="cloud_run_revision"
+    resource.labels.service_name="api"
+    log_id("run.googleapis.com/requests")
+    httpRequest.status<500

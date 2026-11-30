@@ -9646,6 +9646,8 @@ Os arquivos da proteção ficam em `docs/protecao/`: os aplicados em 14/10/2026 
 | `politicas/api-fora-do-ar.json` | alerta (d): a `api` fora do ar, sobre o teste de disponibilidade (seção 32). O teste não tem arquivo: o `gcloud monitoring uptime create` não lê configuração, e o comando dele fica em 32.7 |
 | `politicas/teste-canal.json` | a política de teste do canal, criada e apagada a cada teste (31.4) |
 | `registro-acesso/filtro-linha-acesso.txt` | o filtro do sink: só a linha `acesso` (31.7) |
+| `exclusoes/linha-acesso.yaml` | a exclusão da linha `acesso` no sink `_Default`, lida pelo `--flags-file` do gcloud (31.15); nasceu no repositório e espera o ok do dono |
+| `exclusoes/pedidos-api.yaml` | a exclusão do registro de pedido da `api` abaixo de 500 no `_Default` (31.15); nasceu no repositório e espera o ok do dono |
 
 Regras dos comandos desta seção:
 
@@ -9860,7 +9862,7 @@ O `list` mostra também os silenciamentos antigos, que ficam para sempre; o que 
 
 **O envelope.** O bucket guarda a entrada inteira: além do `ip` e do `uid`, a data e a hora, a severidade, o trace, a instância e o recurso, com o nome da função. Na `api`, o nome é sempre `api`, e não diz a rota. Nas callables, é o nome da ação do painel (`setFanSuspended`, `adjustFanPoints`), de quem é da equipe, que o `staffAudit` já guarda. O trace liga a linha ao log de pedido só enquanto ele está no `_Default` (30 dias). As sondas do deploy também deixam a linha (o 404 da `api`), com o IP de quem sonda.
 
-**O que não muda:** a linha `api` e o log de pedido continuam 30 dias no `_Default`, como antes. A linha `acesso` também entra no `_Default` (31.10).
+**O que não muda:** a linha `api` e o log de pedido continuam 30 dias no `_Default`, como antes. A linha `acesso` também entra no `_Default` (31.10). A 31.15, construída em 30/11/2026 e esperando o ok do dono, muda as três coisas: a `acesso` só no bucket, a `api` só no erro, no lento, na repetição e na amostra, e o log de pedido da `api` no `_Default` só nos 5xx.
 
 ### 31.7 Registro de acesso: o bucket e o sink
 
@@ -9927,7 +9929,7 @@ A palavra final é do jurídico. Ficam registradas:
 1. **Porta de origem.** O Cloud Run não entrega a porta do cliente. Em IPv4 compartilhado (CGNAT), o IP sozinho pode não identificar a pessoa, e há decisões do STJ pedindo a porta lógica. Resolver pede outra arquitetura na frente da `api`. Fica para avaliar.
 2. **Login do Firebase Auth.** Não deixa log nenhum (nenhuma entrada do `identitytoolkit` nos 8 dias do levantamento). O IP do login pediria o Identity Platform, com os logs de atividade ligados. Fica para avaliar.
 3. **Acesso direto ao Firestore e ao Storage** pelo SDK do app (o perfil `users/{uid}` e a foto). Não deixa log: os logs de Data Access estão desligados, ligar custa, e não está claro se cobre o SDK do celular. Fica para avaliar.
-4. **Pedidos que não chegam ao handler** (31.6): na `api`, o corpo JSON malformado, o `/favicon.ico` e o `/robots.txt`, que o runtime das funções responde antes dela, o corpo acima de 32 MB e o 429 e o 503 que o Cloud Run responde sem chamar a função; nas callables, o preflight, o pedido fora do formato e o token inválido ou vencido. Ficam só no log de pedido, 30 dias. Nenhum deles chega aos dados, e quem usa as callables é a equipe.
+4. **Pedidos que não chegam ao handler** (31.6): na `api`, o corpo JSON malformado, o `/favicon.ico` e o `/robots.txt`, que o runtime das funções responde antes dela, o corpo acima de 32 MB e o 429 e o 503 que o Cloud Run responde sem chamar a função; nas callables, o preflight, o pedido fora do formato e o token inválido ou vencido. Ficam só no log de pedido, 30 dias. Nenhum deles chega aos dados, e quem usa as callables é a equipe. Com a exclusão de 31.15 abaixo de 500, os da `api` que voltam abaixo de 500 deixam de ficar nele (31.15.4).
 5. **O `uid` `null` nas recusas da `api` antes do token** (31.6): o 404, o 405, o 400 do caminho, o 413 e o 403 do App Check saem sem o uid, mesmo com login. A consulta por uid (31.8) não os acha; o IP e o horário ficam.
 6. **O nome da função no envelope** (31.6): nas callables, 184 dias com a ação do painel que a equipe usou.
 
@@ -9950,7 +9952,7 @@ Premissas (as do plano): R$ 5,50 por dólar; os preços de tabela do Google lido
 - **Firestore STANDARD em São Paulo:** o PITR custa o mesmo que o armazenamento (US$ 0,135 por GiB por mês) e fica perto do tamanho do banco; o backup, US$ 0,045 por GiB por mês, com 14 cópias guardadas. Nenhum dos dois tem cota grátis. Restaurar e clonar só custam quando usados (31.3).
 - **Alertas:** grátis até 31/08/2027. A partir de 01/09/2027 (a data mínima anunciada pelo Google), US$ 0,35 por mês por métrica citada numa condição, mais US$ 0,50 por milhão de pontos lidos: uns R$ 15 por mês, que não mudam com o número de fãs. As 3 métricas de log ficam longe dos 150 MiB grátis.
 - **Teste de disponibilidade** (seção 32, 32.7): 25.920 execuções por mês, longe do milhão grátis por projeto. A política sobre a métrica do teste não é cobrada, nem a partir de 01/09/2027, então o alerta (d) não entra nos uns R$ 15. Os 864 pedidos por dia à `api` ficam no plano grátis, e o log de pedido deles soma uns 40 MB por mês no `_Default`. R$ 0.
-- **Registro de acesso:** uma linha de uns 1,2 KB por pedido (o envelope pesa mais que os dois campos), uns 4,1 GiB por mês com 10 mil fãs. A retenção além de 30 dias, com os 6 meses cheios, guarda uns 21 GiB: uns R$ 1,16 por mês. A linha também entra no `_Default`, e o projeto todo fica perto de 16 GiB por mês, dentro dos 50 GiB grátis de entrada. Se o uso triplicar, o projeto chega perto dos 50 GiB: aí vale tirar do `_Default` o que já vai ao bucket. As callables somam pouco, e o volume delas não cresce com os fãs.
+- **Registro de acesso:** uma linha de uns 1,2 KB por pedido (o envelope pesa mais que os dois campos), uns 4,1 GiB por mês com 10 mil fãs. A retenção além de 30 dias, com os 6 meses cheios, guarda uns 21 GiB: uns R$ 1,16 por mês. A linha também entra no `_Default`, e o projeto todo fica perto de 16 GiB por mês, dentro dos 50 GiB grátis de entrada. Se o uso triplicar, o projeto chega perto dos 50 GiB: aí vale tirar do `_Default` o que já vai ao bucket (é a 31.15, com o que foi medido em 30/11/2026). As callables somam pouco, e o volume delas não cresce com os fãs.
 
 ### 31.11 Testes
 
@@ -10072,6 +10074,228 @@ Cada etapa do plano de construção acrescenta aqui o ponto em que o código dec
 - **O `uid` `null` antes do token.** O 404, o 405, o 400 do caminho, o 413 e o 403 do App Check vêm antes do `authenticate` e saem com o `uid` `null`, mesmo com login (o próprio teste do 404 mandava o token). Entrou na 31.6, na 31.8 (a consulta por uid não os acha) e como a lacuna 5 de 31.9; o teste do 404 diz isso no nome.
 - **O trace na leitura do bucket.** O passo 9 de 31.12 pedia o trace da linha, e a leitura de 31.7 não o mostrava: o formato ganhou o `trace`, na ordem do passo 4.
 - **"Iguais ao que está ligado".** O `CLAUDE.md` e o `AGENTS.md` diziam isso de todo `docs/protecao/`, mas a 5ª política, a de teste e o filtro do sink não estão no ar (o gcloud de 14/10/2026 mostra 4 políticas e nenhum sink além dos dois padrão). O texto passou a separar os aplicados dos que esperam a vez, como a 31.2.
+
+### 31.15 Menos log por pedido
+
+Origem: o estudo de consumo e custo de 30/11/2026, só de leitura, que fica fora do repositório (seções 1.5, 5 e 6). Cada pedido de fã à `api` deixa uns 4,1 KB de log, em quatro entradas, e a linha `acesso` é guardada duas vezes. Hoje tudo cabe nos 50 GiB grátis do projeto, mas, com 10 mil fãs ativos por dia, os logs da `api` passam deles. O pedido do mesmo dia: levar o log por pedido para perto de 1 KB, com o registro de acesso inteiro no bucket `registros-de-acesso`, por 184 dias.
+
+Estado: construído em 30/11/2026 na branch `logs-por-pedido`, a partir da `main` `b8bb8f6`. Nada foi aplicado na produção. A linha `api` nova entra com o deploy da `api`, e as duas exclusões entram pelo `gcloud`. Cada passo de 31.15.5 espera o ok do dono.
+
+Trava: só o servidor e a configuração dos logs. Nada muda no app, no fingerprint, no que a `api` responde, nas regras, nos índices nem nas outras funções.
+
+As três mudanças:
+
+1. Uma exclusão no sink `_Default` para a linha `acesso`, com o mesmo filtro do sink do registro de acesso (`docs/protecao/exclusoes/linha-acesso.yaml`). A linha continua no bucket de 184 dias; sai só a segunda cópia, a de 30 dias.
+2. A linha `api` (`functions/src/api/index.ts`) passa a sair só no erro, no pedido lento, na resposta repetida e numa amostra (31.15.2, decisão 2).
+3. Uma exclusão no `_Default` para o registro de pedido do Cloud Run da `api` com status abaixo de 500 (`docs/protecao/exclusoes/pedidos-api.yaml`).
+
+#### 31.15.1 Medido
+
+A medida é de 30/11/2026, só de leitura, feita com o `scripts/medir-logs-api.mjs` (31.15.5, passo 4). A janela são os 29 dias de 01/11 a 29/11 em São Paulo (de 01/11 03:00Z a 30/11 03:00Z). Pedido de fã é o que chega ao handler: foram 4.985 no período. A sonda do `/health` (3 regiões a cada 5 minutos) e o `/app/version` não chegam ao handler e deixam só o registro de pedido. KB aqui é mil bytes.
+
+| Entrada (tamanho médio) | Hoje | Com as três mudanças |
+| --- | --- | --- |
+| Registro de pedido do Cloud Run no `_Default` (0,97 KB) | em todo pedido: 0,97 KB | só nos 5xx (nenhum no período): 0 |
+| Linha `acesso` no `_Default` (1,03 KB) | em todo pedido de fã: 1,03 KB | em nenhum: 0 |
+| Linha `acesso` no `registros-de-acesso` (1,03 KB) | em todo pedido de fã: 1,03 KB | igual: 1,03 KB |
+| Linha `api` no `_Default` (1,09 KB) | em todo pedido de fã: 1,09 KB | em uns 2,2% dos pedidos: 0,02 KB |
+| **Por pedido de fã** | **4,11 KB** | **uns 1,05 KB** |
+
+- **De onde vem a coluna da direita:** é o mesmo tráfego, com as regras novas. Das 4.985 linhas `api` do período, 59 continuariam: 40 com status de 400 para cima e 19 com 1 s ou mais. A elas se soma a amostra de 1% das outras.
+- **Sem a mudança 3**, ficam uns 2,02 KB por pedido. Com a mudança 3 a partir de 400, e não de 500 (pergunta 1 de 31.15.6), uns 1,06 KB.
+- **As sondas** deixaram 25.062 registros de pedido no período, uns 24 MB, e a mudança 3 também os tira.
+- **A semana de 23/11 a 29/11** deu 1.647 pedidos de fã e 4,15 KB por pedido.
+- **Em 30 dias de uso como o de hoje**, os logs da `api` iriam de uns 45 MB para uns 5 MB. Quase tudo o que sobra é a linha `acesso` no bucket.
+- **Em dinheiro.** Premissas: o fã típico do estudo (60 pedidos por dia), R$ 6,10 por dólar e o preço da página do Google. Cada bucket que recebe uma entrada cobra por ela, menos o `_Required`: US$ 0,50 por GiB acima dos 50 GiB grátis por projeto por mês.
+  - Com 10 mil fãs ativos, os logs da `api` vão de uns 69 GiB por mês (uns R$ 58) para uns 18 GiB, dentro do grátis.
+  - Com 100 mil, vão de uns 690 GiB (uns R$ 1.950) para uns 176 GiB (uns R$ 385): uns R$ 1.560 a menos por mês.
+  - A guarda do bucket além de 30 dias (US$ 0,01 por GiB por mês) não muda.
+
+#### 31.15.2 Decisões
+
+1. **A linha `acesso` sai do `_Default`, e só dele.** Uma exclusão vale só para o sink em que ela está. A página "Route log entries" do Cloud Logging diz que "every log sink in that resource independently evaluates it", e o sink `registros-de-acesso` continua recebendo cada linha. O filtro da exclusão é o do sink, linha por linha, e um teste prende os dois (31.15.3). A leitura sem `--bucket` continua achando a linha no bucket: em 30/11/2026, ela trouxe uma linha de 21/10, que só existe lá.
+2. **A linha `api` só no erro, no lento, na repetição e na amostra.** Ela sai:
+   - com status 400 ou mais;
+   - com 1 s ou mais no handler (`SLOW_REQUEST_MS`);
+   - na resposta repetida pela chave de idempotência;
+   - em 1 de cada 100 dos outros pedidos, por sorteio (`API_LINE_SAMPLE_RATE`).
+
+   Os campos não mudam. Nos 30 dias do estudo, 0,80% dos pedidos de fã tiveram 400 ou mais, e 0,38% levaram 1 s ou mais. O p99 foi de 774 ms e o máximo de 1,5 s, nas rotas da abertura do app. Não houve nenhuma repetição.
+
+   O erro, o lento e a repetição saem sempre, e só o resto sorteia. A amostra guarda a mistura das rotas e o tempo dos pedidos comuns. Nas contas, cada linha dela vale 100 pedidos. São da amostra as linhas abaixo de 400, abaixo de 1 s e sem repetição. O sorteio é uma dependência (`sampleApiLine`, em `types.ts`), como o do shard, e os testes fixam.
+3. **O registro de pedido da `api` abaixo de 500 sai do `_Default`.** Os 5xx ficam, para o "O que fazer" do alerta (b) de 31.4. O tempo e o status de todo pedido continuam nas métricas do Cloud Run (`request_count` e `request_latencies`), sem log. A alternativa, a exclusão abaixo de 400, é a pergunta 1 de 31.15.6.
+4. **As exclusões vão pelo `--flags-file` do gcloud.** O filtro fica num arquivo do repositório, e não na linha de comando. No PowerShell 5.1 desta máquina, o gcloud é o `gcloud.ps1`, e as aspas de dentro de um argumento somem no caminho até o Python. Em 30/11/2026:
+   - um filtro entre aspas simples deu "Unparseable filter";
+   - com as aspas de dentro escritas como `\"`, a leitura funcionou quando o filtro tinha espaço fora das aspas, como em `... AND ...`;
+   - com o espaço só dentro de um valor entre aspas, o argumento se partiu: o `--filter='displayName=\"Deploy do servidor\"'` deu "unrecognized arguments".
+
+   O `--flags-file` lê as opções de um YAML e passa o valor já separado ao gcloud, sem shell no meio (`gcloud topic flags-file`). O mesmo comando vale no Git Bash, sem a conversão de caminhos do MSYS. O `--add-exclusion` não apara as aspas do valor que vem do arquivo, porque o `cleanup_input` do `ArgDict` fica desligado no gcloud 588.
+5. **A ordem.** Primeiro a exclusão da linha `acesso`, que não perde nada, porque a linha segue no bucket. Depois o deploy da `api`. Por último, uns dias depois, a exclusão do registro de pedido, que é a que tira informação (31.15.4).
+
+#### 31.15.3 O que foi conferido (30/11/2026)
+
+- **As métricas de log.** As 3 estão no ar iguais aos arquivos de `docs/protecao/metricas/`, todas sem bucket. Nenhuma lê a linha `acesso`, a linha `api` nem o registro de pedido da `api` abaixo de 500:
+  - a `funcoes_erros` conta só ERROR, e a `acesso` e a `api` são INFO; do registro de pedido, ela já tira a `api`;
+  - a `ranking_tick_ok` lê o `rankingtick`, e a `close_stats_days_ok`, o `closestatsdays`.
+
+  Além disso, a métrica de log sem bucket conta também o que foi excluído. A página "Log-based metrics overview" diz que ela é calculada "regardless of any inclusion filters or exclusion filters" e que "User-defined log-based metrics are calculated from both included and excluded logs". Já as métricas do sistema (`logging.googleapis.com/...`) contam só o que entra em algum bucket, e por isso o script de 31.15.5 mede o depois com elas.
+- **As 6 políticas com `app=imagineup`.** Estão iguais aos arquivos de `docs/protecao/politicas/`, e nenhuma depende das entradas excluídas:
+  - a (b), `api` com 5xx, lê a métrica `run.googleapis.com/request_count` do Cloud Run, que não vem dos logs;
+  - a (d) lê o teste de disponibilidade;
+  - a (a) e as duas de ausência leem as métricas acima;
+  - a de falha das agendadas vai por linha de log, mas só do `closestatsdays`, do Scheduler e da auditoria.
+
+  A página "Configure log-based alerting policies" avisa que "Log-based alerting policies don't operate on excluded logs". Por isso, nenhuma exclusão pode tocar nesses logs.
+- **O alerta do App Check** (27.5 e 32.16) pede uma métrica sobre a linha `api` com o `code` `app_check_failed`. O 403 continua escrevendo a linha.
+- **O que cada filtro pega.** Os dois foram lidos dos arquivos, no Git Bash, para o texto chegar igual, e rodados contra as últimas 24 horas de 30/11/2026:
+  - o da `acesso` pegou 206 linhas, todas `acesso` do stdout da `api`;
+  - o dos pedidos pegou 1.088 registros de pedido da `api`: 1.080 com 200, 7 com 401 e 1 com 404.
+- **O ponto de partida.** O sink `_Default` não tinha exclusão nenhuma, e o filtro do `registros-de-acesso` é o do arquivo.
+- **Os testes.** O `functions/src/log-exclusions.test.ts` prende os dois arquivos:
+  - a exclusão da `acesso` tem o filtro do sink, linha por linha, com a `ACCESS_LOG_MESSAGE`;
+  - a dos pedidos tem a `api`, o registro de pedido e o `<500`.
+
+  O `functions/src/api/index.test.ts` ganhou o bloco da linha `api`:
+  - o pedido comum sorteia: fora da amostra, deixa só a `acesso`, e na amostra, a linha de sempre;
+  - o 401, o 404 e o 500 escrevem sem sortear;
+  - o pedido de 1 s escreve sem sortear, e o de 999 ms sorteia;
+  - o sorteio padrão escreve com o `Math.random` abaixo de 0,01 e não escreve de 0,01 para cima.
+
+  A repetição está no teste do check-in (seção 40), agora com o sorteio desligado. Em 30/11/2026, as funções passaram com 80 arquivos e 3.026 testes (4 pulados), e os tipos ficaram limpos.
+
+#### 31.15.4 O que muda para quem investiga
+
+- **O pedido comum some do `_Default`.** Sem o registro de pedido, ficam de fora a URL com a query, o aparelho, o `referer` e o tempo de cada pedido. Sem a linha `api`, fica de fora a rota. Ficam a linha `acesso` no bucket (a data, a hora, o IP e o uid, por 184 dias) e a amostra da `api`. O erro, o lento e a repetição continuam com a linha `api` inteira, e os 5xx, com o registro de pedido.
+- **O 429 do teto de instâncias** passa a ser visto pela métrica `request_count`, e não pelo log (31.4, o "O que fazer" do alerta (b)).
+- **O `trace` da linha `acesso`** deixa de levar ao registro de pedido abaixo de 500 (31.6, o envelope).
+- **A conferência do IP de 31.12** (passos 4 e 9) compara a linha `acesso` com o `httpRequest.remoteIp` de um pedido sem login. Esse pedido dá 401, e o registro dele sai do `_Default`. Para refazer a conferência, desligar a exclusão dos pedidos enquanto ela dura ("Desligar sem apagar", em 31.15.5).
+- **A lacuna 4 de 31.9.** Com a exclusão abaixo de 500, os pedidos que não chegam ao handler e voltam abaixo de 500 deixam de ficar 30 dias no registro de pedido. São o JSON malformado, o `/favicon.ico`, o `/robots.txt` e o 429 das instâncias no teto. O 503 fica. Com a exclusão abaixo de 400, nada muda nessa lacuna.
+- **A leitura da `acesso`** continua igual, pelo bucket (31.7 e 31.8). Uma leitura só do `_Default` (`--bucket=_Default --location=global --view=_AllLogs`) deixa de achá-la.
+
+#### 31.15.5 Publicação (o plano)
+
+Os comandos rodam no PowerShell, da raiz do repositório, porque os caminhos de `docs/protecao/` são relativos. Todos levam o `--project=imagine-up-app` escrito e são copiados daqui. Cada passo espera o ok do dono, e nenhum muda a produção antes dele.
+
+Nos filtros das leituras, as aspas de dentro vão como `\"` (31.15.2, decisão 4). Cada filtro abaixo foi rodado assim em 30/11/2026. Use o `curl.exe`, e não o `curl`: no PowerShell 5.1, o `curl` é o `Invoke-WebRequest`.
+
+0. **Conferir o ponto de partida**, só leitura:
+
+   ```powershell
+   gcloud logging sinks describe _Default --format="yaml(exclusions)" --project=imagine-up-app
+   gcloud logging sinks describe registros-de-acesso --format="yaml(filter,exclusions)" --project=imagine-up-app
+   gcloud logging metrics list --format="table(name,bucketName)" --project=imagine-up-app
+   gcloud monitoring policies list --filter='userLabels.app=imagineup' --format="table(displayName,enabled)" --project=imagine-up-app
+   ```
+
+   Esperado:
+   - o `_Default` sem exclusão (`null`);
+   - o filtro do `registros-de-acesso` igual ao `registro-acesso/filtro-linha-acesso.txt`, sem exclusão;
+   - as 3 métricas sem bucket;
+   - as 6 políticas com `True`.
+
+   No PowerShell, os nomes com acento saem com `??`, e não é erro. Qualquer outra diferença: parar e conferir esta seção.
+
+1. **Exclusão da linha `acesso`:**
+
+   ```powershell
+   gcloud logging sinks update _Default --flags-file=docs/protecao/exclusoes/linha-acesso.yaml --project=imagine-up-app
+   gcloud logging sinks describe _Default --format="yaml(exclusions)" --project=imagine-up-app
+   ```
+
+   Esperado: a exclusão `linha-acesso`, sem `disabled`, com o filtro do arquivo linha por linha. Se o filtro vier diferente, apagar a exclusão ("Desfazer", abaixo) e conferir o arquivo.
+
+   Uns 10 minutos depois (uma mudança num sink leva alguns minutos para valer), um pedido sem login. A linha dele tem de estar no bucket, e não no `_Default`:
+
+   ```powershell
+   curl.exe -s -o NUL -w "%{http_code}`n" https://southamerica-east1-imagine-up-app.cloudfunctions.net/api/me/wallet
+   gcloud logging read 'jsonPayload.message=\"acesso\"' --bucket=registros-de-acesso --location=southamerica-east1 --view=_AllLogs --freshness=5m --format="table(timestamp,resource.labels.service_name)" --project=imagine-up-app
+   gcloud logging read 'jsonPayload.message=\"acesso\"' --bucket=_Default --location=global --view=_AllLogs --freshness=5m --format="table(timestamp,resource.labels.service_name)" --project=imagine-up-app
+   ```
+
+   Esperado: o 401, a linha do pedido no bucket (uns segundos depois) e nada no `_Default`. Se ainda aparecer no `_Default`, esperar mais uns minutos e repetir o pedido e as leituras.
+
+2. **Deploy da `api`**, depois do merge, pelo "Publicar" do `CLAUDE.md`:
+   - **A pasta do deploy** (`imagineup-app-deploy`) vai para a `main` nova, com o `functions/.env.imagine-up-app`. Este PR não muda o lock das funções.
+   - **Só a `api`**, como em 43.6. O `git diff --stat 14aead4 HEAD -- functions/src` tem de mostrar só a `api/index.ts`, a `api/types.ts` e testes, e o `createApiHandler` só entra na `api` (`functions/src/index.ts`). As outras 69 já rodam o mesmo código, desde o deploy completo de 30/11/2026, da `14aead4`. A regra geral de publicar todas continua; esta é uma exceção por esse motivo.
+   - **Silenciar os alertas antes** (31.5), ou seguir sem, como nos deploys de 30/11/2026 (43.6): é a pergunta 2 de 31.15.6. No PowerShell, com as duas datas em UTC (`Z`), o início um ou dois minutos à frente e 1 hora de janela:
+
+     ```powershell
+     $politicas = (gcloud monitoring policies list --filter='userLabels.app=imagineup' --format='value(name)' --project=imagine-up-app) -join ','
+     $politicas.Split(',').Count
+     gcloud monitoring snoozes create --display-name="Deploy do servidor" --criteria-policies=$politicas --start-time=AAAA-MM-DDTHH:MM:00Z --end-time=AAAA-MM-DDTHH:MM:00Z --project=imagine-up-app
+     gcloud monitoring snoozes list --filter='displayName:Deploy' --format="table(name.basename(),interval.startTime,interval.endTime)" --project=imagine-up-app
+     ```
+
+     O `Count` tem de dar 6, e o `list` tem de mostrar o silenciamento novo com as datas certas. No PowerShell, a lista das políticas sai sem o `\r` que o Git Bash deixa (31.5). No fim, se o silenciamento ainda valer, `gcloud monitoring snoozes cancel <ID> --project=imagine-up-app`.
+   - **O deploy:**
+
+     ```powershell
+     $env:FUNCTIONS_DISCOVERY_TIMEOUT = "60"; npx --yes firebase-tools@15.32.0 deploy --only functions:api --project imagine-up-app
+     ```
+
+   - **Conferir.** A saúde, a versão mínima e o 401 sem login têm de responder como antes, e o 401 tem de escrever a linha `api`, porque o erro sempre escreve:
+
+     ```powershell
+     curl.exe -s -o NUL -w "%{http_code}`n" https://southamerica-east1-imagine-up-app.cloudfunctions.net/api/health
+     curl.exe -s -o NUL -w "%{http_code}`n" https://southamerica-east1-imagine-up-app.cloudfunctions.net/api/app/version
+     curl.exe -s -o NUL -w "%{http_code}`n" https://southamerica-east1-imagine-up-app.cloudfunctions.net/api/me/wallet
+     gcloud logging read 'resource.labels.service_name=\"api\" AND jsonPayload.message=\"api\"' --freshness=10m --format="table(timestamp,jsonPayload.status,jsonPayload.route,jsonPayload.code)" --project=imagine-up-app
+     ```
+
+     Esperado:
+     - 200, 200 e 401;
+     - a linha `api` do 401, com `unauthenticated`.
+
+     Depois, com o app aberto numa conta de teste, os pedidos com 200 quase não deixam linha `api` (1 em cada 100).
+
+3. **Exclusão do registro de pedido da `api`**, uns dias depois dos passos 1 e 2, com a resposta à pergunta 1 de 31.15.6. Se a resposta for "a partir de 400", antes vai um PR que troca o `<500` e o nome no arquivo e no `log-exclusions.test.ts`.
+
+   ```powershell
+   gcloud logging sinks update _Default --flags-file=docs/protecao/exclusoes/pedidos-api.yaml --project=imagine-up-app
+   gcloud logging sinks describe _Default --format="yaml(exclusions)" --project=imagine-up-app
+   ```
+
+   Esperado: as duas exclusões, cada uma com o filtro do seu arquivo. Uns 10 minutos depois, a sonda não deixa mais nada no `_Default`, e o teste de disponibilidade continua verde, porque ele não lê log:
+
+   ```powershell
+   gcloud logging read 'resource.labels.service_name=\"api\" AND log_id(\"run.googleapis.com/requests\")' --bucket=_Default --location=global --view=_AllLogs --freshness=5m --format="table(timestamp,httpRequest.status)" --project=imagine-up-app
+   ```
+
+   Esperado: nada, ou só 5xx.
+
+4. **Medir o depois**, uma semana depois do passo 3. Sem datas, o script mede os 7 últimos dias inteiros de São Paulo:
+
+   ```powershell
+   node scripts/medir-logs-api.mjs
+   ```
+
+   Esperado:
+   - a `acesso` no `_Default` em 0%;
+   - a `api` perto de 2%;
+   - o registro de pedido só nos 5xx;
+   - uns 1,05 KB por pedido de fã, contra os 4,11 KB de 31.15.1.
+
+   O console mostra o mesmo por outro caminho: em Logging, Armazenamento de registros, o volume do mês por bucket. Registrar aqui como foi.
+
+**Desligar sem apagar**, para uma conferência como a de 31.12. Pela ajuda do gcloud, qualquer valor em `disabled` desliga, e o valor vazio liga de novo:
+
+```powershell
+gcloud logging sinks update _Default --update-exclusion=name=pedidos-da-api-abaixo-de-500,disabled=sim --project=imagine-up-app
+gcloud logging sinks update _Default --update-exclusion=name=pedidos-da-api-abaixo-de-500,disabled= --project=imagine-up-app
+```
+
+**Desfazer.** As exclusões saem pelo nome, e o código volta com o revert do PR e um deploy da `api`. O que foi excluído antes não volta ao `_Default`.
+
+```powershell
+gcloud logging sinks update _Default --remove-exclusions=linha-acesso --project=imagine-up-app
+gcloud logging sinks update _Default --remove-exclusions=pedidos-da-api-abaixo-de-500 --project=imagine-up-app
+```
+
+#### 31.15.6 Perguntas ao dono
+
+1. **A exclusão do registro de pedido vale abaixo de 500, como foi pedido, ou abaixo de 400?** Proposta: abaixo de 500. A partir de 400 custa uns 0,01 KB por pedido a mais e mantém, por 30 dias, as recusas que não chegam ao handler (31.15.4, a lacuna 4). Por outro lado, os robôs que varrem endereços públicos trariam mais desses 404.
+2. **Silenciar os alertas no deploy só da `api`?** Proposta: seguir sem, como nos deploys de 30/11/2026 (43.6). Um deploy de uma função só raramente gera 5xx, e o silenciamento calaria também um problema de verdade na janela.
+3. **Manter a amostra de 1% da linha `api`?** Proposta: sim. Sem ela, nenhum pedido que deu certo deixa a rota no log. Com ela, a mistura das rotas e o tempo dos pedidos comuns continuam medíveis, por uns 0,01 KB por pedido.
 
 ## 32. Moderação do @, pedidos de dados (LGPD) e aviso de api fora do ar
 
