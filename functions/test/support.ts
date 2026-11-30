@@ -170,6 +170,17 @@ export function signUpFan(
   return signUp;
 }
 
+/**
+ * O token devolvido é o de uma entrada com a senha logo depois do cadastro, e
+ * não o do cadastro. No emulador do Auth da firebase-tools 15.32.0, o cadastro
+ * lê o relógio duas vezes: o `auth_time` do token sai da primeira leitura, e o
+ * `validSince` da conta, da segunda, em segundos. Na virada do segundo, o token
+ * do cadastro nasce mais velho que a conta, e o firebase-admin, que com o
+ * emulador sempre confere a revogação (mesmo sem `checkRevoked`), o recusa: a
+ * `api` dava 401 (o CI da `main` em 28/11/2026, nas marcações do fã-clube). A
+ * entrada nasce depois do `validSince` e passa sempre. A firebase-tools 15.36.0
+ * corrige a corrida; com ela, a entrada a mais pode sair.
+ */
 async function signUpNow(db: Firestore, displayName: string, email: string): Promise<Fan> {
   const password = 'senha-do-fa-1';
   const response = await fetch(
@@ -184,7 +195,7 @@ async function signUpNow(db: Firestore, displayName: string, email: string): Pro
   if (!body.localId || !body.idToken) throw new Error(`Não criou ${email}.`);
   const uid = body.localId;
   await waitFor('o perfil do fã', async () => (await db.doc(`users/${uid}`).get()).exists, 30_000);
-  return { uid, token: body.idToken, email, password };
+  return { uid, token: await signIn(email, password), email, password };
 }
 
 /** Entra pela API do Auth e devolve o ID token. */
