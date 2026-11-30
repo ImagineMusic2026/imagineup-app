@@ -13,7 +13,7 @@ import { PressableScale } from '@/components/pressable-scale';
 import { Text } from '@/components/text';
 import { t } from '@/i18n';
 import type { HapticEvent } from '@/services/haptics';
-import { blur, blurFallback, colors, layout, motion, radii, shadows, spacing } from '@/theme';
+import { blur, colors, layout, motion, radii, shadows, spacing } from '@/theme';
 import { withAlpha } from '@/utils/color';
 
 import { CenterMenu, type CenterMenuAction } from './center-menu';
@@ -56,14 +56,13 @@ const ITEM_PADDING_TOP = 11;
 // Os atalhos nascem um pouco acima da barra.
 const MENU_GAP = spacing.lg;
 
-// Topo do degradê do fundo: o .4 do protótipo sobre o desfoque no iOS, sólido
-// aos 45% da altura. O Android não desfoca, e o conteúdo de baixo aparecia
-// nítido entre os ícones: lá o degradê começa mais fechado
-// (`blurFallback.tabBar`) e fica sólido aos 20%, antes da linha dos ícones (11
-// pt do topo); só a borda de cima deixa ver um vulto escuro do que passa.
+// Topo do degradê do fundo no iOS: o .4 do protótipo sobre o desfoque, sólido
+// aos 45% da altura. O Android não desfoca e a barra é sólida: qualquer
+// transparência deixava ver o que passa por baixo (pedido do dono de
+// 30/11/2026, com o "Compartilhar" lima aparecendo na faixa de cima, mesmo com
+// o degradê começando em .82).
 const GRADIENT_TOP_ALPHA = 0.4;
 const GRADIENT_SOLID_AT = 0.45;
-const GRADIENT_SOLID_AT_ANDROID = 0.2;
 
 // No iOS o papel "tab" não vira nenhum trait e o VoiceOver não diz que é
 // tocável; o React Navigation dentro do expo-router usa "button" pelo mesmo motivo.
@@ -94,8 +93,8 @@ function TabButton({ item, onPress }: { item: TabItem; onPress: () => void }) {
 
 /**
  * Tab bar do protótipo (1b): ancorada no rodapé, gradiente do fundo com blur no
- * iOS (no Android, sem blur, o gradiente começa mais fechado), ícones só em
- * contorno e o ativo em rosa. Fica por cima do conteúdo, então
+ * iOS (no Android, sem blur, o fundo é sólido), ícones só em contorno e o
+ * ativo em rosa. Fica por cima do conteúdo, então
  * as telas somam `useTabBarInset()` ao espaço de baixo.
  *
  * O "+" do meio não é aba: gira até virar um "×" e abre os atalhos em leque
@@ -130,10 +129,10 @@ export function SwipeTabBar({ navigator, highlight, ...props }: SwipeTabBarProps
 export function TabBar({ items, centerMenu, centerAction, onHeightChange }: TabBarProps) {
   const insets = useSafeAreaInsets();
   const onNavigatorHeight = useContext(BottomTabBarHeightCallbackContext);
-  const solid = SOLID_ON.includes(usePathname());
+  const pathname = usePathname();
   const blurs = Platform.OS === 'ios';
-  const gradientTop = blurs ? GRADIENT_TOP_ALPHA : blurFallback.tabBar;
-  const gradientSolidAt = blurs ? GRADIENT_SOLID_AT : GRADIENT_SOLID_AT_ANDROID;
+  // Sem desfoque (Android), a barra é sempre sólida; no iOS, só no Ranking.
+  const solid = !blurs || SOLID_ON.includes(pathname);
   const [barHeight, setBarHeight] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const progress = useSharedValue(0);
@@ -207,19 +206,19 @@ export function TabBar({ items, centerMenu, centerAction, onHeightChange }: TabB
           { paddingBottom: Math.max(insets.bottom, spacing.md) },
         ]}
       >
-        {!solid && blurs ? (
-          <BlurView
-            intensity={blur.tabBar}
-            tint="dark"
-            style={[StyleSheet.absoluteFill, styles.blur]}
-          />
-        ) : null}
         {!solid ? (
-          <LinearGradient
-            colors={[withAlpha(colors.background, gradientTop), colors.background]}
-            locations={[0, gradientSolidAt]}
-            style={StyleSheet.absoluteFill}
-          />
+          <>
+            <BlurView
+              intensity={blur.tabBar}
+              tint="dark"
+              style={[StyleSheet.absoluteFill, styles.blur]}
+            />
+            <LinearGradient
+              colors={[withAlpha(colors.background, GRADIENT_TOP_ALPHA), colors.background]}
+              locations={[0, GRADIENT_SOLID_AT]}
+              style={StyleSheet.absoluteFill}
+            />
+          </>
         ) : null}
         <View style={styles.row}>
           {left.map((item) => (
