@@ -5,6 +5,7 @@ import type { FanPhotoFiles, StorageWork } from '../fan-profile/files';
 import type { AwardContext, AwardPlan, FanContext } from '../points/award';
 import type { ConfigSource } from '../points/config';
 import type { AppCheckConfig } from './app-check';
+import type { MinimumVersionSource } from './app-version';
 import type { TokenVerifier } from './auth';
 import type { RateLimiter } from './rate-limit';
 import type { Method } from './router';
@@ -58,6 +59,11 @@ export type ApiDeps = {
   rateLimiter?: RateLimiter | null;
   /** O App Check do pedido (27.5); sem ele, desligado. */
   appCheck?: AppCheckConfig;
+  /**
+   * A versão mínima do app (seção 43), com cache; sem ela, a lida do
+   * `config/app` do `db`. Os testes trocam.
+   */
+  minimumVersion?: MinimumVersionSource;
 };
 
 export type ResolvedDeps = Required<ApiDeps>;

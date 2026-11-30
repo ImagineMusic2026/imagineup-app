@@ -4,6 +4,7 @@ import { clientIp, logAccess } from '../access-log';
 import { MISSING_FAN_PHOTO_FILES, runStorageWork } from '../fan-profile/files';
 import { createConfigSource } from '../points/config';
 import { APP_CHECK_HEADER, appClientOf, checkAppCheck, type AppCheckConfig } from './app-check';
+import { APP_VERSION_PATH, createMinimumVersionSource } from './app-version';
 import { authenticate } from './auth';
 import { ApiHttpError, apiError, toApiHttpError } from './errors';
 import { parseIdempotencyKey, requestFingerprint, runIdempotent } from './idempotency';
@@ -49,6 +50,14 @@ export {
   type AppCheckMode,
   type AppClient,
 } from './app-check';
+export {
+  APP_CONFIG_DOC,
+  APP_VERSION_PATH,
+  createMinimumVersionSource,
+  minimumVersionOf,
+  type MinimumVersion,
+  type MinimumVersionSource,
+} from './app-version';
 export {
   createRateLimiter,
   RATE_LIMIT_BURST,
@@ -155,6 +164,7 @@ export function createApiHandler(deps: ApiDeps, routes: readonly ApiRoute[] = AP
     files: deps.files ?? MISSING_FAN_PHOTO_FILES,
     rateLimiter: deps.rateLimiter ?? null,
     appCheck: deps.appCheck ?? APP_CHECK_OFF,
+    minimumVersion: deps.minimumVersion ?? createMinimumVersionSource(deps.db),
   };
 
   return async (req: ApiRequest, res: ApiResponse): Promise<void> => {
@@ -163,6 +173,21 @@ export function createApiHandler(deps: ApiDeps, routes: readonly ApiRoute[] = AP
     // `api` (decisão 18 de 32.1: a sonda não é acesso de quem usa o app).
     if (req.method.toUpperCase() === 'GET' && req.path === HEALTH_PATH) {
       send(res, 200, HEALTH_BODY);
+      return;
+    }
+
+    // A versão mínima do app (seção 43), também antes de tudo: sem o login e
+    // sem o App Check, para o app de antes do token do aparelho saber que
+    // precisa atualizar mesmo com o `enforce`, e sem as linhas `acesso` e
+    // `api`, porque o app pergunta a cada abertura. A leitura que falha é 503.
+    if (req.method.toUpperCase() === 'GET' && req.path === APP_VERSION_PATH) {
+      try {
+        send(res, 200, { minimumVersion: await resolved.minimumVersion() });
+      } catch (error) {
+        logger.warn('api: versão mínima do app indisponível', { error: String(error) });
+        const failure = new ApiHttpError('unavailable', undefined, { 'Retry-After': '30' });
+        send(res, failure.status, failure.body(), failure.headers);
+      }
       return;
     }
 

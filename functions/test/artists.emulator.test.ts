@@ -226,12 +226,15 @@ async function signUpFan(displayName: string): Promise<Member & { username: stri
       body: JSON.stringify({ email, password, displayName, returnSecureToken: true }),
     },
   );
-  const { localId, idToken } = (await response.json()) as { localId: string; idToken: string };
+  const { localId } = (await response.json()) as { localId: string };
   const deadline = Date.now() + 30_000;
   for (;;) {
     const profile = await read(`users/${localId}`);
     if (profile) {
-      return { uid: localId, email, password, token: idToken, username: profile.username };
+      // O token de uma entrada, e não o do cadastro: a corrida do segundo no
+      // emulador do Auth (o `signUpNow` de support.ts).
+      const token = await signIn(email, password);
+      return { uid: localId, email, password, token, username: profile.username };
     }
     if (Date.now() > deadline) throw new Error('O perfil do fã não apareceu.');
     await sleep(200);
