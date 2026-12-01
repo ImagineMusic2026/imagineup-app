@@ -188,6 +188,7 @@ function deps(db: Firestore, random: () => number): ResolvedDeps {
     rateLimiter: null,
     appCheck: { mode: 'off', verify: vi.fn() },
     minimumVersion: async () => ({ android: null, ios: null }),
+    sampleApiLine: () => false,
   };
 }
 

@@ -113,6 +113,25 @@ const HEALTH_PATH = '/health';
 export const HEALTH_BODY: Readonly<{ ok: true }> = Object.freeze({ ok: true });
 
 /**
+ * A linha `api` sai só no pedido com erro (status 400 ou mais), no lento (a
+ * partir deste tempo no handler), na resposta repetida pela chave de
+ * idempotência e na amostra dos outros (31.15). O pedido comum fica só com a
+ * linha `acesso`, que vai ao bucket do registro de acesso.
+ */
+export const SLOW_REQUEST_MS = 1000;
+
+/**
+ * A amostra da linha `api` entre os pedidos comuns: 1 em cada 100. Ela mostra
+ * a mistura das rotas e o tempo dos pedidos que deram certo; nas contas, cada
+ * linha da amostra vale 100 pedidos (31.15).
+ */
+export const API_LINE_SAMPLE_RATE = 0.01;
+
+function sampleApiLineAtRandom(): boolean {
+  return Math.random() < API_LINE_SAMPLE_RATE;
+}
+
+/**
  * O `details.reason` que vai para a linha do log (seção 30, decisão 13): só no
  * formato fechado dos motivos, para nem no futuro um texto do cliente chegar
  * ao log.
@@ -161,6 +180,7 @@ export function createApiHandler(deps: ApiDeps, routes: readonly ApiRoute[] = AP
     rateLimiter: deps.rateLimiter ?? null,
     appCheck: deps.appCheck ?? APP_CHECK_OFF,
     minimumVersion: deps.minimumVersion ?? createMinimumVersionSource(deps.db),
+    sampleApiLine: deps.sampleApiLine ?? sampleApiLineAtRandom,
   };
 
   return async (req: ApiRequest, res: ApiResponse): Promise<void> => {
@@ -271,17 +291,14 @@ export function createApiHandler(deps: ApiDeps, routes: readonly ApiRoute[] = AP
       // o GET /health, que sai antes (32.1, decisão 18). O uid só vem depois
       // do token: a recusa que vem antes dele sai com null, mesmo com login.
       // O que o runtime ou o Cloud Run respondem antes do handler fica sem
-      // ela (31.9). Ela vem antes da `api`, a última do pedido.
+      // ela (31.9). Ela vem antes da `api`, a última do pedido quando sai.
       logAccess(ip, uid);
-      logger.info('api', {
-        method,
-        route,
-        status,
-        ms: Date.now() - started,
-        uid,
-        replayed,
-        ...refusal,
-      });
+      // A `api` só no erro, no lento, na repetição e na amostra (31.15). O
+      // sorteio vem por último: o pedido que já escreve a linha não sorteia.
+      const ms = Date.now() - started;
+      if (status >= 400 || ms >= SLOW_REQUEST_MS || replayed || resolved.sampleApiLine()) {
+        logger.info('api', { method, route, status, ms, uid, replayed, ...refusal });
+      }
     }
   };
 }
