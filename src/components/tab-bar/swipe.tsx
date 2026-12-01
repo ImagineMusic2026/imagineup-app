@@ -23,6 +23,7 @@ import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
 import { useHaptics } from '@/hooks/use-haptics';
 import type { StackEntrance } from '@/hooks/use-stack-fade';
+import { TabFocusProvider } from '@/services/query/tab-focus';
 import { colors, motion } from '@/theme';
 
 type TabsProps = ComponentProps<typeof Tabs>;
@@ -53,7 +54,9 @@ const EDGE_FOLLOW_MAX = 12;
 // já as encontra desenhadas, sem pesar na troca. Na abertura, só depois de as
 // abas terminarem de entrar em fade: a vizinha que montava no meio dele deixava
 // as abas apagadas, só com o fundo escuro, até recarregar (emulador Android,
-// Expo Go).
+// Expo Go). Montada por trás, a vizinha não pede nada à `api`: mostra o cache e
+// busca quando aparecer (o `TabFocusProvider` da página, estudo de custo de
+// 30/11/2026). Na abertura fria, a Explorar não busca mais as centrais e a agenda.
 const PRELOAD_DELAY_MS = 600;
 // O toque na aba e os links trocam com o fade, sem as páginas andarem.
 const FADE = { duration: motion.duration.fast, easing: motion.easing.out };
@@ -387,9 +390,13 @@ function TabSwipeArea({
     };
   });
 
+  // As consultas da aba ficam ligadas só com ela à vista: a vizinha montada por
+  // trás mostra o que o cache tem e busca quando aparecer (services/query/hooks).
   return (
     <GestureDetector gesture={pan}>
-      <Animated.View style={[styles.page, pageStyle]}>{children}</Animated.View>
+      <Animated.View style={[styles.page, pageStyle]}>
+        <TabFocusProvider value={focused}>{children}</TabFocusProvider>
+      </Animated.View>
     </GestureDetector>
   );
 }

@@ -1,10 +1,8 @@
 import {
   keepPreviousData,
   notifyManager,
-  useInfiniteQuery,
   useMutation,
   useMutationState,
-  useQuery,
   useQueryClient,
   type InfiniteData,
   type QueryClient,
@@ -29,6 +27,7 @@ import { ApiError } from '@/services/api/errors';
 import { actionRefusal } from '@/services/api/refusal';
 import { haptics } from '@/services/haptics';
 import { queryOptionsFor } from '@/services/query/client';
+import { useInfiniteQuery, useQuery } from '@/services/query/hooks';
 import { alertActionRefusal } from '@/services/refusal-alert';
 import { useSessionStore } from '@/stores/session';
 import { createIdempotencyKey } from '@/utils/id';

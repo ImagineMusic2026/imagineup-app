@@ -1,11 +1,7 @@
-import {
-  useInfiniteQuery,
-  useQuery,
-  type InfiniteData,
-  type QueryClient,
-} from '@tanstack/react-query';
+import { type InfiniteData, type QueryClient } from '@tanstack/react-query';
 
-import { queryOptionsFor } from '@/services/query/client';
+import { queryOptionsFor, STALE_TIME } from '@/services/query/client';
+import { useInfiniteQuery, useQuery } from '@/services/query/hooks';
 
 import { fetchLeaderboard, fetchMyRank, fetchSeason } from './api';
 import { scopeKey } from './scope';
@@ -27,6 +23,7 @@ export function useSeasonQuery() {
     ...queryOptionsFor('ranking'),
     queryKey: rankingKeys.season(),
     queryFn: fetchSeason,
+    staleTime: STALE_TIME.slow,
   });
 }
 
@@ -39,6 +36,7 @@ export function useLeaderboardInfiniteQuery(scope: RankingScope) {
     ...queryOptionsFor('ranking'),
     queryKey: rankingKeys.leaderboard(scope),
     queryFn: ({ pageParam }) => fetchLeaderboard(scope, pageParam),
+    staleTime: STALE_TIME.slow,
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
   });
@@ -50,6 +48,7 @@ export function useMyRankQuery(scope: RankingScope) {
     ...queryOptionsFor('ranking'),
     queryKey: rankingKeys.myRank(scope),
     queryFn: () => fetchMyRank(scope),
+    staleTime: STALE_TIME.slow,
   });
 }
 

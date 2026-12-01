@@ -371,10 +371,14 @@ describe('post com comentários', () => {
     expect(haptics.trigger).toHaveBeenCalledWith('pointsEarned');
     expect(screen.getByText(`+${COMMENT_POINTS}`, hidden)).toBeTruthy();
     expect(fixtureWallet.get().balance).toBe(12_480 + COMMENT_POINTS);
-    // Com pontos: o saldo, as centrais e o "PTS DA CENTRAL" da 1d buscam de novo.
+    // Com pontos, o saldo soma a resposta, sem buscar (seção 44); o extrato, as
+    // centrais e o "PTS DA CENTRAL" da 1d buscam de novo. O post não: a contagem
+    // já subiu no cache.
     expect(invalidatedKeys(invalidate)).toEqual(
-      expect.arrayContaining([profileKeys.wallet(), artistKeys.centrals(), artistKeys.details()]),
+      expect.arrayContaining([profileKeys.ledger(), artistKeys.centrals(), artistKeys.details()]),
     );
+    expect(invalidatedKeys(invalidate)).not.toContainEqual(profileKeys.wallet());
+    expect(invalidatedKeys(invalidate)).not.toContainEqual(postKeys.detail('p-clipe'));
   });
 
   it('comentário recusado sai: a contagem volta e o texto volta ao campo', async () => {
@@ -840,7 +844,7 @@ describe('curtir no post', () => {
       await settle();
     }
 
-    it('a curtida que conclui "Curta 5 posts do Nenho" sobe "+10" e atualiza missões, saldo, ranking e centrais', async () => {
+    it('a curtida que conclui "Curta 5 posts do Nenho" sobe "+10", soma no saldo e atualiza missões, ranking e centrais', async () => {
       // A missão já em 4 de 5: falta uma curtida num post do Nenho.
       missionsFixture.record('like', new Date(), { artistId: 'nenho' });
       missionsFixture.record('like', new Date(), { artistId: 'nenho' });
@@ -854,12 +858,14 @@ describe('curtir no post', () => {
       expect(invalidated(invalidate)).toEqual(
         expect.arrayContaining([
           missionKeys.all,
-          profileKeys.wallet(),
+          profileKeys.ledger(),
           rankingKeys.all,
           artistKeys.centrals(),
         ]),
       );
       await settle();
+      // O coração e a contagem já estão no cache: o post não busca de novo (seção 44).
+      expect(invalidated(invalidate)).not.toContainEqual(postKeys.detail('p-nenho-2'));
     });
 
     it('a curtida que só anda a missão faz as missões buscarem de novo, sem "+N" nem saldo', async () => {
@@ -874,7 +880,7 @@ describe('curtir no post', () => {
       await settle();
     });
 
-    it('a curtida que volta da fila com o app reaberto também atualiza o saldo e as centrais', async () => {
+    it('a curtida que volta da fila com o app reaberto também soma no saldo e atualiza as centrais', async () => {
       registerPostMutationDefaults(client);
       missionsFixture.record('like', new Date(), { artistId: 'nenho' });
       missionsFixture.record('like', new Date(), { artistId: 'nenho' });
@@ -887,7 +893,9 @@ describe('curtir no post', () => {
         .build(client, { mutationKey: postMutationKeys.like })
         .execute({ postId: 'p-nenho-2', liked: true, idempotencyKey: 'da-fila' });
 
-      expect(client.getQueryState(profileKeys.wallet())?.isInvalidated).toBe(true);
+      await waitFor(() =>
+        expect(client.getQueryData(profileKeys.wallet())).toMatchObject({ balance: 11, xp: 11 }),
+      );
       expect(client.getQueryState(artistKeys.centrals())?.isInvalidated).toBe(true);
     });
   });
