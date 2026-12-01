@@ -1,6 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
-
 import { apiUrl } from '@/config/env';
+import { useQuery } from '@/services/query/hooks';
 
 import { fetchMinimumVersion } from './api';
 import { blocksInstalledApp } from './blocking';

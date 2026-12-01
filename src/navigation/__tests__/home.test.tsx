@@ -547,13 +547,16 @@ describe('home (1b): o check-in diário', () => {
     expect(callsTo('/me/centrals')).toBe(2);
     expect(callsTo('/me/checkin')).toBe(1);
 
-    // Nem na volta do app para a frente, nem na volta da rede, que levam as outras a buscar.
+    // Nem na volta do app para a frente, nem na volta da rede, que levam as outras a
+    // buscar (passado o `staleTime` delas, de 5 min na missão e nas centrais).
+    jest.setSystemTime(Date.now() + 6 * 60_000);
     await act(async () => {
       focusManager.setFocused(false);
       focusManager.setFocused(true);
     });
     await waitFor(() => expect(callsTo('/missions/daily')).toBe(3));
     await waitFor(() => expect(callsTo('/me/centrals')).toBe(3));
+    jest.setSystemTime(Date.now() + 6 * 60_000);
     await act(async () => {
       onlineManager.setOnline(false);
       onlineManager.setOnline(true);

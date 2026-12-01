@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
@@ -7,6 +7,7 @@ import { profileKeys, type FanContact, type Wallet } from '@/domains/profile';
 import { t } from '@/i18n';
 import { haptics } from '@/services/haptics';
 import { queryOptionsFor } from '@/services/query/client';
+import { useQuery } from '@/services/query/hooks';
 import { useSessionStore } from '@/stores/session';
 import { createIdempotencyKey } from '@/utils/id';
 import { formatPointsSpoken } from '@/utils/number';

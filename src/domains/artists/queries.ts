@@ -1,7 +1,6 @@
 import {
   useIsMutating,
   useMutation,
-  useQuery,
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query';
@@ -14,15 +13,18 @@ import { AccessibilityInfo } from 'react-native';
 import { fanClubKeys } from '@/domains/fan-club/keys';
 import { missionKeys, rewardsRefresh, type ActionRewards } from '@/domains/missions';
 import { postKeys } from '@/domains/posts/keys';
-// O "+N" das recompensas, pelo arquivo (fora do index), como o do curtir.
+// O "+N" das recompensas e os pontos na carteira, pelos arquivos (fora do
+// index), como os do curtir.
 import { rewardsToast } from '@/domains/profile/action-rewards';
+import { applyEarnedPoints } from '@/domains/profile/earned-points';
 import { profileKeys } from '@/domains/profile/keys';
 import { refreshRanking } from '@/domains/ranking/queries';
 import { t } from '@/i18n';
 import { ApiError } from '@/services/api/errors';
 import { actionRefusal } from '@/services/api/refusal';
 import { haptics, type HapticEvent } from '@/services/haptics';
-import { queryOptionsFor } from '@/services/query/client';
+import { queryOptionsFor, STALE_TIME } from '@/services/query/client';
+import { useQuery } from '@/services/query/hooks';
 import { alertActionRefusal, showRefusalAlert } from '@/services/refusal-alert';
 import { createIdempotencyKey } from '@/utils/id';
 
@@ -69,6 +71,7 @@ export function useArtistsQuery({ enabled = true }: { enabled?: boolean } = {}) 
     ...queryOptionsFor('artists'),
     queryKey: artistKeys.list(),
     queryFn: fetchArtists,
+    staleTime: STALE_TIME.slow,
     enabled,
   });
 }
@@ -79,6 +82,7 @@ export function useFanCentralsQuery() {
     ...queryOptionsFor('artists'),
     queryKey: artistKeys.centrals(),
     queryFn: fetchFanCentrals,
+    staleTime: STALE_TIME.slow,
   });
 }
 
@@ -88,6 +92,7 @@ export function useArtistQuery(artistId: string) {
     ...queryOptionsFor('artists'),
     queryKey: artistKeys.detail(artistId),
     queryFn: () => fetchArtist(artistId),
+    staleTime: STALE_TIME.slow,
     enabled: !!artistId,
   });
 }
@@ -238,7 +243,8 @@ function refreshRewards(client: QueryClient, result: ActionRewards): void {
  * com os pontos que já tinha nela (bloco 8). As páginas de fã-clube em cache
  * também (a linha "Você também entra na central" do seguir, seção 34), e o
  * estado do gestor que tinha saído e voltou, só se já veio (a trava, como no
- * sair). Com pontos, o saldo e o nível também mudaram.
+ * sair). Com pontos, o saldo e o nível sobem pela própria resposta
+ * (`applyEarnedPoints`), sem buscar.
  */
 function refreshAfterJoin(client: QueryClient, result: JoinCentralResult): void {
   void client.invalidateQueries({ queryKey: artistKeys.centrals() });
@@ -252,8 +258,7 @@ function refreshAfterJoin(client: QueryClient, result: JoinCentralResult): void 
   }
   refreshRanking(client);
   refreshRewards(client, result);
-  if (result.pointsAwarded <= 0) return;
-  void client.invalidateQueries({ queryKey: profileKeys.wallet() });
+  void applyEarnedPoints(client, result);
 }
 
 /**

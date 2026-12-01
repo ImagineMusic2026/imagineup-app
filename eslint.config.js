@@ -54,6 +54,19 @@ const restrictedWithStorage = {
   paths: [...restrictedImports.paths, storageImport],
 };
 
+// As consultas passam pelos hooks da casa (estudo de custo de 30/11/2026): eles
+// as ligam ao cache só com a aba delas à vista e buscam só a primeira página
+// das listas nas buscas automáticas.
+const queryHooksImport = {
+  name: '@tanstack/react-query',
+  importNames: ['useQuery', 'useInfiniteQuery'],
+  message: 'Use o useQuery e o useInfiniteQuery de @/services/query/hooks.',
+};
+const restrictedInApp = {
+  ...restrictedWithStorage,
+  paths: [...restrictedWithStorage.paths, queryHooksImport],
+};
+
 module.exports = defineConfig([
   expoConfig,
   prettierConfig,
@@ -63,7 +76,7 @@ module.exports = defineConfig([
   },
   {
     rules: {
-      'no-restricted-imports': ['error', restrictedWithStorage],
+      'no-restricted-imports': ['error', restrictedInApp],
       '@typescript-eslint/no-unused-vars': [
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_', ignoreRestSiblings: true },
@@ -74,6 +87,11 @@ module.exports = defineConfig([
     // O único lugar do app que importa o SDK do Storage.
     files: ['src/firebase/**'],
     rules: { 'no-restricted-imports': ['error', restrictedImports] },
+  },
+  {
+    // O único lugar que usa os hooks de consulta crus do TanStack.
+    files: ['src/services/query/hooks.ts'],
+    rules: { 'no-restricted-imports': ['error', restrictedWithStorage] },
   },
   {
     // Os únicos lugares que podem tocar nas APIs cruas que a regra acima bloqueia.

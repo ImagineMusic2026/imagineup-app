@@ -1,8 +1,6 @@
 import {
   infiniteQueryOptions,
-  useInfiniteQuery,
   useMutation,
-  useQuery,
   useQueryClient,
   type InfiniteData,
   type QueryClient,
@@ -16,14 +14,17 @@ import { artistKeys } from '@/domains/artists/queries';
 import { missionKeys, rewardsRefresh } from '@/domains/missions';
 import { postKeys } from '@/domains/posts/keys';
 import { profileKeys } from '@/domains/profile';
-// O "+N" das recompensas, pelo arquivo (fora do index), como o do curtir.
+// O "+N" das recompensas e os pontos na carteira, pelos arquivos (fora do
+// index), como os do curtir.
 import { rewardsToast } from '@/domains/profile/action-rewards';
+import { applyEarnedPoints } from '@/domains/profile/earned-points';
 import { refreshRanking } from '@/domains/ranking';
 import { t } from '@/i18n';
 import { ApiError } from '@/services/api/errors';
 import { actionRefusal } from '@/services/api/refusal';
 import { haptics, type HapticEvent } from '@/services/haptics';
-import { queryOptionsFor } from '@/services/query/client';
+import { queryOptionsFor, STALE_TIME } from '@/services/query/client';
+import { useInfiniteQuery, useQuery } from '@/services/query/hooks';
 import { alertActionRefusal, showRefusalAlert } from '@/services/refusal-alert';
 import { createIdempotencyKey } from '@/utils/id';
 
@@ -49,10 +50,11 @@ export const agendaMutationKeys = {
  * alguma andou (`missionsChanged`, bloco 7), e sempre quando o campo não vem
  * (as fixtures e o desfazer, que pode esconder de novo a missão de um show).
  * As conquistas da 1e buscam de novo com conquista nova (a primeira presença
- * dá "Fã de show"). O saldo (1e, 1h), o ranking (1f, pontos da temporada), a
+ * dá "Fã de show"). O saldo e o nível (1e, 1h) sobem pela própria resposta
+ * (`applyEarnedPoints`), sem buscar. O ranking (1f, pontos da temporada), a
  * posição e os pontos nas centrais (1b, 1e) e o "PTS DA CENTRAL" da 1d (os
  * pontos vão para uma central do show) só mudam quando a presença rendeu
- * pontos.
+ * pontos, e buscam de novo só onde estão à vista.
  */
 function refreshPointsAfterRsvp(client: QueryClient, result: RsvpResult): void {
   const refresh = rewardsRefresh(result);
@@ -61,7 +63,7 @@ function refreshPointsAfterRsvp(client: QueryClient, result: RsvpResult): void {
     void client.invalidateQueries({ queryKey: profileKeys.achievements() });
   }
   if (result.pointsAwarded <= 0) return;
-  void client.invalidateQueries({ queryKey: profileKeys.wallet() });
+  void applyEarnedPoints(client, result);
   refreshRanking(client);
   void client.invalidateQueries({ queryKey: artistKeys.centrals() });
   void client.invalidateQueries({ queryKey: artistKeys.details() });
@@ -121,6 +123,7 @@ function agendaQueryOptions() {
     ...queryOptionsFor('agenda'),
     queryKey: agendaKeys.events(),
     queryFn: ({ pageParam }) => fetchAgenda(pageParam),
+    staleTime: STALE_TIME.slow,
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
   });
@@ -158,6 +161,7 @@ export function useArtistAgendaQuery(artistId: string) {
     ...queryOptionsFor('agenda'),
     queryKey: agendaKeys.byArtist(artistId),
     queryFn: ({ pageParam }) => fetchArtistAgenda(artistId, pageParam),
+    staleTime: STALE_TIME.slow,
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
     enabled: !!artistId,
@@ -170,6 +174,7 @@ export function useMyRsvpsQuery() {
     ...queryOptionsFor('agenda'),
     queryKey: agendaKeys.rsvps(),
     queryFn: fetchMyRsvps,
+    staleTime: STALE_TIME.slow,
   });
 }
 
@@ -179,6 +184,7 @@ export function useIsGoing(eventId: string): boolean | undefined {
     ...queryOptionsFor('agenda'),
     queryKey: agendaKeys.rsvps(),
     queryFn: fetchMyRsvps,
+    staleTime: STALE_TIME.slow,
     select: (rsvps) => rsvps.eventIds.includes(eventId),
   });
   return data;

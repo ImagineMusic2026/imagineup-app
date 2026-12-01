@@ -1,10 +1,8 @@
 import {
   notifyManager,
   onlineManager,
-  useInfiniteQuery,
   useMutation,
   useMutationState,
-  useQuery,
   useQueryClient,
   type InfiniteData,
   type QueryClient,
@@ -20,8 +18,10 @@ import { artistKeys } from '@/domains/artists/queries';
 import { fanClubKeys } from '@/domains/fan-club/keys';
 import { describeRewards, missionKeys, rewardsRefresh } from '@/domains/missions';
 import { fanKeys, profileKeys, useFanIdentity, type FanPublicProfile } from '@/domains/profile';
-// O "+N" das recompensas e o festejo das ações pelos arquivos, fora do index.
+// O "+N" das recompensas, os pontos na carteira e o festejo das ações pelos
+// arquivos, fora do index.
 import { rewardsToast } from '@/domains/profile/action-rewards';
+import { applyEarnedPoints } from '@/domains/profile/earned-points';
 import { noteActionCelebrated } from '@/domains/profile/level-celebrated';
 import { refreshRanking } from '@/domains/ranking';
 import { t, type TranslationKey } from '@/i18n';
@@ -29,6 +29,7 @@ import { ApiError } from '@/services/api/errors';
 import { actionRefusal } from '@/services/api/refusal';
 import { haptics, type HapticEvent } from '@/services/haptics';
 import { queryOptionsFor } from '@/services/query/client';
+import { useInfiniteQuery, useQuery } from '@/services/query/hooks';
 import { alertActionRefusal, showRefusalAlert } from '@/services/refusal-alert';
 import { createIdempotencyKey } from '@/utils/id';
 
@@ -155,10 +156,12 @@ function refetchComments(client: QueryClient, postId: string): void {
  * sem render pontos: as missões buscam de novo quando a resposta diz que
  * alguma andou (`missionsChanged`, bloco 7), e sempre quando o campo não vem
  * (as fixtures). As conquistas da 1e buscam de novo com conquista nova ou
- * subida de nível. O saldo (1e, 1h), o extrato, o ranking (1f), a posição e
+ * subida de nível. O saldo e o nível (1e, 1h) sobem pela própria resposta
+ * (`applyEarnedPoints`), sem buscar. O extrato, o ranking (1f), a posição e
  * os pontos nas centrais ("você é #12" da 1b, "Suas centrais" da 1e) e o "PTS
  * DA CENTRAL" da 1d (os pontos vão para a central do post) só mudam quando
- * rendeu.
+ * rendeu, e buscam de novo só onde estão à vista (as abas por trás ficam
+ * marcadas, `services/query/hooks`).
  */
 function refreshAfterPoints(client: QueryClient, result: PointsAward): void {
   const refresh = rewardsRefresh(result);
@@ -167,7 +170,7 @@ function refreshAfterPoints(client: QueryClient, result: PointsAward): void {
     void client.invalidateQueries({ queryKey: profileKeys.achievements() });
   }
   if (result.pointsAwarded <= 0) return;
-  void client.invalidateQueries({ queryKey: profileKeys.wallet() });
+  void applyEarnedPoints(client, result);
   refreshRanking(client);
   void client.invalidateQueries({ queryKey: artistKeys.centrals() });
   void client.invalidateQueries({ queryKey: artistKeys.details() });
@@ -229,11 +232,19 @@ function commitComment(
 }
 
 /**
- * A contagem certa vem do servidor, mas com outro comentário ainda indo ela
- * voltaria sem ele: o último a terminar busca o post de novo. Sem esperar a
- * busca, para a linha não ficar "enviando…" até ela chegar.
+ * O comentário que deu certo já somou 1 na contagem de todo cache
+ * (`commitComment`), e o post não busca de novo só para conferir (estudo de
+ * custo de 30/11/2026). Na falha, a contagem certa vem do servidor, que pode
+ * ter gravado; mas com outro comentário ainda indo ela voltaria sem ele: o
+ * último a terminar busca o post de novo. Sem esperar a busca, para a linha
+ * não ficar "enviando…" até ela chegar.
  */
-function refreshPostAfterComment(client: QueryClient, variables: AddCommentVariables): void {
+function refreshPostAfterComment(
+  client: QueryClient,
+  variables: AddCommentVariables,
+  error: unknown,
+): void {
+  if (!error) return;
   const othersGoing = client.getMutationCache().findAll({
     mutationKey: postMutationKeys.comment,
     status: 'pending',
@@ -285,7 +296,7 @@ export function registerPostMutationDefaults(client: QueryClient): void {
       onError: (error) => {
         if (isNotFound(error)) refreshAfterGonePost(client);
       },
-      onSettled: (_data, _error, variables) => refreshPostAfterComment(client, variables),
+      onSettled: (_data, error, variables) => refreshPostAfterComment(client, variables, error),
     },
   );
 }
@@ -405,7 +416,11 @@ export function useToggleLikeMutation() {
       if (alertActionRefusal(refusal.type, 'like')) return;
       AccessibilityInfo.announceForAccessibility(t(refusal.key));
     },
-    onSettled: (_data, _error, { postId }) => {
+    onSettled: (_data, error, { postId }) => {
+      // Deu certo: o coração e a contagem já estão em todo cache desde o toque,
+      // e buscar o post só para conferir custava um pedido por curtida (estudo
+      // de custo de 30/11/2026). Na falha, o post volta ao que o servidor tem.
+      if (!error) return undefined;
       // Com outra curtida na fila, a busca traria o post sem ela, e o coração piscaria.
       if (queryClient.isMutating({ mutationKey: postMutationKeys.like }) > 1) return undefined;
       return queryClient.invalidateQueries({ queryKey: postKeys.detail(postId) });
@@ -664,7 +679,8 @@ export function useAddCommentMutation(
         );
       }
     },
-    onSettled: (_data, _error, variables) => refreshPostAfterComment(queryClient, variables),
+    onSettled: (_data, error, variables) =>
+      refreshPostAfterComment(queryClient, variables, error),
   });
 
   /** Manda o texto (já validado); devolve o id local da linha nova. */

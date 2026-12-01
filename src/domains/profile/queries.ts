@@ -1,17 +1,11 @@
-import {
-  skipToken,
-  useInfiniteQuery,
-  useMutation,
-  useQuery,
-  useQueryClient,
-  type QueryClient,
-} from '@tanstack/react-query';
+import { skipToken, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 
 import { sourceOf } from '@/config/data-source';
 import { refreshRanking } from '@/domains/ranking/queries';
 import { ApiError } from '@/services/api';
-import { queryOptionsFor } from '@/services/query/client';
+import { queryOptionsFor, STALE_TIME } from '@/services/query/client';
+import { useInfiniteQuery, useQuery } from '@/services/query/hooks';
 import { usePreferencesStore } from '@/stores/preferences';
 import { useSessionStore } from '@/stores/session';
 import { createIdempotencyKey } from '@/utils/id';
@@ -222,6 +216,7 @@ export function useMyInviteQuery() {
   return useQuery({
     queryKey: profileKeys.invite(),
     queryFn: fetchMyInvite,
+    staleTime: STALE_TIME.rare,
     ...queryOptionsFor('invite'),
   });
 }
