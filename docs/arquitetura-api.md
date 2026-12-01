@@ -9863,7 +9863,7 @@ O `list` mostra também os silenciamentos antigos, que ficam para sempre; o que 
 
 **O envelope.** O bucket guarda a entrada inteira: além do `ip` e do `uid`, a data e a hora, a severidade, o trace, a instância e o recurso, com o nome da função. Na `api`, o nome é sempre `api`, e não diz a rota. Nas callables, é o nome da ação do painel (`setFanSuspended`, `adjustFanPoints`), de quem é da equipe, que o `staffAudit` já guarda. O trace liga a linha ao log de pedido só enquanto ele está no `_Default` (30 dias). As sondas do deploy também deixam a linha (o 404 da `api`), com o IP de quem sonda.
 
-**O que não muda:** a linha `api` e o log de pedido continuam 30 dias no `_Default`, como antes. A linha `acesso` também entrava no `_Default` (31.10), até 30/11/2026, às 23:52Z: desde então, ela fica só no bucket, pela exclusão `linha-acesso` (31.15). A mesma 31.15 traz as outras duas mudanças, que esperam o ok do dono: a `api` só no erro, no lento, na repetição e na amostra, e o log de pedido da `api` no `_Default` só nos 5xx.
+**O que não muda:** a linha `api` e o log de pedido continuam 30 dias no `_Default`, como antes. A linha `acesso` também entrava no `_Default` (31.10), até 30/11/2026, às 23:52Z: desde então, ela fica só no bucket, pela exclusão `linha-acesso` (31.15). Pela mesma 31.15, a `api` só sai no erro, no lento, na repetição e na amostra, desde 01/12/2026, às 01:21Z. O log de pedido da `api` no `_Default` só nos 5xx espera o ok do dono.
 
 ### 31.7 Registro de acesso: o bucket e o sink
 
@@ -10080,7 +10080,11 @@ Cada etapa do plano de construção acrescenta aqui o ponto em que o código dec
 
 Origem: o estudo de consumo e custo de 30/11/2026, só de leitura, que fica fora do repositório (seções 1.5, 5 e 6). Cada pedido de fã à `api` deixa uns 4,1 KB de log, em quatro entradas, e a linha `acesso` é guardada duas vezes. Hoje tudo cabe nos 50 GiB grátis do projeto, mas, com 10 mil fãs ativos por dia, os logs da `api` passam deles. O pedido do mesmo dia: levar o log por pedido para perto de 1 KB, com o registro de acesso inteiro no bucket `registros-de-acesso`, por 184 dias.
 
-Estado: construído em 30/11/2026 na branch `logs-por-pedido`, a partir da `main` `b8bb8f6` (PR #123). A exclusão da linha `acesso` (a mudança 1) está no ar desde 30/11/2026, às 23:52Z. Ela entrou com o ok do dono e foi conferida com um pedido de verdade (31.15.5, passo 1). A linha `api` nova entra com o deploy da `api`, e a exclusão dos pedidos entra pelo `gcloud`; as duas esperam o ok do dono.
+Estado: construído em 30/11/2026 na branch `logs-por-pedido`, a partir da `main` `b8bb8f6`, e mesclado em 01/12/2026, às 01:14Z, pelo PR #123 (`main` `528dd77`). Duas mudanças estão no ar, cada uma com o ok do dono e conferida (31.15.5):
+- a exclusão da linha `acesso` (a mudança 1), desde 30/11/2026, às 23:52Z;
+- a linha `api` nova (a mudança 2), desde o deploy da `api` de 01/12/2026, às 01:21Z.
+
+A exclusão dos pedidos (a mudança 3) espera o ok do dono e a resposta à pergunta 1 de 31.15.6.
 
 Trava: só o servidor e a configuração dos logs. Nada muda no app, no fingerprint, no que a `api` responde, nas regras, nos índices nem nas outras funções.
 
@@ -10257,6 +10261,16 @@ Nos filtros das leituras, as aspas de dentro vão como `\"` (31.15.2, decisão 4
 
      Depois, com o app aberto numa conta de teste, os pedidos com 200 quase não deixam linha `api` (1 em cada 100).
 
+   **Como foi (01/12/2026):** pelo Claude, no PowerShell, com o ok do dono na conversa ("Pode fazer"). O merge do PR #123 foi feito antes pela sessão principal, às 01:14Z, também com o ok do dono.
+   - **A pasta do deploy** foi levada à `528dd77`. Estava limpa, com o `functions/.env.imagine-up-app` e com o lock das funções igual ao da `main`, então não precisou de `npm ci`. O `git diff --stat 14aead4 HEAD -- functions/src` mostrou só os arquivos deste PR: o #124, mesclado antes dele, não mexeu em `functions/`.
+   - **Os alertas não foram silenciados**, pela proposta da pergunta 2 de 31.15.6.
+   - **O deploy** (`deploy --only functions:api`, sem `--force`) rodou das 01:19:32Z às 01:21:13Z (das 22:19 às 22:21 de 30/11 em Brasília) e terminou com "Deploy complete!". Saiu a revisão `api-00017-mix`, com todo o tráfego.
+   - **A configuração ficou igual à de antes:** 1 vCPU, 512 MiB, no máximo 8 instâncias, concorrência 80, 30 s, sem instância mínima e com o boost de partida. O `allUsers` continua como chamador.
+   - **As respostas:** saúde 200, `/app/version` 200, `/me/wallet` sem login 401 e uma rota que não existe 404.
+   - **As linhas:** o 401 e o 404 escreveram a linha `api`, com o `unauthenticated` e o `not_found`, ao lado da `acesso`.
+   - **Os erros:** nenhum nos logs da `api` depois do deploy.
+   - **O que ainda não foi visto:** até as 01:23Z não houve pedido de fã, então o 200 sem a linha `api` ainda não apareceu em produção. A medida do passo 4 mostra isso.
+
 3. **Exclusão do registro de pedido da `api`**, uns dias depois dos passos 1 e 2, com a resposta à pergunta 1 de 31.15.6. Se a resposta for "a partir de 400", antes vai um PR que troca o `<500` e o nome no arquivo e no `log-exclusions.test.ts`.
 
    ```powershell
@@ -10303,8 +10317,8 @@ gcloud logging sinks update _Default --remove-exclusions=pedidos-da-api-abaixo-d
 #### 31.15.6 Perguntas ao dono
 
 1. **A exclusão do registro de pedido vale abaixo de 500, como foi pedido, ou abaixo de 400?** Proposta: abaixo de 500. A partir de 400 custa uns 0,01 KB por pedido a mais e mantém, por 30 dias, as recusas que não chegam ao handler (31.15.4, a lacuna 4). Por outro lado, os robôs que varrem endereços públicos trariam mais desses 404.
-2. **Silenciar os alertas no deploy só da `api`?** Proposta: seguir sem, como nos deploys de 30/11/2026 (43.6). Um deploy de uma função só raramente gera 5xx, e o silenciamento calaria também um problema de verdade na janela.
-3. **Manter a amostra de 1% da linha `api`?** Proposta: sim. Sem ela, nenhum pedido que deu certo deixa a rota no log. Com ela, a mistura das rotas e o tempo dos pedidos comuns continuam medíveis, por uns 0,01 KB por pedido.
+2. **Silenciar os alertas no deploy só da `api`?** Proposta: seguir sem, como nos deploys de 30/11/2026 (43.6). Um deploy de uma função só raramente gera 5xx, e o silenciamento calaria também um problema de verdade na janela. O ok do dono ao passo 2 veio com esta proposta, e o deploy de 01/12/2026 saiu sem silenciar.
+3. **Manter a amostra de 1% da linha `api`?** Proposta: sim. Sem ela, nenhum pedido que deu certo deixa a rota no log. Com ela, a mistura das rotas e o tempo dos pedidos comuns continuam medíveis, por uns 0,01 KB por pedido. O ok do dono ao passo 2 também veio com esta proposta, e a `api` no ar desde 01/12/2026 tem a amostra. Tirar a amostra pede um PR e um deploy da `api`.
 
 ## 32. Moderação do @, pedidos de dados (LGPD) e aviso de api fora do ar
 
