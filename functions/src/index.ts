@@ -945,8 +945,9 @@ let apiHandler: ReturnType<typeof createApiHandler> | null = null;
  * as missões, os níveis, as posições e os resgates são sempre calculados no
  * servidor. O segredo do HMAC da chave da pessoa (INVITE_KEY_SECRET) só
  * chega a esta função, lido a cada pedido. Desde a proteção contra abuso
- * (27.3 e 27.5), cada instância limita o ritmo de cada fã, e o App Check fica
- * pronto para ligar, desligado (APP_CHECK_MODE).
+ * (27.3 e 27.5), cada instância limita o ritmo de cada fã, e o App Check
+ * confere o token do aparelho em `monitor`: registra no log o pedido sem token
+ * e deixa seguir (APP_CHECK_MODE, 42.11).
  *
  * A única com 1 vCPU e concorrência 80 (o resto é fracionado, no
  * setGlobalOptions): ela atende os fãs, e uma instância serve 80 pedidos de

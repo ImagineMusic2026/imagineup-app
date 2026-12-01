@@ -5,7 +5,8 @@ import { apiError, ApiHttpError } from './errors';
 // firebase-admin. Desligado até a 0.1.2, a primeira build que manda o token:
 // o React Native Firebase pega o atestado do aparelho (Play Integrity, App
 // Attest), e o app o manda em todo pedido, com a versão e o sistema (seção
-// 42). As builds de antes e o Expo Go chegam sem ele.
+// 42). As builds de antes e o Expo Go chegam sem ele. Em `monitor` desde a
+// 0.1.2 nas lojas (42.11).
 // Os três modos:
 // - off: não lê o cabeçalho;
 // - monitor: confere e só registra no log o pedido sem token ou com token
@@ -16,8 +17,12 @@ import { apiError, ApiHttpError } from './errors';
 
 export type AppCheckMode = 'off' | 'monitor' | 'enforce';
 
-/** O modo de hoje. Passa a `monitor` com a primeira build que manda o token. */
-export const APP_CHECK_MODE: AppCheckMode = 'off';
+/**
+ * O modo de hoje: `monitor` desde a 0.1.2 nas lojas, a primeira build que
+ * manda o token (42.11). Passa a `enforce` quando as builds de antes saírem de
+ * uso, com a métrica de log e o alerta de 27.5.
+ */
+export const APP_CHECK_MODE: AppCheckMode = 'monitor';
 
 export const APP_CHECK_HEADER = 'X-Firebase-AppCheck';
 
