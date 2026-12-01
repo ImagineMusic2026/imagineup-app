@@ -11,7 +11,7 @@ import { useShowCalendar } from './use-show-calendar';
 const NO_ENTRIES: CalendarEntries = {};
 
 /**
- * Os avisos da agenda do celular para a 1m (seção 44), da agenda carregada e
+ * Os avisos da agenda do celular para a 1m (seção 45), da agenda carregada e
  * das presenças do fã. Os shows guardados que já passaram saem do aparelho.
  * Antes de o disco responder, nenhum aviso.
  */

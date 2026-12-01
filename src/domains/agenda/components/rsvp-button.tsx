@@ -169,7 +169,7 @@ const TIMING = { duration: motion.duration.base, easing: motion.easing.out };
  * A tela de novo evento abre depois de o "Confirmado" chegar à tela (seção
  * 44). Aberta no toque, ela pausava o app antes de a troca do botão ir para o
  * nativo, e ele voltava mostrando "Eu vou" com a presença confirmada (no
- * emulador Android, 44.4).
+ * emulador Android, 45.4).
  */
 const CALENDAR_AFTER_CONFIRM_MS = motion.duration.base + 100;
 // Nenhum rótulo chega perto disso, nem com a fonte grande.
@@ -224,7 +224,7 @@ interface CalendarActionProps {
 }
 
 /**
- * "Pôr na agenda do celular", ao lado do "Confirmado" (seção 44), para quem
+ * "Pôr na agenda do celular", ao lado do "Confirmado" (seção 45), para quem
  * fechou a tela do sistema e quer pôr o show depois. É irmão do "Eu vou", e
  * não filho: cada um tem o seu foco. Sem presença, fica com largura 0, fora do
  * toque e do leitor de tela, e cresce e aparece pelo mesmo valor animado do
@@ -286,7 +286,7 @@ function CalendarAction({ show, look, progress, going, onPress, testID }: Calend
  * A presença que chega do servidor na primeira carga também não anima: só o
  * toque anima.
  *
- * Confirmar abre a tela de novo evento do sistema com o show (seção 44), e o
+ * Confirmar abre a tela de novo evento do sistema com o show (seção 45), e o
  * "Pôr na agenda do celular" fica ao lado do "Confirmado" para depois.
  * Desfazer esquece o show no aparelho; o evento fica na agenda do celular.
  */
@@ -296,7 +296,7 @@ export function RsvpButton(props: RsvpButtonProps) {
   // novo depois de uma pausa pelas props que o React gravou, e a troca que o
   // Reanimated tinha aplicado direto no nativo se perdia: o botão voltava
   // mostrando "Eu vou" com a presença confirmada. A pausa vem a cada vez que
-  // o "Eu vou" abre a agenda do celular (seção 44), mas também do botão de
+  // o "Eu vou" abre a agenda do celular (seção 45), mas também do botão de
   // início do aparelho.
   const epoch = useForegroundEpoch();
   return <RsvpButtonBody key={epoch} {...props} />;

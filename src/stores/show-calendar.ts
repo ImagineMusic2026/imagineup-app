@@ -24,7 +24,7 @@ interface ShowCalendarState {
 }
 
 /**
- * Os shows que o fã levou para a agenda do celular, só no aparelho (seção 44):
+ * Os shows que o fã levou para a agenda do celular, só no aparelho (seção 45):
  * a data guardada aqui é a que foi para a agenda, e a Agenda (1m) avisa quando
  * a do show muda ou o show sai do ar. Desmarcar o "Eu vou" esquece o show, e o
  * evento continua na agenda do celular, que é do fã. Antes de o disco

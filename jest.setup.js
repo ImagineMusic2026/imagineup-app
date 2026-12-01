@@ -191,7 +191,7 @@ jest.mock('expo-crypto', () => {
   };
 });
 
-// O show na agenda do celular (seção 44 de docs/arquitetura-api.md).
+// O show na agenda do celular (seção 45 de docs/arquitetura-api.md).
 //
 // expo-calendar/legacy sem o módulo nativo. O falso do jest-expo devolve
 // promessas vazias: o `createEventInCalendarAsync` daria `undefined`, e um

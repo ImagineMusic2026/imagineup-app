@@ -55,7 +55,7 @@ function NoticeCard({ icon, show, message, action, testID }: NoticeCardProps) {
 
 /**
  * Os avisos dos shows que o fã levou para a agenda do celular, no topo da
- * Agenda (1m, seção 44): a data mudou ("Pôr na agenda" abre a tela de novo,
+ * Agenda (1m, seção 45): a data mudou ("Pôr na agenda" abre a tela de novo,
  * com a data nova) ou o show saiu da agenda do app ("Entendi"). O evento na
  * agenda do celular é do fã: o app não o muda nem o apaga.
  */

@@ -20,7 +20,7 @@ export const SUPPORT_EMAIL = 'music@imaginegroup.com.br';
 
 /**
  * A página Baixar do site: os botões das lojas e o "Abrir no app". É o link do
- * app na observação do show que o fã põe na agenda do celular (seção 44).
+ * app na observação do show que o fã põe na agenda do celular (seção 45).
  */
 export const DOWNLOAD_URL = 'https://imagineup-painel.vercel.app/baixar/';
 

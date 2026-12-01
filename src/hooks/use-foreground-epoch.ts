@@ -7,7 +7,7 @@ import { AppState, type NativeEventSubscription } from 'react-native';
  * remontar o que o Reanimated desenha e que pode voltar errado de uma pausa:
  * no Android, a tela escondida na pilha é desenhada de novo pelas props que o
  * React gravou, e um valor animado aplicado direto no nativo, depois disso,
- * se perde (o "Eu vou" da seção 44).
+ * se perde (o "Eu vou" da seção 45).
  */
 let epoch = 0;
 const listeners = new Set<() => void>();

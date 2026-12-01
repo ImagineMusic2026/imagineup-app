@@ -5,7 +5,7 @@ import { DOWNLOAD_URL } from '@/config/links';
 import { t } from '@/i18n';
 
 /**
- * O show na agenda do celular (seção 44 de docs/arquitetura-api.md): a tela de
+ * O show na agenda do celular (seção 45 de docs/arquitetura-api.md): a tela de
  * novo evento do próprio sistema, já preenchida, e o fã toca em Salvar. Nada
  * sai do aparelho e nenhuma permissão é pedida:
  * - Android: o Intent de inserir abre o app de agenda padrão (o Google Agenda

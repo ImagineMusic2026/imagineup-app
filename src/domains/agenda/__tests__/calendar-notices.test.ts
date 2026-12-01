@@ -39,7 +39,7 @@ function notices(input: Partial<CalendarNoticesInput>) {
   });
 }
 
-describe('avisos da agenda do celular (seção 44)', () => {
+describe('avisos da agenda do celular (seção 45)', () => {
   it('a data do show mudou: avisa com o show como está agora', () => {
     const moved = event('a', '2026-12-12T23:00:00.000Z');
     expect(

@@ -7,7 +7,7 @@ import { eventPlace } from './describe-event';
 import type { AgendaEvent } from './types';
 
 /**
- * Os avisos dos shows que o fã levou para a agenda do celular (seção 44):
+ * Os avisos dos shows que o fã levou para a agenda do celular (seção 45):
  * - `changed`: a data do show mudou depois que ele abriu a tela. O aviso traz
  *   o show como está agora, para o botão abrir a tela de novo;
  * - `removed`: o show saiu da agenda do app antes de acontecer (a equipe tirou

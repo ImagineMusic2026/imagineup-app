@@ -7,7 +7,7 @@ import { useSessionStore } from '@/stores/session';
 import { useShowCalendarStore } from '@/stores/show-calendar';
 
 /**
- * Pôr um show na agenda do celular (seção 44): abre a tela do sistema (ou o
+ * Pôr um show na agenda do celular (seção 45): abre a tela do sistema (ou o
  * link do Google Agenda) e, se o fã não cancelou, guarda no aparelho a data
  * que foi, para o aviso da Agenda (1m). Esquecer não mexe na agenda do
  * celular: o evento é do fã.

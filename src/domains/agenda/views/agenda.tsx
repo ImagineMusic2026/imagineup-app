@@ -127,7 +127,7 @@ export function AgendaScreen() {
   const featured = query.data?.pages[0]?.featured ?? null;
   const sections = groupByMonth(events, now, featured);
   const loaded = query.data !== undefined;
-  // Os avisos da agenda do celular (seção 44): a data que mudou e o show que saiu.
+  // Os avisos da agenda do celular (seção 45): a data que mudou e o show que saiu.
   const calendar = useCalendarNotices({
     events: featured ? [featured, ...events] : events,
     complete: loaded && !query.hasNextPage,

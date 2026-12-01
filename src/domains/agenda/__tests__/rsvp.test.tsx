@@ -47,7 +47,7 @@ jest.mock('@/firebase', () => ({
   isFirebaseConfigured: true,
 }));
 jest.mock('@/services/api', () => ({ api: { get: jest.fn(), request: jest.fn() } }));
-// A tela de novo evento do sistema (seção 44): o teste diz o que ela respondeu.
+// A tela de novo evento do sistema (seção 45): o teste diz o que ela respondeu.
 jest.mock('@/services/show-calendar', () => ({
   ...jest.requireActual('@/services/show-calendar'),
   openShowInCalendar: jest.fn(() => Promise.resolve('opened')),
@@ -430,7 +430,7 @@ describe('show que saiu do ar ou encerrou (bloco 6)', () => {
   });
 });
 
-describe('"Eu vou" e a agenda do celular (seção 44)', () => {
+describe('"Eu vou" e a agenda do celular (seção 45)', () => {
   const UID = 'fa-da-agenda';
   const open = jest.mocked(openShowInCalendar);
   const calendarLabel = t('agenda.calendar.label', { show: EVENT.title });

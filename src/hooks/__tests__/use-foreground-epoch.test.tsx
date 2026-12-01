@@ -26,7 +26,7 @@ function changeTo(state: AppStateStatus): void {
   act(() => listeners.forEach((listener) => listener(state)));
 }
 
-describe('useForegroundEpoch (seção 44)', () => {
+describe('useForegroundEpoch (seção 45)', () => {
   it('sobe a cada volta do app para a frente, e não na ida para o fundo', () => {
     const { result, unmount } = renderHook(() => useForegroundEpoch());
     const start = result.current;
