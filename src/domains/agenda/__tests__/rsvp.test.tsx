@@ -274,7 +274,7 @@ describe('"Eu vou" do post de show', () => {
     expect(rsvpFixture.mine().eventIds).toEqual([TARGET.id]);
   });
 
-  it('a presença que rende pontos faz o saldo, o ranking, as centrais e as missões (1b e 1g) buscarem de novo', async () => {
+  it('a presença que rende pontos soma no saldo e faz o ranking, as centrais e as missões (1b e 1g) buscarem de novo', async () => {
     client.setQueryData(profileKeys.wallet(), { balance: 12_480, xp: 12_480, seasonPoints: 4_120 });
     client.setQueryData(artistKeys.centrals(), []);
     client.setQueryData(artistKeys.detail('nenho'), null);
@@ -289,9 +289,14 @@ describe('"Eu vou" do post de show', () => {
 
     fireEvent.press(await screen.findByRole('button', { name: targetGoLabel }));
 
+    // O saldo sobe pela própria resposta, sem buscar (seção 44).
     await waitFor(() =>
-      expect(client.getQueryState(profileKeys.wallet())?.isInvalidated).toBe(true),
+      expect(client.getQueryData(profileKeys.wallet())).toMatchObject({
+        balance: 12_480 + FIRST_RSVP_POINTS,
+        xp: 12_480 + FIRST_RSVP_POINTS,
+      }),
     );
+    expect(client.getQueryState(profileKeys.wallet())?.isInvalidated).toBe(false);
     expect(client.getQueryState(missionKeys.daily())?.isInvalidated).toBe(true);
     // Os pontos da temporada mudaram: a posição do fã no ranking (1f) também.
     expect(client.getQueryState(rankingKeys.myRank(GLOBAL_SCOPE))?.isInvalidated).toBe(true);
@@ -338,7 +343,11 @@ describe('"Eu vou" do post de show', () => {
       .build(client, { mutationKey: agendaMutationKeys.rsvp })
       .execute({ eventId: TARGET.id, going: true, idempotencyKey: 'da-fila' });
 
-    expect(client.getQueryState(profileKeys.wallet())?.isInvalidated).toBe(true);
+    await waitFor(() =>
+      expect(client.getQueryData(profileKeys.wallet())).toMatchObject({
+        balance: 12_480 + FIRST_RSVP_POINTS,
+      }),
+    );
   });
 
   it('tocar de novo desfaz, sem pontos, e as missões buscam de novo', async () => {

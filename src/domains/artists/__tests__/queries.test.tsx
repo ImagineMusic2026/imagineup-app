@@ -214,7 +214,7 @@ describe('entrar na central', () => {
     expect(client.getQueryState(['profile', 'wallet'])?.isInvalidated).toBe(false);
   });
 
-  it('os pontos da resposta viram o "+N"; saldo, ranking e o mural da home buscam de novo', async () => {
+  it('os pontos da resposta viram o "+N" e somam no saldo; ranking e o mural da home buscam de novo', async () => {
     client.setQueryData(['profile', 'wallet'], { balance: 0 });
     client.setQueryData(['ranking', 'season'], null);
     client.setQueryData(['posts', 'feed'], { pages: [], pageParams: [] });
@@ -229,7 +229,13 @@ describe('entrar na central', () => {
         haptic: 'pointsEarned',
       }),
     );
-    expect(client.getQueryState(['profile', 'wallet'])?.isInvalidated).toBe(true);
+    // O saldo sobe pela própria resposta, sem buscar (seção 44).
+    await waitFor(() =>
+      expect(client.getQueryData(['profile', 'wallet'])).toMatchObject({
+        balance: JOIN_CENTRAL_POINTS,
+      }),
+    );
+    expect(client.getQueryState(['profile', 'wallet'])?.isInvalidated).toBe(false);
     expect(client.getQueryState(['ranking', 'season'])?.isInvalidated).toBe(true);
     // O mural mostra os posts das centrais do fã: a nova entra nele.
     expect(client.getQueryState(['posts', 'feed'])?.isInvalidated).toBe(true);
@@ -525,7 +531,7 @@ describe('sair da central', () => {
 // A entrada que outra ação fez (o seguir do fã-clube, seção 34, decisão 26):
 // a mesma comemoração e as mesmas invalidações do "Entrar na central".
 describe('useJoinCelebration', () => {
-  it('a entrada confirmada vira o "+N", e as centrais, a página, o mural, o ranking e o saldo buscam de novo', () => {
+  it('a entrada confirmada vira o "+N", soma no saldo, e as centrais, a página, o mural e o ranking buscam de novo', async () => {
     client.setQueryData(artistKeys.centrals(), []);
     client.setQueryData(artistKeys.detail('rocksalles'), buildArtistDetailsFixture('rocksalles'));
     client.setQueryData(['posts', 'feed'], { pages: [], pageParams: [] });
@@ -545,7 +551,9 @@ describe('useJoinCelebration', () => {
     expect(client.getQueryState(artistKeys.detail('rocksalles'))?.isInvalidated).toBe(true);
     expect(client.getQueryState(['posts', 'feed'])?.isInvalidated).toBe(true);
     expect(client.getQueryState(['ranking', 'season'])?.isInvalidated).toBe(true);
-    expect(client.getQueryState(['profile', 'wallet'])?.isInvalidated).toBe(true);
+    await waitFor(() =>
+      expect(client.getQueryData(['profile', 'wallet'])).toMatchObject({ balance: 10 }),
+    );
 
     // Cada entrada nova muda o id, para o "+N" subir de novo.
     act(() => result.current.celebrate({ artistId: 'rocksalles', pointsAwarded: 5 }));

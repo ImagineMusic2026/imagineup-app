@@ -567,7 +567,7 @@ describe('check-in da Início: o toque', () => {
     expect(announcements()).toEqual([]);
   });
 
-  it('com a API, manda um POST só, põe o estado da resposta no cache e busca de novo o que os pontos mudam', async () => {
+  it('com a API, manda um POST só, põe o estado e os pontos da resposta no cache e busca de novo o resto que eles mudam', async () => {
     mockDataSource = 'api';
     get.mockResolvedValue({ data: PENDING });
     const answer = deferred<{ data: CheckinResult }>();
@@ -612,7 +612,11 @@ describe('check-in da Início: o toque', () => {
     });
     // O estado veio da resposta: a consulta não buscou de novo.
     expect(get).toHaveBeenCalledTimes(1);
-    expect(client.getQueryState(profileKeys.wallet())?.isInvalidated).toBe(true);
+    // O saldo também: soma os pontos da resposta, sem buscar (seção 44).
+    await waitFor(() =>
+      expect(client.getQueryData(profileKeys.wallet())).toMatchObject({ balance: 12_495 }),
+    );
+    expect(client.getQueryState(profileKeys.wallet())?.isInvalidated).toBe(false);
     expect(client.getQueryState(rankingKeys.season())?.isInvalidated).toBe(true);
     expect(client.getQueryState(profileKeys.achievements())?.isInvalidated).toBe(true);
     // O check-in não anda missão (`missionsChanged: false`): elas ficam como estão.
@@ -1079,7 +1083,9 @@ describe('check-in da Início: a resposta fora de hora', () => {
     await waitFor(() =>
       expect(client.getQueryData(checkinKeys.state())).toMatchObject({ checkedInToday: true }),
     );
-    expect(client.getQueryState(profileKeys.wallet())?.isInvalidated).toBe(true);
+    await waitFor(() =>
+      expect(client.getQueryData(profileKeys.wallet())).toMatchObject({ balance: 12_485 }),
+    );
     expect(announcements()).toEqual([]);
     expect(haptics.trigger).not.toHaveBeenCalled();
   });

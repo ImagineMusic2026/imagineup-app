@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient, type Query } from '@tanstack/react-query';
+import { useMutation, useQueryClient, type Query } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
@@ -8,12 +8,14 @@ import { AccessibilityInfo } from 'react-native';
 import { rewardsRefresh } from '@/domains/missions/describe-rewards';
 import { missionKeys } from '@/domains/missions/queries';
 import { rewardsToast } from '@/domains/profile/action-rewards';
+import { applyEarnedPoints } from '@/domains/profile/earned-points';
 import { profileKeys } from '@/domains/profile/keys';
 import { refreshRanking } from '@/domains/ranking/queries';
 import { t, type TranslationKey } from '@/i18n';
 import { ApiError } from '@/services/api/errors';
 import { haptics, type HapticEvent } from '@/services/haptics';
 import { queryOptionsFor } from '@/services/query/client';
+import { useQuery } from '@/services/query/hooks';
 import { alertActionRefusal } from '@/services/refusal-alert';
 import { useSessionStore } from '@/stores/session';
 import { createIdempotencyKey } from '@/utils/id';
@@ -115,9 +117,10 @@ interface Attempt {
  * busca de novo na hora, porque o cancelamento levou junto a busca que a
  * virada tinha pedido. Os pontos sobem no "+N" do `award`, para o `PointsToast`, que dá o toque e o
  * anúncio do check-in e de tudo o que ele rendeu; sem pontos (o segundo toque
- * do dia), só o anúncio, na fila. O saldo nunca é escrito aqui: com pontos, a
- * carteira (com o nível e o extrato) e o ranking buscam de novo; as missões e
- * as conquistas, pelo que a resposta disser (`rewardsRefresh`). Cada check-in
+ * do dia), só o anúncio, na fila. Com pontos, o saldo e o nível sobem pela
+ * própria resposta (`applyEarnedPoints`, sem buscar), e o extrato e o ranking
+ * buscam de novo onde estão à vista; as missões e as conquistas, pelo que a
+ * resposta disser (`rewardsRefresh`). Cada check-in
  * que deu certo com a tela aberta soma 1 em `completed`, que o card usa para
  * fechar sozinho depois do toque, e só dele.
  *
@@ -170,7 +173,7 @@ export function useCheckinMutation() {
         void client.invalidateQueries({ queryKey: profileKeys.achievements() });
       }
       if (result.pointsAwarded > 0) {
-        void client.invalidateQueries({ queryKey: profileKeys.wallet() });
+        void applyEarnedPoints(client, result);
         refreshRanking(client);
       }
       // Chegou com a tela fechada: só o cache. A festa fica para quem estiver à vista.

@@ -253,7 +253,7 @@ describe('show em destaque', () => {
     expect(onInvite).toHaveBeenCalledWith(IRARA);
   });
 
-  it('"Eu vou" confirma a presença, e a missão e o saldo buscam de novo', async () => {
+  it('"Eu vou" confirma a presença, a missão busca de novo e o saldo soma os pontos', async () => {
     client.setQueryData(profileKeys.wallet(), { balance: 12_480, xp: 12_480, seasonPoints: 4_120 });
     render(<EventHeroCard event={IRARA} now={NOW} onInvite={jest.fn()} />, { wrapper });
 
@@ -262,8 +262,11 @@ describe('show em destaque', () => {
     expect(
       await screen.findByRole('button', { name: 'Confirmado, São João de Irará' }),
     ).toBeSelected();
+    // O saldo em cache sobe pela resposta, igual ao do servidor de exemplo (seção 44).
     await waitFor(() =>
-      expect(client.getQueryState(profileKeys.wallet())?.isInvalidated).toBe(true),
+      expect(client.getQueryData(profileKeys.wallet())).toMatchObject({
+        balance: 12_480 + RSVP_MISSION_POINTS,
+      }),
     );
     expect(fixtureWallet.get().balance).toBe(12_480 + RSVP_MISSION_POINTS);
   });

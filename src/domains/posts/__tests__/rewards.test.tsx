@@ -143,7 +143,11 @@ describe('curtir', () => {
     expect(wasLevelCelebrated('uid-camila', XODO.number)).toBe(true);
     expect(invalidated(missionKeys.list())).toBe(true);
     expect(invalidated(profileKeys.achievements())).toBe(true);
-    expect(invalidated(profileKeys.wallet())).toBe(true);
+    // O saldo sobe pela própria resposta, sem buscar (seção 44).
+    await waitFor(() =>
+      expect(client.getQueryData(profileKeys.wallet())).toMatchObject({ balance: 10, xp: 10 }),
+    );
+    expect(invalidated(profileKeys.wallet())).toBe(false);
   });
 
   it('a conquista sem pontos (curtir valendo 0) só anuncia, sem "+N" e sem mexer na carteira', async () => {

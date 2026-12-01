@@ -13,6 +13,23 @@ import { useSuspensionStore } from '@/stores/suspension';
 /** Quanto tempo o cache salvo no aparelho vale para abrir o app offline. */
 export const PERSIST_MAX_AGE_MS = 1000 * 60 * 60 * 24 * 3;
 
+/**
+ * Quanto cada tipo de dado vale antes de a tela buscar de novo (o `staleTime`,
+ * estudo de custo de 30/11/2026). Cada pedido à `api` custa leituras, CPU e
+ * log, e a volta do app para a frente pede de novo tudo o que venceu à vista.
+ */
+export const STALE_TIME = {
+  /** O mural e o check-in, que mudam a qualquer hora (e o padrão). */
+  live: 60_000,
+  /**
+   * As centrais, a agenda, a temporada, o ranking e as missões: mudam devagar,
+   * e o que o próprio fã faz nelas já as invalida.
+   */
+  slow: 5 * 60_000,
+  /** O convite: o código nunca muda, e os valores e o endereço vêm do painel. */
+  rare: 30 * 60_000,
+} as const;
+
 /** Novas tentativas do ritmo (429 `rate_limited`): nada foi gravado, a mesma chave serve. */
 export const RATE_LIMIT_RETRIES = 3;
 /** Novas tentativas do resultado incerto (rede, prazo, 5xx). */
@@ -107,7 +124,7 @@ export function createQueryClient(overrides: DefaultOptions = {}): QueryClient {
     defaultOptions: {
       ...overrides,
       queries: {
-        staleTime: 1000 * 60,
+        staleTime: STALE_TIME.live,
         // Precisa ser pelo menos o maxAge do persister, senão o cache salvo é
         // descartado antes de servir offline.
         gcTime: PERSIST_MAX_AGE_MS,

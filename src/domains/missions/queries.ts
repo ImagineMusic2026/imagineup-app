@@ -1,6 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
-
-import { queryOptionsFor } from '@/services/query/client';
+import { queryOptionsFor, STALE_TIME } from '@/services/query/client';
+import { useQuery } from '@/services/query/hooks';
 
 import { fetchDailyMission, fetchMissions } from './api';
 
@@ -17,6 +16,7 @@ export function useDailyMissionQuery() {
     ...queryOptionsFor('missions'),
     queryKey: missionKeys.daily(),
     queryFn: fetchDailyMission,
+    staleTime: STALE_TIME.slow,
   });
 }
 
@@ -29,6 +29,7 @@ export function useMissionsQuery() {
     ...queryOptionsFor('missions'),
     queryKey: missionKeys.list(),
     queryFn: fetchMissions,
+    staleTime: STALE_TIME.slow,
   });
 }
 
@@ -41,6 +42,7 @@ export function useMissionQuery(missionId: string | null) {
     ...queryOptionsFor('missions'),
     queryKey: missionKeys.list(),
     queryFn: fetchMissions,
+    staleTime: STALE_TIME.slow,
     enabled: missionId !== null,
     select: (data) => data.missions.find((mission) => mission.id === missionId) ?? null,
   });

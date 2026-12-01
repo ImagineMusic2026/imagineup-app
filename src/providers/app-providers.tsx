@@ -41,7 +41,7 @@ interface AppProvidersProps {
 }
 
 export function AppProviders({ children, entranceGate = ALREADY_ENTERED }: AppProvidersProps) {
-  useEffect(() => setupReactQueryForReactNative(), []);
+  useEffect(() => setupReactQueryForReactNative(queryClient), []);
   useAnnounceOffline();
   // O Reanimated lê "reduzir movimento" só na abertura do app. Espelhar o valor
   // atual aqui faz a mudança feita com o app aberto valer para todas as

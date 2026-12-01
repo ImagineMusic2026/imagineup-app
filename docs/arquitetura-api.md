@@ -14133,6 +14133,86 @@ Os binários 0.1.0 (os runtimes Android `6924bd1b370b3dd93d49799cbdf57c29573359c
 - O PR #116 pode trocar o `currentAppVersion` (que lê o `expo-application`) pelo `installedVersion` daqui, que lê o binário sem módulo nativo novo, e dispensar o `expo-application`.
 - O EAS Update para os binários 0.1.0, se o dono decidir.
 
+## 44. Menos pedidos à `api`: as consultas por aba e por tipo de dado
+
+Origem: o estudo de consumo e custo de 30/11/2026 (`imagine-up-app`, só leitura). Cada pedido à `api` custa uns 5 leituras do Firestore, uns 70 ms de CPU faturável e 4,2 KB de log, e o custo cresce quase todo com o número de pedidos. A abertura fria fazia uns 11 pedidos; a volta ao app depois de 60 s, de 9 a 15; e cada ação que rende ponto, mais 8 a 10. O pedido: reduzir uns 40% dos pedidos por fã ativo por dia, sem perder frescor onde importa, pelas quatro alavancas do estudo (o `staleTime` por tipo de dado, a 1ª página das listas na volta ao app, a Explorar fora da abertura fria e a carteira pela resposta das ações).
+
+Estado: construído em 30/11/2026 na branch `menos-pedidos` do app, a partir da `main` `b8bb8f6` (PR #124). Só JS: nada nativo, nada no servidor, nenhuma rota nova. Sem EAS Update nem deploy até o ok do dono (44.6).
+
+### 44.1 Decisões
+
+1. **As consultas de uma aba ficam ligadas ao cache só com a aba à vista.** As abas nunca desmontam (`detachInactiveScreens={false}`), e a vizinha monta 600 ms depois da entrada, para o arraste. Antes, toda consulta montada buscava na volta do app e depois de cada ação, em todas as abas visitadas. Agora a página de cada aba (`TabSwipeArea`) diz pelo `TabFocusProvider` se ela está à vista, e o `useQuery` e o `useInfiniteQuery` de `services/query/hooks` passam isso ao `subscribed` do TanStack Query 5. Por trás, a consulta mostra o que o cache tem e não busca: nem ao montar (a Explorar e as outras vizinhas pré-carregadas), nem na volta do app, nem quando uma ação a invalida. A tela da pilha raiz (o post, o perfil público, os formulários) fica fora das abas e segue como antes, sempre ligada. A aba fica "à vista" também com uma tela da pilha raiz por cima (o post aberto da Início): a granularidade é a aba, para as sheets da raiz não congelarem a tela de baixo.
+2. **Na volta à aba, só busca o que foi invalidado.** Na primeira vez à vista, a consulta busca o que venceu, como ao montar. Nas voltas seguintes, só o que alguém invalidou: uma ação, ou a volta do app, que marca o que venceu nas abas por trás (`markHiddenStaleQueries`, antes do `focusManager`). Trocar de aba não pede de novo o que só passou do `staleTime`, como antes, quando a troca não pedia nada. Assim, o que a volta do app buscaria em todas as abas passa a ser buscado só na aba que o fã abrir, uma vez.
+3. **`staleTime` por tipo de dado** (`STALE_TIME`, em `services/query/client.ts`): 1 min no mural, no check-in e no resto (o padrão de antes); 5 min nas centrais (a lista, as do fã e a página), na agenda (com os shows de uma central e as presenças), na temporada, no ranking (as páginas e o card "Você") e nas missões (a do dia e a lista); 30 min no convite (o código nunca muda; os pontos por pessoa e o endereço dos links vêm do painel). O que o próprio fã faz nesses dados já os invalida na hora.
+4. **Listas infinitas: as buscas automáticas só da 1ª página.** Ao montar com o cache vencido, ao voltar à aba com a lista invalidada e na volta do app, a lista busca só a primeira página (`refreshFirstPage`, pelo `client.infiniteQuery` com `pages: 1`), e a resposta fica no lugar de todas as páginas carregadas, como o `refreshRanking` já fazia no ranking. As outras páginas ficam na tela até ela chegar, e ficam também se a busca falhar ou esperar a rede. O puxar para atualizar, o "Tentar de novo" e as invalidações com a tela à vista continuam como antes. Antes, cada volta pedia de novo uma página por página carregada. Custo aceito: quem estava longe no mural, na volta passado o minuto, volta ao fim da 1ª página e carrega o resto de novo ao rolar.
+5. **As ações que rendem pontos atualizam a carteira e o progresso pela resposta** (`applyEarnedPoints`, em `profile/earned-points.ts`): a curtida, o comentário, o check-in, o "Eu vou" e a entrada na central. No servidor, todo ganho soma o mesmo valor no saldo, no XP e nos ganhos da semana, e, com temporada ativa, nos pontos dela; o app faz a mesma conta, com a temporada do cache do ranking. O `updatedAt` da carteira fica o do servidor, porque a loja compara com ele as devoluções (`syncRefunds`, 25.12). O nível, quando o ganho passa do próximo (pelo `levelUp` ou pela régua em cache), busca de novo, porque o degrau seguinte só o servidor sabe. Uma busca da carteira que já ia sai antes da soma, para não voltar com o saldo de antes por cima. O extrato, o ranking, as centrais e o "PTS DA CENTRAL" seguem invalidados como antes e, pela decisão 1, buscam só onde estão à vista.
+6. **Depois de curtir ou comentar com sucesso, o post não busca de novo.** O coração e as contagens já estão em todo cache desde o toque (a curtida) ou desde a resposta (o comentário). Na falha, o post busca de novo, como antes.
+7. **O lint barra o `useQuery` e o `useInfiniteQuery` do TanStack** fora de `services/query/hooks.ts`: consulta nova já nasce ligada à aba.
+
+### 44.2 App
+
+| Recurso                                          | Caminho                                                                         |
+| ------------------------------------------------ | ------------------------------------------------------------------------------- |
+| A aba à vista, para as consultas                 | `src/services/query/tab-focus.ts` (`TabFocusProvider`, `useTabFocused`)         |
+| O provedor na página de cada aba                 | `src/components/tab-bar/swipe.tsx` (`TabSwipeArea`)                             |
+| Os hooks de consulta do app                      | `src/services/query/hooks.ts` (`useQuery`, `useInfiniteQuery`)                  |
+| A marca da volta do app e a 1ª página            | `src/services/query/refresh.ts` (`markHiddenStaleQueries`, `refreshFirstPage`)  |
+| A volta do app (`AppState`), agora com o cliente | `src/services/query/react-native.ts` (`setupReactQueryForReactNative(client)`)  |
+| O `staleTime` por tipo de dado                   | `src/services/query/client.ts` (`STALE_TIME`) e o hook de cada domínio         |
+| Os pontos da ação na carteira e no progresso     | `src/domains/profile/earned-points.ts` (`applyEarnedPoints`)                    |
+| A regra do lint                                  | `eslint.config.js` (`queryHooksImport`)                                         |
+
+Os `queries.ts` de todos os domínios passaram a importar os hooks de `@/services/query/hooks`. Fora isso e o `staleTime`, nenhuma consulta mudou de chave ou de forma, e o `QUERY_CACHE_VERSION` fica o mesmo.
+
+### 44.3 Medição
+
+Pelo `src/navigation/__tests__/api-requests.test.tsx`, que monta as abas de verdade (a Início, a Explorar, o Ranking, o Perfil, a central e o post) com o axios falso respondendo cada rota pelas fixtures do domínio, e conta as chamadas do axios. O "antes" é o mesmo arquivo rodado sobre a `main` `b8bb8f6`. A versão mínima (`GET /app/version`, seção 43) fica fora: 1 pedido a mais, antes e depois, na abertura e em cada volta passados 30 min.
+
+| Momento                                                       | Antes | Depois | O que sobrou                                                     |
+| ------------------------------------------------------------- | ----- | ------ | ---------------------------------------------------------------- |
+| Abertura fria (a Início, com a Explorar pré-carregada)        | 10    | 8      | a Início; a Explorar busca na primeira vez à vista               |
+| Volta ao app depois de 61 s (o mural com 2 páginas)           | 10    | 3      | a 1ª página do mural, o fã-clube e o check-in                    |
+| Volta ao app depois de 6 min                                  | 10    | 6      | só a Início, com o mural na 1ª página                            |
+| Volta ao app depois de 6 min, com as quatro abas visitadas    | 16    | 6      | só a Início; as outras buscam quando o fã as abrir               |
+| Curtida que rende pontos, com a Início e a Explorar montadas  | 4     | 3      | a curtida, a missão do dia e as centrais da Início               |
+| Curtida que rende pontos, com as quatro abas visitadas        | 9     | 3      | idem; o saldo e o nível pela resposta, o ranking quando aparecer |
+
+Por dia, o ganho depende de quantas vezes o fã volta ao app e de quantas abas ele abre:
+
+| Dia                                                                                                                         | Antes | Depois | Ganho |
+| --------------------------------------------------------------------------------------------------------------------------- | ----- | ------ | ----- |
+| O do estudo: 2 aberturas (a fria e uma volta 3 h depois), check-in, 1 central, 2 posts, 2 curtidas, sempre na Início       | 39    | 33     | 15%   |
+| Com as abas visitadas, o check-in, 2 curtidas e quatro voltas ao app (2 min, 10 min, 1 h e 3 h), na Início                  | 104   | 50     | 52%   |
+| O pior caso: o fã revisita as quatro abas depois da volta                                                                   | 46    | 43     | 7%    |
+
+O fã que fica na Início pede, quase todo, o próprio conteúdo da tela (o mural, a missão, as centrais, o post e os comentários), que nenhuma das quatro alavancas toca. O ganho grande vem de quem volta ao app várias vezes e já abriu as outras abas, o uso que o estudo mediu nos registros de acesso (110 pedidos por fã ativo por dia): ali o corte passa da metade. Nunca se pede mais do que antes: a aba revisitada depois da volta busca, uma vez, o que a volta de antes já buscava em todas.
+
+### 44.4 Testes
+
+- `src/services/query/__tests__/hooks.test.tsx` (novo, 16 testes): a aba por trás não busca ao montar e busca quando aparece; a primeira vez à vista busca o que o cache tinha vencido; na volta à aba, o que só passou do tempo não busca e o invalidado busca; com a aba à vista, a invalidação busca na hora; na volta do app, só a aba à vista busca, e a de trás busca quando aparece; fora das abas, tudo como antes; e as listas: na volta do app só a 1ª página, com as outras na tela até ela chegar, nada dentro do tempo, a 1ª página na volta à aba com a lista invalidada, nada com a lista só vencida pelo tempo, a 1ª página ao montar com o cache vencido, e o `refetch` (o puxar para atualizar) ainda com todas; e o `markHiddenStaleQueries`.
+- `src/domains/profile/__tests__/earned-points.test.ts` (novo, 13 testes): o saldo, o XP e os ganhos da semana pela resposta, sem buscar; o `updatedAt` do servidor; os pontos da temporada só com ela ativa; o nível que passa do próximo busca de novo; sem pontos, nada; sem cache, nada é criado; e a busca da carteira que já ia não volta por cima da soma.
+- `src/navigation/__tests__/api-requests.test.tsx` (novo, 9 testes): os números de 44.3, com a lista de cada pedido; e, depois da curtida, o Perfil com o saldo novo sem buscar a carteira e o Ranking buscando quando aparece.
+- Ajustados para o saldo que soma em vez de buscar: `posts/__tests__/post-details.test.tsx` e `rewards.test.tsx`, `agenda/__tests__/rsvp.test.tsx` e `event-cards.test.tsx`, `artists/__tests__/queries.test.tsx` e `checkin/__tests__/checkin-section.test.tsx`. O `home.test.tsx` (o 404 do check-in) passa o relógio dos 5 min da missão e das centrais antes da volta do app e da rede.
+
+### 44.5 Riscos e o que conferir no aparelho
+
+- **O mural na volta passado o minuto:** quem estava na 2ª página volta ao fim da 1ª e carrega o resto ao rolar (decisão 4). Conferir no Android do dono se a lista não pula de um jeito estranho.
+- **A aba por trás não redesenha com o cache:** no arraste, a vizinha mostra o que mostrava quando saiu de vista, e se atualiza ao aparecer. Conferir o arraste da Início para a Explorar e o "Na central" depois de entrar numa central por outra aba.
+- **Dados de 5 min:** a missão do dia que vira à meia-noite pode aparecer a de ontem por até 5 min numa volta logo depois; o ranking e as centrais mudam pelos outros fãs e aparecem com até 5 min de atraso. O que o próprio fã faz invalida na hora.
+- **O saldo pela resposta:** o que muda a carteira por fora (os pontos de um convidado que se cadastra, um ajuste da equipe) aparece na volta seguinte passado o minuto, e não depois da próxima ação.
+
+### 44.6 Publicação
+
+1. Merge do PR, com o CI verde.
+2. EAS Update do canal `production`, só com o ok do dono, com os fingerprints do 0.1.1 conferidos antes (Android `a7c110e3`, iOS `e78af876`): nada nativo mudou, e o `eslint.config.js` fica fora do fingerprint.
+3. Depois de uns dias no ar, o mesmo levantamento do estudo (os pedidos por fã ativo por dia nas linhas `acesso`) mede o ganho de verdade.
+
+### 44.7 O que fica para depois
+
+- A página da central (1d) busca na hora as abas internas que o fã não abriu (a agenda da central e as missões): buscar cada uma só quando a aba interna aparecer tira de 1 a 2 pedidos por central aberta.
+- Sem temporada ativa (hoje, em produção), as centrais da Início buscam de novo depois de cada ação sem que nada delas mude; dá para pular essa busca quando a temporada em cache diz que não há temporada.
+- As outras alavancas do estudo, no servidor: tirar dos logs comuns a linha `acesso` e a de resumo, e o cache de 30 a 60 s do que é igual para todos os fãs.
+
 ## 45. O show na agenda do celular: o "Eu vou" com um toque
 
 Origem: o estudo de viabilidade de 26/11/2026 (pôr a data do show no calendário do fã, de preferência no Google Agenda), que comparou a API do Google Agenda, o calendário do aparelho com permissão, a tela de novo evento do sistema e os caminhos só em JS (o link do Google Agenda, um .ics e um feed). A decisão do dono de 30/11/2026 ("Sim, um toque"): a tela do sistema, com os padrões propostos e mantidos (3 h de duração, o link do app na observação, o link do Google Agenda no iOS 16 e o aviso guardado só no aparelho). A cliente ainda confirma o escopo: a UP-30 cita a cláusula 3.1.d ("Não há integração automática com plataformas externas"), e o um toque não é integração automática, porque quem salva o evento na agenda dele é o próprio fã.
