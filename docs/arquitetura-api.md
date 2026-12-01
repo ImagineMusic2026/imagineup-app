@@ -14137,7 +14137,7 @@ Os binários 0.1.0 (os runtimes Android `6924bd1b370b3dd93d49799cbdf57c29573359c
 
 Origem: o estudo de consumo e custo de 30/11/2026 (`imagine-up-app`, só leitura). Cada pedido à `api` custa uns 5 leituras do Firestore, uns 70 ms de CPU faturável e 4,2 KB de log, e o custo cresce quase todo com o número de pedidos. A abertura fria fazia uns 11 pedidos; a volta ao app depois de 60 s, de 9 a 15; e cada ação que rende ponto, mais 8 a 10. O pedido: reduzir uns 40% dos pedidos por fã ativo por dia, sem perder frescor onde importa, pelas quatro alavancas do estudo (o `staleTime` por tipo de dado, a 1ª página das listas na volta ao app, a Explorar fora da abertura fria e a carteira pela resposta das ações).
 
-Estado: construído em 30/11/2026 na branch `menos-pedidos` do app, a partir da `main` `b8bb8f6`. Só JS: nada nativo, nada no servidor, nenhuma rota nova. Sem EAS Update nem deploy até o ok do dono (44.6).
+Estado: construído em 30/11/2026 na branch `menos-pedidos` do app, a partir da `main` `b8bb8f6` (PR #124). Só JS: nada nativo, nada no servidor, nenhuma rota nova. Sem EAS Update nem deploy até o ok do dono (44.6).
 
 ### 44.1 Decisões
 
