@@ -19,6 +19,9 @@ import { api } from '@/services/api';
 import { ApiError } from '@/services/api/errors';
 import { fixtureWallet } from '@/services/fixtures';
 import { haptics } from '@/services/haptics';
+import { openShowInCalendar } from '@/services/show-calendar';
+import { useSessionStore } from '@/stores/session';
+import { useShowCalendarStore } from '@/stores/show-calendar';
 
 import { fetchMyRsvps, setEventRsvp } from '../api';
 import { RsvpChip } from '../components/rsvp-button';
@@ -44,6 +47,11 @@ jest.mock('@/firebase', () => ({
   isFirebaseConfigured: true,
 }));
 jest.mock('@/services/api', () => ({ api: { get: jest.fn(), request: jest.fn() } }));
+// A tela de novo evento do sistema (seção 44): o teste diz o que ela respondeu.
+jest.mock('@/services/show-calendar', () => ({
+  ...jest.requireActual('@/services/show-calendar'),
+  openShowInCalendar: jest.fn(() => Promise.resolve('opened')),
+}));
 
 // Lido na hora da chamada: cada teste escolhe a fonte.
 let mockDataSource: 'api' | 'fixtures' = 'fixtures';
@@ -59,10 +67,12 @@ const request = jest.mocked(api.request);
 const hidden = { includeHiddenElements: true } as const;
 
 const EVENT = { id: 'arrocha-na-praia', title: 'Arrocha na Praia' };
+const EVENT_SHOW = { ...EVENT, startsAt: '2026-12-05T23:00:00.000Z', place: 'Salvador, BA' };
 const goLabel = t('agenda.rsvp.label', { status: t('agenda.rsvp.go'), show: EVENT.title });
 const goingLabel = t('agenda.rsvp.label', { status: t('agenda.rsvp.going'), show: EVENT.title });
 // O show alvo da missão de presença (bloco 7): só a presença nele rende os pontos dela.
 const TARGET = { id: 'sao-joao-irara', title: 'São João de Irará' };
+const TARGET_SHOW = { ...TARGET, startsAt: '2026-12-12T23:00:00.000Z', place: 'Irará, BA' };
 const targetGoLabel = t('agenda.rsvp.label', { status: t('agenda.rsvp.go'), show: TARGET.title });
 const targetGoingLabel = t('agenda.rsvp.label', {
   status: t('agenda.rsvp.going'),
@@ -187,7 +197,7 @@ describe('"Eu vou" com o servidor (bloco 7)', () => {
       highlights: [],
     });
     client.setQueryData(profileKeys.wallet(), { balance: 0, xp: 0, seasonPoints: 0 });
-    render(<RsvpChip eventId={EVENT.id} eventTitle={EVENT.title} />, { wrapper });
+    render(<RsvpChip show={EVENT_SHOW} />, { wrapper });
 
     fireEvent.press(await screen.findByRole('button', { name: goLabel }));
 
@@ -214,13 +224,13 @@ describe('"Eu vou" com o servidor (bloco 7)', () => {
       }),
     );
     const completedAt = '2026-10-05T22:31:04.000Z';
-    const { rerender } = render(<RsvpChip eventId={EVENT.id} eventTitle={EVENT.title} />, {
+    const { rerender } = render(<RsvpChip show={EVENT_SHOW} />, {
       wrapper,
     });
     fireEvent.press(await screen.findByRole('button', { name: goLabel }));
 
     // A FlashList passa a célula para outro show com o pedido ainda indo.
-    rerender(<RsvpChip eventId={TARGET.id} eventTitle={TARGET.title} />);
+    rerender(<RsvpChip show={TARGET_SHOW} />);
     await act(async () => {
       answer({
         data: {
@@ -248,7 +258,7 @@ describe('"Eu vou" com o servidor (bloco 7)', () => {
 
 describe('"Eu vou" do post de show', () => {
   it('diz a que show se refere e confirma na hora, com os pontos subindo do chip', async () => {
-    render(<RsvpChip eventId={TARGET.id} eventTitle={TARGET.title} />, { wrapper });
+    render(<RsvpChip show={TARGET_SHOW} />, { wrapper });
     const chip = await screen.findByRole('button', { name: targetGoLabel });
     expect(chip).not.toBeSelected();
 
@@ -275,7 +285,7 @@ describe('"Eu vou" do post de show', () => {
     });
     client.setQueryData(missionKeys.daily(), null);
     client.setQueryData(missionKeys.list(), { season: null, missions: [] });
-    render(<RsvpChip eventId={TARGET.id} eventTitle={TARGET.title} />, { wrapper });
+    render(<RsvpChip show={TARGET_SHOW} />, { wrapper });
 
     fireEvent.press(await screen.findByRole('button', { name: targetGoLabel }));
 
@@ -304,7 +314,7 @@ describe('"Eu vou" do post de show', () => {
     });
     client.setQueryData(missionKeys.list(), { season: null, missions: [] });
     client.setQueryData(artistKeys.detail('nenho'), null);
-    render(<RsvpChip eventId={EVENT.id} eventTitle={EVENT.title} />, { wrapper });
+    render(<RsvpChip show={EVENT_SHOW} />, { wrapper });
 
     fireEvent.press(await screen.findByRole('button', { name: goLabel }));
 
@@ -334,7 +344,7 @@ describe('"Eu vou" do post de show', () => {
   it('tocar de novo desfaz, sem pontos, e as missões buscam de novo', async () => {
     rsvpFixture.set(EVENT.id, true, 'antes');
     client.setQueryData(missionKeys.list(), { season: null, missions: [] });
-    render(<RsvpChip eventId={EVENT.id} eventTitle={EVENT.title} />, { wrapper });
+    render(<RsvpChip show={EVENT_SHOW} />, { wrapper });
 
     fireEvent.press(await screen.findByRole('button', { name: goingLabel }));
 
@@ -355,7 +365,7 @@ describe('"Eu vou" do post de show', () => {
         refuse = reject;
       }),
     );
-    render(<RsvpChip eventId={EVENT.id} eventTitle={EVENT.title} />, { wrapper });
+    render(<RsvpChip show={EVENT_SHOW} />, { wrapper });
 
     fireEvent.press(await screen.findByRole('button', { name: goLabel }));
     expect(await screen.findByRole('button', { name: goingLabel })).toBeTruthy();
@@ -368,7 +378,7 @@ describe('"Eu vou" do post de show', () => {
 
   it('sem internet, a presença aparece e espera na fila para quando a rede voltar', async () => {
     registerAgendaMutationDefaults(client);
-    render(<RsvpChip eventId={EVENT.id} eventTitle={EVENT.title} />, { wrapper });
+    render(<RsvpChip show={EVENT_SHOW} />, { wrapper });
     const chip = await screen.findByRole('button', { name: goLabel });
 
     act(() => onlineManager.setOnline(false));
@@ -395,7 +405,7 @@ describe('show que saiu do ar ou encerrou (bloco 6)', () => {
     request.mockRejectedValue(new ApiError('notFound', 'Show não encontrado.', 404));
     client.setQueryData(agendaKeys.events(), { pages: [], pageParams: [] });
     client.setQueryData(['posts', 'feed'], { pages: [], pageParams: [] });
-    render(<RsvpChip eventId={EVENT.id} eventTitle={EVENT.title} />, { wrapper });
+    render(<RsvpChip show={EVENT_SHOW} />, { wrapper });
 
     fireEvent.press(await screen.findByRole('button', { name: goLabel }));
     expect(await screen.findByRole('button', { name: goLabel })).toBeTruthy();
@@ -417,6 +427,99 @@ describe('show que saiu do ar ou encerrou (bloco 6)', () => {
         .execute({ eventId: EVENT.id, going: true, idempotencyKey: 'chave-fila-1' }),
     ).rejects.toBeInstanceOf(ApiError);
     expect(client.getQueryState(agendaKeys.events())?.isInvalidated).toBe(true);
+  });
+});
+
+describe('"Eu vou" e a agenda do celular (seção 44)', () => {
+  const UID = 'fa-da-agenda';
+  const open = jest.mocked(openShowInCalendar);
+  const calendarLabel = t('agenda.calendar.label', { show: EVENT.title });
+  const saved = () => useShowCalendarStore.getState().entries[UID];
+
+  beforeEach(() => {
+    open.mockResolvedValue('opened');
+    useSessionStore.setState({
+      status: 'signedIn',
+      user: { uid: UID, email: null, displayName: null, photoURL: null },
+    });
+    useShowCalendarStore.setState({ entries: {}, hydrated: true });
+  });
+
+  // A limpeza da Testing Library vem depois deste afterEach: com o botão ainda
+  // montado, a sessão que sai o faz desenhar de novo.
+  afterEach(() => {
+    act(() => useSessionStore.setState({ status: 'loading', user: null }));
+  });
+
+  it('confirmar abre a tela de novo evento com o show e guarda a data no aparelho', async () => {
+    render(<RsvpChip show={EVENT_SHOW} />, { wrapper });
+    const go = await screen.findByRole('button', { name: goLabel });
+    expect(go).toHaveProp('accessibilityHint', t('agenda.rsvp.goHint'));
+
+    fireEvent.press(go);
+
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenCalledWith(EVENT_SHOW);
+    await waitFor(() =>
+      expect(saved()?.[EVENT.id]).toEqual({
+        title: EVENT.title,
+        startsAt: EVENT_SHOW.startsAt,
+        place: EVENT_SHOW.place,
+      }),
+    );
+    expect(await screen.findByRole('button', { name: goingLabel })).toBeSelected();
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+  });
+
+  it('cancelar a tela do iPhone não guarda o show, e a presença fica', async () => {
+    open.mockResolvedValue('canceled');
+    render(<RsvpChip show={EVENT_SHOW} />, { wrapper });
+
+    fireEvent.press(await screen.findByRole('button', { name: goLabel }));
+
+    expect(await screen.findByRole('button', { name: goingLabel })).toBeSelected();
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    expect(saved()).toBeUndefined();
+  });
+
+  it('o botão da agenda do celular só aparece com a presença e abre a tela de novo', async () => {
+    render(<RsvpChip show={EVENT_SHOW} />, { wrapper });
+    await screen.findByRole('button', { name: goLabel });
+    expect(screen.queryByRole('button', { name: calendarLabel })).toBeNull();
+
+    fireEvent.press(screen.getByRole('button', { name: goLabel }));
+    const calendar = await screen.findByRole('button', { name: calendarLabel });
+    expect(calendar).toHaveProp('accessibilityHint', t('agenda.calendar.hint'));
+
+    fireEvent.press(calendar);
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(open).toHaveBeenLastCalledWith(EVENT_SHOW);
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+  });
+
+  it('desfazer não abre a tela e esquece o show no aparelho', async () => {
+    rsvpFixture.set(EVENT.id, true, 'k-agenda-do-celular');
+    useShowCalendarStore.getState().remember(UID, EVENT_SHOW);
+    render(<RsvpChip show={EVENT_SHOW} />, { wrapper });
+
+    fireEvent.press(await screen.findByRole('button', { name: goingLabel }));
+
+    expect(await screen.findByRole('button', { name: goLabel })).toBeTruthy();
+    expect(open).not.toHaveBeenCalled();
+    expect(saved()?.[EVENT.id]).toBeUndefined();
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+  });
+
+  it('sem nada que abra a agenda do celular, avisa o leitor de tela', async () => {
+    open.mockResolvedValue('failed');
+    render(<RsvpChip show={EVENT_SHOW} />, { wrapper });
+
+    fireEvent.press(await screen.findByRole('button', { name: goLabel }));
+
+    await waitFor(() => expect(announce).toHaveBeenCalledWith(t('agenda.calendar.error')));
+    expect(haptics.trigger).toHaveBeenCalledWith('error');
+    expect(saved()).toBeUndefined();
+    await waitFor(() => expect(client.isMutating()).toBe(0));
   });
 });
 

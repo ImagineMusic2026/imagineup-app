@@ -66,9 +66,14 @@ const getAppConfig = ({ config }: ConfigContext): ExpoConfig => ({
     // mídia. A política de fotos e vídeos do Google Play recusa app com
     // READ_MEDIA_IMAGES ou READ_MEDIA_VIDEO sem ser de galeria: o bloqueio
     // tira as duas do manifesto final, venham de onde vierem (24.12 da nota).
+    // O show vai para a agenda do celular pelo Intent de inserir, que não pede
+    // permissão (seção 44): o READ_CALENDAR e o WRITE_CALENDAR que o plugin do
+    // expo-calendar põe também saem.
     blockedPermissions: [
       'android.permission.READ_MEDIA_IMAGES',
       'android.permission.READ_MEDIA_VIDEO',
+      'android.permission.READ_CALENDAR',
+      'android.permission.WRITE_CALENDAR',
     ],
   },
   plugins: [
@@ -97,6 +102,19 @@ const getAppConfig = ({ config }: ConfigContext): ExpoConfig => ({
     // explícito. Tirar a Apple é tirar o pacote: um build iOS sem o entitlement
     // desligaria a capacidade no App ID (sincronização do eas build).
     'expo-apple-authentication',
+    // O show na agenda do celular (seção 44): a tela de novo evento do sistema,
+    // que não pede acesso no iOS 17 ou mais (no iOS 16 o app abre o link do
+    // Google Agenda). Os textos de uso só aparecem se um dia o app pedir o
+    // acesso; a Apple quer as chaves no Info.plist porque o módulo usa o
+    // EventKit.
+    [
+      'expo-calendar',
+      {
+        calendarPermission:
+          'O ImagineUP usa o calendário para salvar os shows em que você marcou Eu vou.',
+        remindersPermission: 'O ImagineUP não usa os seus lembretes.',
+      },
+    ],
   ],
   experiments: {
     typedRoutes: true,

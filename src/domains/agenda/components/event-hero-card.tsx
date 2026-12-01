@@ -6,6 +6,7 @@ import { PhotoCard } from '@/components/photo-card';
 import { Text } from '@/components/text';
 import { colors, isLargeText, layout, radii, spacing } from '@/theme';
 
+import { calendarShowOf } from '../calendar-notices';
 import { eventDateBadge, eventMeta, featuredEventLabel, inviteButtonText } from '../describe-event';
 import type { AgendaEvent } from '../types';
 import { DateBadge } from './date-badge';
@@ -82,8 +83,7 @@ export function EventHeroCard({ event, now, onInvite, infoRef, testID }: EventHe
       </View>
       <View style={styles.actions}>
         <RsvpButton
-          eventId={event.id}
-          eventTitle={event.title}
+          show={calendarShowOf(event)}
           look="hero"
           testID={testID ? `${testID}-rsvp` : undefined}
         />

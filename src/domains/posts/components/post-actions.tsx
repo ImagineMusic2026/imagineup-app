@@ -12,6 +12,7 @@ import { borderWidths, colors, layout, spacing, typography } from '@/theme';
 import { formatCompact, formatNumber, formatPointsDelta, formatPointsSpoken } from '@/utils/number';
 
 import { useSharePoints, useSharePost } from '../hooks/use-share-post';
+import { postEventShow } from '../post-event-show';
 import type { LikeAward } from '../queries';
 import type { Post } from '../types';
 import { ACTION_COUNT_COLOR, ACTION_ICON_COLOR, ACTION_ICON_SIZE, LikeHeart } from './like-heart';
@@ -102,7 +103,7 @@ export function PostActions({ post, onToggleLike, likeAward = null, onComment }:
       />
       <View style={styles.spacer} />
       {post.event ? (
-        <RsvpChip size="md" eventId={post.event.id} eventTitle={post.event.title} />
+        <RsvpChip size="md" show={postEventShow(post.event)} />
       ) : (
         <PillButton
           size="md"

@@ -19,6 +19,12 @@ export const PRIVACY_URL = 'https://imagineup-painel.vercel.app/privacidade/';
 export const SUPPORT_EMAIL = 'music@imaginegroup.com.br';
 
 /**
+ * A página Baixar do site: os botões das lojas e o "Abrir no app". É o link do
+ * app na observação do show que o fã põe na agenda do celular (seção 44).
+ */
+export const DOWNLOAD_URL = 'https://imagineup-painel.vercel.app/baixar/';
+
+/**
  * A página do app em cada loja (seção 43): o aviso de atualizar abre a do
  * sistema. O Android pelo pacote; o iPhone pelo id da App Store, o `ascAppId`
  * do `eas.json`.

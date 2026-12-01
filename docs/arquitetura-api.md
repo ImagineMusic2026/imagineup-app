@@ -14132,3 +14132,71 @@ Os binários 0.1.0 (os runtimes Android `6924bd1b370b3dd93d49799cbdf57c29573359c
 - O campo no painel, para a equipe trocar o mínimo sem o console.
 - O PR #116 pode trocar o `currentAppVersion` (que lê o `expo-application`) pelo `installedVersion` daqui, que lê o binário sem módulo nativo novo, e dispensar o `expo-application`.
 - O EAS Update para os binários 0.1.0, se o dono decidir.
+
+## 44. O show na agenda do celular: o "Eu vou" com um toque
+
+Origem: o estudo de viabilidade de 26/11/2026 (pôr a data do show no calendário do fã, de preferência no Google Agenda), que comparou a API do Google Agenda, o calendário do aparelho com permissão, a tela de novo evento do sistema e os caminhos só em JS (o link do Google Agenda, um .ics e um feed). A decisão do dono de 30/11/2026 ("Sim, um toque"): a tela do sistema, com os padrões propostos e mantidos (3 h de duração, o link do app na observação, o link do Google Agenda no iOS 16 e o aviso guardado só no aparelho). A cliente ainda confirma o escopo: a UP-30 cita a cláusula 3.1.d ("Não há integração automática com plataformas externas"), e o um toque não é integração automática, porque quem salva o evento na agenda dele é o próprio fã.
+
+Estado: construído em 30/11/2026 na branch `calendario-um-toque` do app, a partir da `main` `b8bb8f6`. Sem merge: ele vem perto da build 0.1.2, junto com o App Check (seção 42, PR #116).
+
+Trava: o `expo-calendar` (57.0.7) é um módulo nativo novo. Os dois fingerprints mudam, e nada disto chega aos binários 0.1.1 por EAS Update: pede a build 0.1.2 das duas plataformas e a revisão nas duas lojas (44.5).
+
+### 44.1 Decisões
+
+1. **A tela de novo evento do próprio sistema, já preenchida, e o fã toca em Salvar.** Nada sai do aparelho e nenhuma permissão é pedida. No Android, o Intent de inserir abre o app de agenda padrão (o Google Agenda na maioria dos aparelhos; o Calendário Samsung nos Samsung), e o fã escolhe a conta ali. No iPhone com iOS 17 ou mais, a folha "Novo evento" roda num processo separado e não pede acesso ao calendário (Apple, WWDC23, "Discover Calendar and EventKit").
+2. **A função legada do `expo-calendar`.** Só a `createEventInCalendarAsync` de `expo-calendar/legacy` deixa a folha do iPhone sem pedido: no código da 57.0.7, ela confere a permissão só abaixo do iOS 17. A `addEventWithForm`, da API nova, exige pelo menos o acesso só de escrita (um pedido a mais), e a do `expo-calendar` sem o `/legacy` lança erro.
+3. **iOS 16 (o app aceita desde o 16.4): o link do Google Agenda.** Ali a mesma função pediria o acesso total ao calendário. O link (o `calendar.google.com/calendar/r/eventedit?action=TEMPLATE`, que a doc da Calendar API indica para pôr um evento avulso) abre no Safari com o evento preenchido. É também o caminho de um aparelho sem o módulo nativo e do Android sem app de agenda (nada atende o Intent).
+4. **O evento:** o nome do show, "Cidade, UF" no local, o começo, 3 h de duração (o show não tem hora de término) e a observação "Você marcou Eu vou no ImagineUP. Confira a data e o local no app: https://imagineup-painel.vercel.app/baixar/" (o `DOWNLOAD_URL` de `src/config/links.ts`, a página Baixar com o "Abrir no app"). O começo vai como instante, e a agenda mostra na hora do aparelho, como o app. O local do show (`venue`) não entra: o app ainda não o mostra (pergunta 5 de 21.16).
+5. **Abre sozinho ao confirmar o "Eu vou"**, onde quer que ele esteja: o post de show da Início e o post aberto, o destaque e as linhas da Agenda (1m), a aba Agenda da central (1d) e os próximos shows da Explorar, que usam a mesma linha. A tela abre no toque, junto com o "Confirmado" otimista, sem esperar o servidor. Desfazer o "Eu vou" não abre nada e não apaga o evento, que é do fã.
+6. **"Pôr na agenda do celular", ao lado do "Confirmado"**, para quem fechou a tela e quer pôr depois. É um botão de ícone (o `CalendarPlus`, no ciano tingido do "Confirmado"), irmão do "Eu vou" e com o foco dele ("Pôr na agenda do celular, São João de Irará", com a dica "Abre a agenda do celular com o show preenchido"). Sem presença, fica com largura 0, fora do toque e do leitor de tela; cresce e aparece pelo mesmo valor animado do "Eu vou" (com reduzir movimento, troca na hora). O "Eu vou" sem presença ganhou a dica "Confirma a presença e abre a agenda do celular".
+7. **O aviso, guardado só no aparelho.** Ao abrir a tela (e não cancelar, no iPhone; o Android não diz se o fã salvou), o app guarda, por uid, o nome, o começo e o local que foram para a agenda (`@imagineup/show-calendar/v1`, `src/stores/show-calendar.ts`). No topo da Agenda (1m), embaixo do título:
+   - **a data mudou:** o show carregado tem outro começo. O aviso diz "A data deste show mudou. Atualize na sua agenda.", e o "Pôr na agenda" abre a tela com a data nova (a nova data fica guardada, e o aviso sai);
+   - **o show saiu da agenda do app:** não está nas presenças do fã nem na agenda carregada (que já chega à data guardada), e ainda não aconteceu. O aviso diz "Este show saiu da agenda do ImagineUP. Se ele está na agenda do seu celular, apague por lá.", e o "Entendi" o tira.
+
+   Sem as presenças (ainda não chegaram), nenhum aviso. Desmarcar o "Eu vou" esquece o show; os que já passaram, e que a agenda não traz mais, saem do aparelho. O app não muda nem apaga o evento da agenda do celular. Sem push (fora do contrato), o aviso só aparece com o app aberto, na Agenda.
+
+8. **Nada muda nas permissões, nos formulários das lojas nem na política.** O plugin do `expo-calendar` põe o `READ_CALENDAR` e o `WRITE_CALENDAR` no manifesto do Android, e o `blockedPermissions` os tira, como já faz com as fotos (24.12). No iPhone, o plugin põe no Info.plist os textos de uso, em pt-BR ("O ImagineUP usa o calendário para salvar os shows em que você marcou Eu vou." e "O ImagineUP não usa os seus lembretes."): a Apple pede as chaves porque o módulo usa o EventKit, e elas não aparecem, porque o app não pede o acesso. Nada vai ao servidor: a Segurança dos dados do Play e a Privacidade do app na App Store seguem como estão (o que fica só no aparelho não é coleta para nenhuma das duas).
+
+### 44.2 App
+
+| Recurso                                                          | Caminho                                                                                                          |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| A tela do sistema, o link do Google e o caminho de cada aparelho | `src/services/show-calendar.ts` (`openShowInCalendar`, `calendarRoute`, `showEventDetails`, `googleCalendarUrl`) |
+| Os shows guardados no aparelho, por uid                          | `src/stores/show-calendar.ts` (`useShowCalendarStore`) e a chave `ShowCalendar` de `src/storage/storage/keys.ts` |
+| Abrir, guardar e esquecer                                        | `src/domains/agenda/hooks/use-show-calendar.ts` (`useShowCalendar`)                                              |
+| A regra dos avisos                                               | `src/domains/agenda/calendar-notices.ts` (`calendarNotices`, `pastCalendarEntries`, `calendarShowOf`)            |
+| Os avisos no topo da 1m                                          | `src/domains/agenda/hooks/use-calendar-notices.ts` e `src/domains/agenda/components/calendar-notices.tsx`        |
+| O "Eu vou" que abre a tela e o "Pôr na agenda do celular"        | `src/domains/agenda/components/rsvp-button.tsx` (a prop `show` no lugar do `eventId` e do `eventTitle`)          |
+| O show do post de show                                           | `src/domains/posts/post-event-show.ts` (`postEventShow`)                                                         |
+| O link do app na observação                                      | `src/config/links.ts` (`DOWNLOAD_URL`)                                                                           |
+| O plugin e as permissões bloqueadas                              | `app.config.ts`                                                                                                  |
+| Os textos                                                        | `agenda.calendar` e `agenda.rsvp.goHint` no `src/i18n/translations.json`                                         |
+
+- O módulo nativo entra pelo `requireOptionalNativeModule('ExpoCalendar')`: sem ele (uma build antiga), o `import` do `expo-calendar/legacy` quebraria o app inteiro, e o show vai pelo link do Google.
+- No Jest, o `jest.setup.js` responde a tela como o Android (`done`, sem id); o teste do serviço troca a resposta, e os das telas mockam o `openShowInCalendar`.
+
+### 44.3 Testes
+
+- `src/services/__tests__/show-calendar.test.ts`: o evento (título, local, 3 h, a observação com o link), o mesmo começo escrito com fuso, o link do Google com as datas em UTC, o caminho de cada aparelho (Android, iOS 17, iOS 26, iOS 16 e sem o módulo nativo), a tela no Android e no iOS 17 (salvou, cancelou), o link no iOS 16, o Android sem app de agenda e a falha.
+- `src/domains/agenda/__tests__/calendar-notices.test.ts`: a data que mudou, o mesmo começo escrito de outro jeito, o show que saiu, o show de hoje, sem as presenças, o show desmarcado em outro aparelho, o show além da agenda carregada, o que já passou, a ordem e os que saem do aparelho.
+- `src/domains/agenda/__tests__/rsvp.test.tsx`: confirmar abre a tela com o show e guarda a data; cancelar no iPhone não guarda; o "Pôr na agenda do celular" só com a presença, abrindo a tela de novo; desfazer não abre e esquece; e a falha avisa o leitor de tela.
+- `src/navigation/__tests__/agenda.test.tsx`: o "Eu vou" do destaque abre a tela e mostra o botão ao lado; o aviso da data que mudou abre a tela com a data nova e some; o do show que saiu some com o "Entendi".
+
+### 44.4 Conferência
+
+- **No emulador Android:** a conferir.
+- **No iPhone:** só com a build 0.1.2 (o `expo-calendar` é nativo): a folha sem pedido no iOS 17 ou mais e, se houver aparelho, o link do Google no iOS 16.
+
+### 44.5 Publicação
+
+1. **Merge** perto da build 0.1.2, junto com o App Check (PR #116), com o CI verde e os fingerprints novos das duas plataformas calculados na `main` depois dos dois merges.
+2. **Build 0.1.2 das duas plataformas** e revisão nas duas lojas. Nas notas da revisão da Apple, uma linha em inglês sobre o botão (a folha do sistema, sem pedir acesso ao calendário).
+3. **Fora do app, só com o ok do dono:** uma pergunta no FAQ do site ("Como ponho um show na agenda do meu celular?") e o card no Notion.
+
+### 44.6 Limites aceitos
+
+- O app não fica sabendo se o fã salvou no Android, e não muda nem apaga o evento depois: o aviso de 44.1 (decisão 7) é o caminho.
+- Salvar duas vezes deixa dois eventos na agenda do celular; o app não confere o que já está lá (pediria a permissão de leitura).
+- O aviso só aparece na Agenda (1m), com a agenda e as presenças carregadas; o show além das páginas carregadas só avisa da data quando a página dele chega.
+- No iOS 16, o link do Google só serve para quem usa o Google Agenda e está logado no navegador.
+- Os shows guardados são por aparelho: outro aparelho do mesmo fã não sabe o que foi para a agenda daqui.

@@ -24,4 +24,9 @@ export enum StorageKeys {
    * nome (seção 39.5).
    */
   ApplePendingName = '@imagineup/apple-pending-name/v1',
+  /**
+   * Os shows que o fã levou para a agenda do celular, por uid, com a data da
+   * hora: o aviso de data mudada ou de show fora do ar (seção 44).
+   */
+  ShowCalendar = '@imagineup/show-calendar/v1',
 }
