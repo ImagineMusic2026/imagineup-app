@@ -14367,7 +14367,7 @@ O `expo-build-properties` liga os frameworks dinâmicos no iPhone (`ios.useFrame
 
 ### 42.7 Os arquivos do Firebase nativo
 
-- O `google-services.json` e o `GoogleService-Info.plist` vêm das variáveis de arquivo da EAS `GOOGLE_SERVICES_JSON` e `GOOGLE_SERVICE_INFO_PLIST`, com a visibilidade "secret". Em 30/11/2026, elas existem só no ambiente `development`: antes da build 0.1.2, faltam as do `production` (e as do `preview`, se houver build interna), com o ok do dono.
+- O `google-services.json` e o `GoogleService-Info.plist` vêm das variáveis de arquivo da EAS `GOOGLE_SERVICES_JSON` e `GOOGLE_SERVICE_INFO_PLIST`, com a visibilidade "secret". Em 30/11/2026, elas existiam só no ambiente `development`; as do `production` foram criadas em 01/12/2026, com o ok do dono (46.5). As do `preview` só se houver build interna.
 - Na máquina, as duas variáveis apontam para cópias fora do repositório, baixadas do console do Firebase (Configurações do projeto, Seus apps). Desde 01/12/2026, elas ficam em `C:chaves-appleirebase-nativo`, conferidas byte a byte com as do console (46.3).
 
 ### 42.8 A build 0.1.2
@@ -14649,7 +14649,7 @@ Trava: o `expo-calendar` (57.0.7) é um módulo nativo novo. Os dois fingerprint
 
 Origem: a decisão do dono de 30/11/2026, no plano do App Check, de juntar na 0.1.2 o App Check, o calendário e o patch do Expo ("sim melhor"), e o pedido de 01/12/2026 para preparar a build com os dois ("Sim, com os dois"). Incluir o calendário é decisão do dono; a confirmação do escopo pela cliente (a cláusula 3.1.d, seção 45) segue com ele.
 
-Estado: preparada em 01/12/2026 na branch `versao-0-1-2`, a partir da `main` `cbf6dad`: as branches `app-check` (PR #116, seção 42) e `calendario-um-toque` (PR #125, seção 45) juntas, o patch do Expo e a versão 0.1.2. As builds e o envio às lojas vêm depois do merge (46.4).
+Estado: preparada em 01/12/2026 na branch `versao-0-1-2`, a partir da `main` `cbf6dad`: as branches `app-check` (PR #116, seção 42) e `calendario-um-toque` (PR #125, seção 45) juntas, o patch do Expo e a versão 0.1.2. Mesclada no mesmo dia, às 06:34:58Z (PR #127, `main` `1a1c351`). As builds (Android 6 e iOS 7) foram à revisão das duas lojas em 01/12/2026 (46.5).
 
 Trava: muda os dois fingerprints (46.3). Depois do merge, os EAS Updates da `main` só servem à 0.1.2. Um conserto para os binários 0.1.1 (Android `a7c110e3a2ec0320a0794bf7dfe243a3c578bf96` e iOS `e78af876143c09a663c1762f9b9b8d5c5c6d445f`) sai de uma branch a partir da `cbf6dad`, o último commit da `main` antes do merge, com os dois fingerprints conferidos.
 
@@ -14687,3 +14687,22 @@ Trava: muda os dois fingerprints (46.3). Depois do merge, os EAS Updates da `mai
 4. **A build iOS de produção, interativa**, no terminal do dono, pelo `build-ios.ps1` da pasta `ImagineUP-loja` (que desde 01/12/2026 exporta as duas variáveis): ela sincroniza a capacidade App Attest no App ID e refaz o perfil (42.8).
 5. **O envio, só com o ok do dono:** o iOS ao TestFlight (`eas submit`), a conferência no iPhone (a folha do calendário sem pedido no iOS 17 ou mais e o token do App Check) e a revisão da Apple, com a linha em inglês do calendário nas notas (45.5); o `.aab` ao Play Console (o dono sobe o arquivo) e a revisão do Google.
 6. **Depois, com a 0.1.2 ao alcance de todos:** o `config/app.minimumVersion` (seção 43) e o `APP_CHECK_MODE = 'monitor'` (etapa 5 de 42.9).
+
+### 46.5 Como foi (01/12/2026)
+
+1. **As variáveis do `production`** foram criadas pelo Claude com o ok do dono ("Sim, siga"), a partir das cópias de `C:\chaves-apple\firebase-nativo`. O modo automático tinha barrado a criação antes desse ok.
+2. **O merge** saiu às 06:34:58Z (PR #127, `main` `1a1c351`), com o CI verde (o job das funções levou 11min35s), e o GitHub marcou o #116 e o #125 como mesclados. Na pasta principal, na `1a1c351` e com o `npm ci`, os fingerprints deram os de 46.3.
+3. **Android:** a build 6 (EAS `2d95fc33`) saiu da `26eeb49`, a cabeça do PR, com a mesma árvore da `1a1c351`, enquanto o job das funções terminava (ele só testa o servidor). Terminou às 07:00:41Z, com o runtime `df4527f4…`. O `.aab` (118 MB) foi conferido por dentro: sem o `READ_CALENDAR`, o `WRITE_CALENDAR`, o `READ_MEDIA_IMAGES` e o `READ_MEDIA_VIDEO`; sem o Analytics; com o Play Integrity. As duas permissões novas, o `WAKE_LOCK` e a do Install Referrer, vêm do `expo-application`.
+4. **iOS:** a build 7 (EAS `f9761d54`) terminou às 07:40:33Z, com o runtime `bfb7b9f6…`, depois de duas tentativas que falharam na assinatura ("doesn't include the App Attest capability"):
+   - a 1ª reaproveitou o perfil de antes (`6Z5Y3NR4J3`), que a Apple manteve ativo depois da capacidade nova;
+   - a 2ª, com o perfil apagado do projeto pelo `eas credentials`, criou um perfil novo (`397CADSUVJ`), também sem o App Attest. No portal da Apple (Identifiers), a caixa "App Attest" do App ID estava desmarcada: a EAS dizia "Synced capabilities: Enabled: App Attest" a cada build, mas a ligação pela chave da API não ficava;
+   - com o ok do dono, o Claude marcou "App Attest" (e não o "App Attest Opt-In") no App ID e salvou. A Apple invalidou os perfis, e a 3ª build disse "Synced capabilities: No updates" e refez o perfil (`9AJXFH73WK`, com o "reuse the original profile? yes");
+   - o relógio da máquina estava 1 s adiantado, e a Apple recusou uma vez o token de 20 minutos (401). O `build-ios.ps1` e o `refazer-perfil-ios.ps1` (pasta `ImagineUP-loja`) carregam o `atrasar-relogio-eas.js` pelo `NODE_OPTIONS` e pedem o Issuer ID sem mostrar na tela.
+5. **O envio:**
+   - o iOS foi à App Store Connect pelo `eas submit` (envio `c457c35a`) e apareceu no TestFlight como "Pronto para envio";
+   - a versão 0.1.2 da App Store tem a build 7, o "O que há de novo" aprovado pelo dono ("Agora, ao marcar Eu vou num show, você põe a data na agenda do seu celular com um toque. Também reforçamos a segurança do app e corrigimos pequenos problemas."), as notas da revisão com o parágrafo do Entrar com a Apple encurtado e o do calendário (3.998 de 4.000 caracteres) e o lançamento manual;
+   - no Play, o dono subiu o `.aab`, e a versão de produção "6 (0.1.2)" saiu com a nota "Agora você põe os shows na agenda do celular com um toque, e o app ficou mais seguro.", em 100%. A Segurança dos dados não mudou: os IDs do dispositivo já tinham a finalidade de segurança e prevenção de fraudes;
+   - as duas foram à revisão em 01/12/2026, com o ok do dono ("Sim, mande as duas").
+6. **Depois da aprovação:** liberar a versão do iPhone (lançamento manual, com o ok do dono); o Android vai ao ar sozinho (publicação gerenciada desligada). Com a 0.1.2 ao alcance de todos, o passo 6 de 46.4.
+
+**Armadilha:** capacidade nova no App ID (como o App Attest) pode não ficar ligada pela sincronização da EAS com a chave da API. Se a EAS disser "Enabled" de novo a cada build, ou a assinatura falhar por falta da capacidade, conferir a caixa em Identifiers no portal da Apple, marcar à mão e deixar a EAS refazer o perfil.
