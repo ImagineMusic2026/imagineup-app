@@ -14415,7 +14415,7 @@ Estado: no ar desde 01/12/2026, às 10:42:48Z (42.11.1). Preparado no mesmo dia 
   gcloud logging read 'resource.labels.service_name=\"api\" AND jsonPayload.message:\"pedido sem App Check\"' --freshness=1d --format="table(timestamp,jsonPayload.problem,jsonPayload.version,jsonPayload.platform,jsonPayload.route)" --project=imagine-up-app
   ```
 
-- **Quando passar ao `enforce`** (etapa 6 de 42.9): quando os avisos forem só de `version` nula, das builds de antes, e quase todos os fãs estiverem na 0.1.2, com o `config/app.minimumVersion` gravado antes (seção 43). Junto, a métrica de log e o alerta de 27.5.
+- **Quando passar ao `enforce`** (etapa 6 de 42.9): quando os avisos forem só de `version` nula, das builds de antes, e quase todos os fãs estiverem na 0.1.2, com o `config/app.minimumVersion` gravado antes (seção 43; feito em 01/12/2026, 43.8). Junto, a métrica de log e o alerta de 27.5.
 - **Desfazer:** `APP_CHECK_MODE = 'off'` e o deploy da `api`.
 - **Conferido:** os tipos e os 3.034 testes das funções, com os dois testes que prendem o modo da função publicada trocados para `monitor`.
 
@@ -14431,7 +14431,7 @@ Estado: no ar desde 01/12/2026, às 10:42:48Z (42.11.1). Preparado no mesmo dia 
 
 Origem: o plano do App Check de 30/11/2026, cuja etapa 3 pede o aviso antes do `enforce` (27.5): quem está numa versão que não manda o token do aparelho precisa ver que deve atualizar, e não só erros em toda tela. O pedido do dono no mesmo dia: "Faça o aviso de versão mínima". O App Check em si está na seção 42 (PR #116).
 
-Estado: construído em 30/11/2026 na branch `versao-minima` do app, a partir da `main` `f433e24`, e revisado no mesmo dia por uma revisão independente (as correções estão em 43.1, decisões 6, 8 e 10, e em 43.6). Conferido nos testes, nos emuladores do Firebase e no emulador Android (43.5). Nada muda para o fã enquanto o `config/app` não pedir uma versão maior que a dele. No ar desde 30/11/2026, com o merge do PR #117 (`main` `9f8d43b`), o deploy da `api` e o EAS Update do canal `production` (43.6).
+Estado: construído em 30/11/2026 na branch `versao-minima` do app, a partir da `main` `f433e24`, e revisado no mesmo dia por uma revisão independente (as correções estão em 43.1, decisões 6, 8 e 10, e em 43.6). Conferido nos testes, nos emuladores do Firebase e no emulador Android (43.5). Nada muda para o fã enquanto o `config/app` não pedir uma versão maior que a dele. No ar desde 30/11/2026, com o merge do PR #117 (`main` `9f8d43b`), o deploy da `api` e o EAS Update do canal `production` (43.6). Desde 01/12/2026, às 16:38:33Z, o `config/app` pede a 0.1.2 nos dois sistemas (43.8).
 
 Trava: só JS e servidor. O fingerprint dos builds 0.1.1 não muda (Android `a7c110e3a2ec0320a0794bf7dfe243a3c578bf96` e iOS `e78af876143c09a663c1762f9b9b8d5c5c6d445f`, calculados na branch), e o aviso chega a eles por EAS Update. Por isso, o merge vem antes do merge do App Check, que muda o fingerprint.
 
@@ -14501,7 +14501,7 @@ Trava: só JS e servidor. O fingerprint dos builds 0.1.1 não muda (Android `a7c
    - o grupo `80a89e5b` no iPhone (runtime `e78af876`);
    - o rodapé dos Ajustes em 30/11 e `01a22c5c`;
    - além do aviso, só os pacotes JS do #114 (`zod` 4.6.7, `follow-redirects` 1.16.3, `re2js` 2.10.0 e outros menores); o servidor de updates da Expo já entregava o grupo novo aos dois runtimes.
-4. Com a 0.1.2 nas lojas e a maior parte dos fãs nela: gravar o `config/app.minimumVersion` de cada sistema, e só então o `enforce` (etapa 6 de 42.9). Antes de gravar o de cada sistema:
+4. Com a 0.1.2 nas lojas e a maior parte dos fãs nela: gravar o `config/app.minimumVersion` de cada sistema, e só então o `enforce` (etapa 6 de 42.9). O mínimo 0.1.2 foi gravado nos dois sistemas em 01/12/2026 (43.8). Antes de gravar o de cada sistema:
    - a versão nova tem de estar ao alcance de todos, e não só aprovada: no Google Play, com o lançamento em 100% (no lançamento parcial, quem fica de fora não consegue atualizar); na App Store, publicada;
    - num aparelho ainda na 0.1.1, a página da loja tem de mostrar "Atualizar".
 
@@ -14514,6 +14514,19 @@ Os binários 0.1.0 (os runtimes Android `6924bd1b370b3dd93d49799cbdf57c29573359c
 - O campo no painel, para a equipe trocar o mínimo sem o console.
 - O PR #116 pode trocar o `currentAppVersion` (que lê o `expo-application`) pelo `installedVersion` daqui, que lê o binário sem módulo nativo novo, e dispensar o `expo-application`.
 - O EAS Update para os binários 0.1.0, se o dono decidir.
+
+### 43.8 O mínimo 0.1.2 (01/12/2026)
+
+- **O pedido:** com a 0.1.2 no ar nas duas lojas (46.6) e o `monitor` no ar (42.11.1), o dono pediu no mesmo dia: "pode subir a versão mínima para 0.1.2". A parte dos fãs já na 0.1.2 não foi medida antes (o item 4 de 43.6 fala na maior parte deles); o log do `monitor` mostra quanto ainda chega das builds de antes.
+- **Antes de gravar** (o item 4 de 43.6):
+  - no Google Play, a versão 6 (0.1.2) estava em 100% desde as 10:18Z; na App Store, a 0.1.2 foi liberada às 10:17Z, e a consulta pública da loja no Brasil (`itunes.apple.com/lookup`) já dava a 0.1.2, com a data de 10:17:26Z e o iOS 16.4 como mínimo;
+  - o aparelho na 0.1.1 foi o Android do dono, que estava nela às 10:58Z e atualizou pela loja logo depois (42.11.1). Nenhum iPhone na 0.1.1 foi conferido antes: o do dono, se ainda estiver nela, abre no aviso, e o botão tem de levar à App Store com "Atualizar";
+  - a 0.1.2 roda nos mesmos aparelhos da 0.1.1: no Play Console, os aparelhos compatíveis da versão 6 deram iguais aos de antes; no iPhone, o Expo segue no SDK 57, e o `expo-build-properties` só liga o `useFrameworks: 'dynamic'`, sem trocar o iOS mínimo.
+- **A gravação:** às 16:38:33Z (13:38 em Brasília), pelo Claude, pela API REST do Firestore, com o token do `gcloud`: um `PATCH` com `updateMask` só em `minimumVersion.android` e `minimumVersion.ios`, os dois em "0.1.2". O `config/app` não existia (a leitura deu 404) e nasceu só com esses dois campos. Nada no app nem no painel grava nele; só a `api` o lê.
+- **A conferência:** antes, a `GET /app/version` devolvia `null` nos dois sistemas. Às 16:39:03Z, passado o minuto do cache, devolveu `{"minimumVersion":{"android":"0.1.2","ios":"0.1.2"}}`, e 8 leituras seguidas às 16:39:48Z deram o mesmo, com 200 e `Cache-Control: no-store`; a saúde deu 200. As 8 leituras saíram pelo PowerShell, porque o `curl` do Git Bash passou a falhar na máquina (o erro 100 do curl 8.6.0).
+- **O efeito:** quem está na 0.1.1 vê o aviso em tela inteira, sem saída (43.1, decisão 3), até atualizar pela loja. A 0.1.2 passa: a versão igual à mínima não é barrada. Os binários 0.1.0 não têm o aviso (43.6) e seguem como estão.
+- **Para desfazer:** apagar os dois campos (ou o documento) no console do Firebase, ou baixar o valor; o app solta em uns 2 minutos (43.1, decisão 6).
+- **Depois:** o `enforce` (etapa 6 de 42.9), com a leitura do log do `monitor` (42.11.1).
 
 ## 44. Menos pedidos à `api`: as consultas por aba e por tipo de dado
 
@@ -14732,7 +14745,7 @@ Trava: muda os dois fingerprints (46.3). Depois do merge, os EAS Updates da `mai
    - a versão 0.1.2 da App Store tem a build 7, o "O que há de novo" aprovado pelo dono ("Agora, ao marcar Eu vou num show, você põe a data na agenda do seu celular com um toque. Também reforçamos a segurança do app e corrigimos pequenos problemas."), as notas da revisão com o parágrafo do Entrar com a Apple encurtado e o do calendário (3.998 de 4.000 caracteres) e o lançamento manual;
    - no Play, o dono subiu o `.aab`, e a versão de produção "6 (0.1.2)" saiu com a nota "Agora você põe os shows na agenda do celular com um toque, e o app ficou mais seguro.", em 100%. A Segurança dos dados não mudou: os IDs do dispositivo já tinham a finalidade de segurança e prevenção de fraudes;
    - as duas foram à revisão em 01/12/2026, com o ok do dono ("Sim, mande as duas").
-6. **Depois da aprovação:** liberar a versão do iPhone (lançamento manual, com o ok do dono); o Android vai ao ar sozinho (publicação gerenciada desligada). Com a 0.1.2 ao alcance de todos, o passo 6 de 46.4. A liberação, a publicação do Android e o `monitor` saíram no mesmo dia (46.6).
+6. **Depois da aprovação:** liberar a versão do iPhone (lançamento manual, com o ok do dono); o Android vai ao ar sozinho (publicação gerenciada desligada). Com a 0.1.2 ao alcance de todos, o passo 6 de 46.4. A liberação, a publicação do Android, o `monitor` e a versão mínima saíram no mesmo dia (46.6 e 43.8).
 
 **Armadilha:** capacidade nova no App ID (como o App Attest) pode não ficar ligada pela sincronização da EAS com a chave da API. Se a EAS disser "Enabled" de novo a cada build, ou a assinatura falhar por falta da capacidade, conferir a caixa em Identifiers no portal da Apple, marcar à mão e deixar a EAS refazer o perfil.
 
@@ -14740,4 +14753,4 @@ Trava: muda os dois fingerprints (46.3). Depois do merge, os EAS Updates da `mai
 
 - **iPhone:** a Apple aprovou a 0.1.2 no mesmo dia (o e-mail "eligible for distribution"), e o Claude a liberou às 10:17Z, com o ok do dono ("Sim, libere"). O diálogo listou só o Brasil, e a página recarregada mostrou a 0.1.2 em "Pronto para distribuição". Às 10:44Z, a página da App Store já mostrava a 0.1.2, de 01/12/2026.
 - **Android:** o Google aprovou no mesmo dia, e a versão foi ao ar sozinha, em 100% (a publicação gerenciada está desligada). Às 10:18Z, a produção do Play Console mostrava "Última versão: 6 (0.1.2)", sem mudança pendente.
-- **Depois:** o `monitor` foi ao ar às 10:42:48Z (42.11.1). Ficam, com o ok do dono, o `config/app.minimumVersion` 0.1.2 nos dois sistemas (seção 43), para quem ficou na 0.1.1 ver o aviso de atualizar, e a conferência no iPhone: a folha do calendário sem pedido de acesso, no iOS 17 ou mais (45.4), e o token do App Attest (42.11.1).
+- **Depois:** o `monitor` foi ao ar às 10:42:48Z (42.11.1), e o `config/app.minimumVersion` 0.1.2 foi gravado nos dois sistemas às 16:38:33Z, com o ok do dono, para quem ficou na 0.1.1 ver o aviso de atualizar (43.8). Fica, com o ok do dono, a conferência no iPhone: a folha do calendário sem pedido de acesso, no iOS 17 ou mais (45.4), e o token do App Attest (42.11.1).
