@@ -1494,8 +1494,8 @@ describe('proteção contra abuso (27.3 e 27.5)', () => {
     expect(valid.status).toBe(200);
   });
 
-  it('o App Check da função publicada está desligado até a build das lojas', () => {
-    expect(APP_CHECK_MODE).toBe('off');
+  it('o App Check da função publicada está em monitor desde a 0.1.2 nas lojas', () => {
+    expect(APP_CHECK_MODE).toBe('monitor');
   });
 });
 

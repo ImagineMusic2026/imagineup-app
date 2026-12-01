@@ -10,8 +10,8 @@ const verify = vi.fn(async (token: string) => {
 const log = () => ({ warn: vi.fn() });
 
 describe('App Check da api (27.5)', () => {
-  it('desligado na função publicada, até a build das lojas mandar o token', () => {
-    expect(APP_CHECK_MODE).toBe('off');
+  it('em monitor na função publicada, desde a 0.1.2 nas lojas (42.11)', () => {
+    expect(APP_CHECK_MODE).toBe('monitor');
   });
 
   it('off: não confere nada, nem com o token inválido', async () => {

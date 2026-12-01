@@ -7476,7 +7476,7 @@ Para ligar, na ordem:
 4. Trocar para `enforce` quando as builds antigas saírem de uso (as que não mandam o token passam a receber 403). Junto com o `enforce`, uma métrica de log sobre a linha `api` com o `code` `app_check_failed` e um alerta por taxa, ao canal de 31.4: com a atestação quebrada numa build, todo pedido do fã recebe 403, o alerta (b) de 31.4 só olha os 5xx, e o `GET /health`, que vem antes do App Check, segue 200 (seção 32, 32.16).
 5. Depois, ligar a exigência do App Check no console para o Firestore e o Storage (o perfil e a foto, que o app acessa direto) e, no painel, o reCAPTCHA Enterprise com o `enforceAppCheck` nas callables. Isso é do painel e de outra rodada.
 
-Andamento (30/11/2026): o passo 1 foi feito nos consoles, só com o App Attest no iPhone (sem o DeviceCheck, que pede outra chave `.p8`), sem exigir nada; o passo 2 está na seção 42, na branch `app-check`, e muda o fingerprint (build 0.1.2). A `api` segue em `off`.
+Andamento (30/11/2026): o passo 1 foi feito nos consoles, só com o App Attest no iPhone (sem o DeviceCheck, que pede outra chave `.p8`), sem exigir nada; o passo 2 está na seção 42, na branch `app-check`, e muda o fingerprint (build 0.1.2). A `api` segue em `off`. Em 01/12/2026, com a 0.1.2 no ar nas duas lojas (46.5), o passo 3, o `monitor`, foi preparado (42.11).
 
 ### 27.6 `artists` fechado para o fã
 
@@ -14386,7 +14386,7 @@ O `expo-build-properties` liga os frameworks dinâmicos no iPhone (`ios.useFrame
 | 2   | Consoles: o Play Integrity ligado ao projeto do Cloud; os 3 SHA-256 da assinatura do Google Play e o Team ID; os dois provedores, sem exigir | feito em 30/11/2026                         |
 | 3   | Código: o App Check no Firebase e na API, fora do Expo Go e dos testes; o aviso de versão mínima; os testes e esta seção                     | o App Check, nesta seção; o aviso, em 42.10 |
 | 4   | Build 0.1.2, com o calendário e o patch do Expo                                                                                              | na seção 46                                 |
-| 5   | `APP_CHECK_MODE = 'monitor'`, com o deploy do dono, até os pedidos sem token serem só das builds de antes                                    | com a 0.1.2 nas lojas                       |
+| 5   | `APP_CHECK_MODE = 'monitor'`, com o deploy do dono, até os pedidos sem token serem só das builds de antes                                    | na 42.11                                    |
 | 6   | `enforce`, com a métrica de log e o alerta de 27.5                                                                                           | quando as builds de antes saírem de uso     |
 | 7   | Exigir no console, um de cada vez: o Firestore, o Storage e o Authentication (este ainda em prévia)                                          | depois                                      |
 | 8   | Painel: o reCAPTCHA Enterprise e a exigência nas callables                                                                                   | outra rodada                                |
@@ -14397,6 +14397,27 @@ O `expo-build-properties` liga os frameworks dinâmicos no iPhone (`ios.useFrame
 - As variáveis de arquivo da EAS do `production` (42.7).
 - A conferência no iPhone.
 - Apagar o emulador `ImagineUP_AppCheck` e o token de depuração dele quando não servirem mais.
+
+### 42.11 O modo `monitor` (etapa 5)
+
+Estado: preparado em 01/12/2026 na branch `app-check-monitor`, a partir da `main` `bb30185`, com a 0.1.2 aprovada e no ar nas duas lojas (46.5). É o passo 3 de 27.5 e a etapa 5 de 42.9, pedido pelo dono no mesmo dia ("Sim, prepare"). O deploy da `api` espera o ok dele.
+
+- **O que muda:** o `APP_CHECK_MODE` passa de `off` a `monitor` (`functions/src/api/app-check.ts`). A `api` confere o token de cada pedido depois da saúde e da `/app/version` e antes do login. Sem token (`missing`), com um token que não vale (`invalid`) ou sem as chaves do Google (`unavailable`), ela escreve no log o aviso "api: pedido sem App Check válido", com o `problem`, a `route`, a `version` e a `platform` do app, e o pedido segue como antes. Nenhuma resposta muda.
+- **Só a `api`:** desde a `api` no ar (`528dd77`, 31.15.5), as funções só mudaram nela (o PR #127 pôs a versão e o sistema no aviso); nas outras, só um teste. O deploy é o `deploy --only functions:api`, sem `--force`, como em 31.15.5.
+- **O custo:** um aviso de umas centenas de bytes por pedido sem token. Com uns 170 pedidos de fã por dia (31.15.1), é pouco, e diminui conforme os fãs atualizam. A conferência do token é local, com as chaves públicas do Google guardadas pelo firebase-admin. Nenhum alerta conta avisos: a métrica `funcoes_erros` e as políticas olham `ERROR` ou mais.
+- **O que esperar no log:**
+  - os pedidos das builds 0.1.1 e 0.1.0 chegam como `missing`, com a `version` e a `platform` nulas (elas não mandam esses cabeçalhos);
+  - os da 0.1.2 chegam com o token e não escrevem nada. Um `missing` ou `invalid` com a `version` 0.1.2 é um aparelho cujo atestado falhou (sem Google Play, com root, emulador ou build instalada por fora) ou um defeito, para olhar antes do `enforce`;
+  - a conferência depois do deploy (o `/me/wallet` sem login) escreve um `missing` com a `version` nula.
+- **Como ler:** no PowerShell, com as aspas de dentro como `\"` (31.15.2) e o `:` (contém), que evita o acento da mensagem no filtro:
+
+  ```powershell
+  gcloud logging read 'resource.labels.service_name=\"api\" AND jsonPayload.message:\"pedido sem App Check\"' --freshness=1d --format="table(timestamp,jsonPayload.problem,jsonPayload.version,jsonPayload.platform,jsonPayload.route)" --project=imagine-up-app
+  ```
+
+- **Quando passar ao `enforce`** (etapa 6 de 42.9): quando os avisos forem só de `version` nula, das builds de antes, e quase todos os fãs estiverem na 0.1.2, com o `config/app.minimumVersion` gravado antes (seção 43). Junto, a métrica de log e o alerta de 27.5.
+- **Desfazer:** `APP_CHECK_MODE = 'off'` e o deploy da `api`.
+- **Conferido:** os tipos e os 3.034 testes das funções, com os dois testes que prendem o modo da função publicada trocados para `monitor`.
 
 ## 43. A versão mínima do app: o aviso de atualizar
 
