@@ -1436,9 +1436,35 @@ describe('proteção contra abuso (27.3 e 27.5)', () => {
       appCheck: { mode: 'monitor', verify },
     });
     expect(sent.status).toBe(200);
+    // A build de antes da 0.1.2 chega sem a versão e o sistema (seção 42).
     expect(logger.warn).toHaveBeenCalledWith('api: pedido sem App Check válido', {
       problem: 'missing',
       route: 'GET /me/wallet',
+      version: null,
+      platform: null,
+    });
+  });
+
+  it('App Check em monitor: o aviso leva a versão e o sistema que o app manda (seção 42)', async () => {
+    const verify = vi.fn(async () => {
+      throw new Error('invalid');
+    });
+    const sent = await callWith(
+      request('GET', '/me/wallet', {
+        headers: {
+          'X-Firebase-AppCheck': 'vencido',
+          'X-App-Version': '0.1.2',
+          'X-App-Platform': 'android',
+        },
+      }),
+      { appCheck: { mode: 'monitor', verify } },
+    );
+    expect(sent.status).toBe(200);
+    expect(logger.warn).toHaveBeenCalledWith('api: pedido sem App Check válido', {
+      problem: 'invalid',
+      route: 'GET /me/wallet',
+      version: '0.1.2',
+      platform: 'android',
     });
   });
 

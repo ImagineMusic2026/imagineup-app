@@ -3,7 +3,7 @@ import * as logger from 'firebase-functions/logger';
 import { clientIp, logAccess } from '../access-log';
 import { MISSING_FAN_PHOTO_FILES, runStorageWork } from '../fan-profile/files';
 import { createConfigSource } from '../points/config';
-import { APP_CHECK_HEADER, checkAppCheck, type AppCheckConfig } from './app-check';
+import { APP_CHECK_HEADER, appClientOf, checkAppCheck, type AppCheckConfig } from './app-check';
 import { APP_VERSION_PATH, createMinimumVersionSource } from './app-version';
 import { authenticate } from './auth';
 import { ApiHttpError, apiError, toApiHttpError } from './errors';
@@ -42,9 +42,13 @@ export { matchRoute } from './router';
 export {
   APP_CHECK_HEADER,
   APP_CHECK_MODE,
+  APP_PLATFORM_HEADER,
+  APP_VERSION_HEADER,
+  appClientOf,
   checkAppCheck,
   type AppCheckConfig,
   type AppCheckMode,
+  type AppClient,
 } from './app-check';
 export {
   APP_CONFIG_DOC,
@@ -229,7 +233,12 @@ export function createApiHandler(deps: ApiDeps, routes: readonly ApiRoute[] = AP
       route = `${target.method} ${target.pattern}`;
 
       if ((req.rawBody?.length ?? 0) > MAX_BODY_BYTES) throw apiError('payload_too_large');
-      await checkAppCheck(resolved.appCheck, req.get(APP_CHECK_HEADER), logger, { route });
+      // Com a versão e o sistema do app, que separam no log do `monitor` a build
+      // que deveria mandar o token das de antes (seção 42).
+      await checkAppCheck(resolved.appCheck, req.get(APP_CHECK_HEADER), logger, {
+        route,
+        ...appClientOf((name) => req.get(name)),
+      });
       const caller = await authenticate(resolved.auth, req.get('Authorization'));
       uid = caller.uid;
       // O ritmo conta depois do login, por fã, com o relógio de verdade: o

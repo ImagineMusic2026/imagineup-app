@@ -1,9 +1,20 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
+import { Platform } from 'react-native';
 
 import { apiUrl } from '@/config/env';
 import { getFirebaseAuth, isFirebaseConfigured } from '@/firebase';
+import { APP_CHECK_HEADER, getAppCheckToken } from '@/firebase/app-check';
+import { currentAppVersion } from '@/services/app-version';
 
 import { toApiError } from './errors';
+
+/**
+ * A versão e o sistema do app em cada pedido (seção 42): no `monitor` do App
+ * Check, o log separa a build que deveria mandar o token das de antes, que
+ * chegam sem esses cabeçalhos.
+ */
+export const APP_VERSION_HEADER = 'X-App-Version';
+export const APP_PLATFORM_HEADER = 'X-App-Platform';
 
 declare module 'axios' {
   interface AxiosRequestConfig {
@@ -53,8 +64,17 @@ async function currentIdToken(forceRefresh = false, sessionUid?: string): Promis
 }
 
 api.interceptors.request.use(async (config) => {
-  const token = await currentIdToken(false, config.sessionUid);
+  // O token do aparelho (App Check, seção 42) junto com o da sessão; sem ele,
+  // o pedido sai assim mesmo, e quem decide é o servidor (27.5).
+  const [token, appCheckToken] = await Promise.all([
+    currentIdToken(false, config.sessionUid),
+    getAppCheckToken(),
+  ]);
   if (token) config.headers.set('Authorization', `Bearer ${token}`);
+  if (appCheckToken) config.headers.set(APP_CHECK_HEADER, appCheckToken);
+  const version = currentAppVersion();
+  if (version) config.headers.set(APP_VERSION_HEADER, version);
+  config.headers.set(APP_PLATFORM_HEADER, Platform.OS);
   return config;
 });
 

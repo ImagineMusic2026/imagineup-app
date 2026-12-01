@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { APP_CHECK_MODE, checkAppCheck, type AppCheckMode } from './app-check';
+import { APP_CHECK_MODE, appClientOf, checkAppCheck, type AppCheckMode } from './app-check';
 import { ApiHttpError } from './errors';
 
 const verify = vi.fn(async (token: string) => {
@@ -80,5 +80,34 @@ describe('App Check da api (27.5)', () => {
     expect(logger.warn).toHaveBeenCalledWith('api: pedido sem App Check válido', {
       problem: 'unavailable',
     });
+  });
+});
+
+describe('a versão e o sistema do app no log (seção 42)', () => {
+  const headers =
+    (values: Record<string, string>) =>
+    (name: string): string | undefined =>
+      values[name];
+
+  it('lê os dois cabeçalhos que o app manda desde a 0.1.2', () => {
+    expect(appClientOf(headers({ 'X-App-Version': '0.1.2', 'X-App-Platform': 'ios' }))).toEqual({
+      version: '0.1.2',
+      platform: 'ios',
+    });
+  });
+
+  it('a build de antes, sem os cabeçalhos (ou com eles em branco), fica com null', () => {
+    expect(appClientOf(headers({}))).toEqual({ version: null, platform: null });
+    expect(appClientOf(headers({ 'X-App-Version': '  ', 'X-App-Platform': '' }))).toEqual({
+      version: null,
+      platform: null,
+    });
+  });
+
+  it('o valor vem do aparelho: no log, sem os espaços das pontas e com até 32 caracteres', () => {
+    const client = appClientOf(
+      headers({ 'X-App-Version': ` ${'9'.repeat(100)} `, 'X-App-Platform': ' android ' }),
+    );
+    expect(client).toEqual({ version: '9'.repeat(32), platform: 'android' });
   });
 });

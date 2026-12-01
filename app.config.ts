@@ -41,6 +41,15 @@ const getAppConfig = ({ config }: ConfigContext): ExpoConfig => ({
     // Com o pacote instalado, o entitlement vem do plugin; esta chave só avisa
     // no prebuild se o pacote faltar.
     usesAppleSignIn: true,
+    // App Check (seção 42 da nota): o arquivo do Firebase nativo vem da
+    // variável de arquivo da EAS (na máquina, do caminho na mesma variável),
+    // nunca do repositório público. Sem ele, o prebuild para com erro.
+    googleServicesFile: process.env.GOOGLE_SERVICE_INFO_PLIST,
+    // O App Attest pede a capacidade no App ID, que o eas build sincroniza
+    // pelo entitlement: o primeiro build iOS com ela roda interativo (42.8).
+    entitlements: {
+      'com.apple.developer.devicecheck.appattest-environment': 'production',
+    },
     infoPlist: {
       CFBundleDevelopmentRegion: 'pt-BR',
       ITSAppUsesNonExemptEncryption: false,
@@ -56,6 +65,8 @@ const getAppConfig = ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: BUNDLE_ID,
+    // App Check (seção 42 da nota): como o do iOS, da variável de arquivo da EAS.
+    googleServicesFile: process.env.GOOGLE_SERVICES_JSON,
     adaptiveIcon: {
       backgroundColor: BACKGROUND_COLOR,
       foregroundImage: './assets/images/android-icon-foreground.png',
@@ -97,6 +108,13 @@ const getAppConfig = ({ config }: ConfigContext): ExpoConfig => ({
     // explícito. Tirar a Apple é tirar o pacote: um build iOS sem o entitlement
     // desligaria a capacidade no App ID (sincronização do eas build).
     'expo-apple-authentication',
+    // App Check (seção 42 da nota): o React Native Firebase só para o token do
+    // aparelho (Play Integrity e App Attest), que o SDK JS e a API recebem. O
+    // v27 só usa SPM no iOS, que exige frameworks dinâmicos (a opção estática
+    // quebra o prebuild).
+    '@react-native-firebase/app',
+    '@react-native-firebase/app-check',
+    ['expo-build-properties', { ios: { useFrameworks: 'dynamic' } }],
   ],
   experiments: {
     typedRoutes: true,
