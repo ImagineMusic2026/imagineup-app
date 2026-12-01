@@ -9608,6 +9608,7 @@ Ligado em 14/10/2026, a partir das 10h44 de Brasília, na ordem do plano:
 | 6ª política, `close-stats-days-parado` (a "5ª" de 31.4: a da `api` fora do ar entrou antes) | criada pelo Claude em 15/10/2026, às 03:21 UTC, logo depois da rodada das 00:20 (03:20 UTC), a primeira com a métrica (31.4) |
 | Teste de disponibilidade "ImagineUP: api no ar" e a política "ImagineUP: api fora do ar" | criados pelo Claude em 15/10/2026 (UTC), depois do deploy da seção 32: o teste nas 3 regiões, com o caminho `/api/health`, e a política no canal acima (32.7 e 32.12, "Como foi") |
 | Registro de acesso (bucket `registros-de-acesso` com 184 dias, e o sink) | criados depois do deploy da linha `acesso`, no mesmo dia, com a primeira linha no bucket às 18:32 UTC (31.12, "Como foi") |
+| Exclusão `linha-acesso` no sink `_Default` | ligada pelo Claude em 30/11/2026, às 23:52Z, com o ok do dono: desde então, a linha `acesso` fica só no bucket (31.15.5, passo 1) |
 | Silenciamento de alerta | nenhum |
 | Orçamento de R$ 50 | não criado: é da cliente (31.13) |
 
@@ -9646,7 +9647,7 @@ Os arquivos da proteção ficam em `docs/protecao/`: os aplicados em 14/10/2026 
 | `politicas/api-fora-do-ar.json` | alerta (d): a `api` fora do ar, sobre o teste de disponibilidade (seção 32). O teste não tem arquivo: o `gcloud monitoring uptime create` não lê configuração, e o comando dele fica em 32.7 |
 | `politicas/teste-canal.json` | a política de teste do canal, criada e apagada a cada teste (31.4) |
 | `registro-acesso/filtro-linha-acesso.txt` | o filtro do sink: só a linha `acesso` (31.7) |
-| `exclusoes/linha-acesso.yaml` | a exclusão da linha `acesso` no sink `_Default`, lida pelo `--flags-file` do gcloud (31.15); nasceu no repositório e espera o ok do dono |
+| `exclusoes/linha-acesso.yaml` | a exclusão da linha `acesso` no sink `_Default`, lida pelo `--flags-file` do gcloud (31.15); nasceu no repositório e foi aplicada em 30/11/2026, às 23:52Z |
 | `exclusoes/pedidos-api.yaml` | a exclusão do registro de pedido da `api` abaixo de 500 no `_Default` (31.15); nasceu no repositório e espera o ok do dono |
 
 Regras dos comandos desta seção:
@@ -9862,7 +9863,7 @@ O `list` mostra também os silenciamentos antigos, que ficam para sempre; o que 
 
 **O envelope.** O bucket guarda a entrada inteira: além do `ip` e do `uid`, a data e a hora, a severidade, o trace, a instância e o recurso, com o nome da função. Na `api`, o nome é sempre `api`, e não diz a rota. Nas callables, é o nome da ação do painel (`setFanSuspended`, `adjustFanPoints`), de quem é da equipe, que o `staffAudit` já guarda. O trace liga a linha ao log de pedido só enquanto ele está no `_Default` (30 dias). As sondas do deploy também deixam a linha (o 404 da `api`), com o IP de quem sonda.
 
-**O que não muda:** a linha `api` e o log de pedido continuam 30 dias no `_Default`, como antes. A linha `acesso` também entra no `_Default` (31.10). A 31.15, construída em 30/11/2026 e esperando o ok do dono, muda as três coisas: a `acesso` só no bucket, a `api` só no erro, no lento, na repetição e na amostra, e o log de pedido da `api` no `_Default` só nos 5xx.
+**O que não muda:** a linha `api` e o log de pedido continuam 30 dias no `_Default`, como antes. A linha `acesso` também entrava no `_Default` (31.10), até 30/11/2026, às 23:52Z: desde então, ela fica só no bucket, pela exclusão `linha-acesso` (31.15). A mesma 31.15 traz as outras duas mudanças, que esperam o ok do dono: a `api` só no erro, no lento, na repetição e na amostra, e o log de pedido da `api` no `_Default` só nos 5xx.
 
 ### 31.7 Registro de acesso: o bucket e o sink
 
@@ -10079,7 +10080,7 @@ Cada etapa do plano de construção acrescenta aqui o ponto em que o código dec
 
 Origem: o estudo de consumo e custo de 30/11/2026, só de leitura, que fica fora do repositório (seções 1.5, 5 e 6). Cada pedido de fã à `api` deixa uns 4,1 KB de log, em quatro entradas, e a linha `acesso` é guardada duas vezes. Hoje tudo cabe nos 50 GiB grátis do projeto, mas, com 10 mil fãs ativos por dia, os logs da `api` passam deles. O pedido do mesmo dia: levar o log por pedido para perto de 1 KB, com o registro de acesso inteiro no bucket `registros-de-acesso`, por 184 dias.
 
-Estado: construído em 30/11/2026 na branch `logs-por-pedido`, a partir da `main` `b8bb8f6` (PR #123). Nada foi aplicado na produção. A linha `api` nova entra com o deploy da `api`, e as duas exclusões entram pelo `gcloud`. Cada passo de 31.15.5 espera o ok do dono.
+Estado: construído em 30/11/2026 na branch `logs-por-pedido`, a partir da `main` `b8bb8f6` (PR #123). A exclusão da linha `acesso` (a mudança 1) está no ar desde 30/11/2026, às 23:52Z. Ela entrou com o ok do dono e foi conferida com um pedido de verdade (31.15.5, passo 1). A linha `api` nova entra com o deploy da `api`, e a exclusão dos pedidos entra pelo `gcloud`; as duas esperam o ok do dono.
 
 Trava: só o servidor e a configuração dos logs. Nada muda no app, no fingerprint, no que a `api` responde, nas regras, nos índices nem nas outras funções.
 
@@ -10213,6 +10214,14 @@ Nos filtros das leituras, as aspas de dentro vão como `\"` (31.15.2, decisão 4
    ```
 
    Esperado: o 401, a linha do pedido no bucket (uns segundos depois) e nada no `_Default`. Se ainda aparecer no `_Default`, esperar mais uns minutos e repetir o pedido e as leituras.
+
+   **Como foi (30/11/2026):** pelo Claude, no PowerShell, da raiz do worktree da branch, com o ok do dono na conversa ("Pode aplicar").
+   - O passo 0 saiu como o esperado.
+   - O `sinks update` rodou às 23:52:46Z. O `describe` mostrou uma exclusão só, a `linha-acesso`, ligada. O filtro dela é igual ao do arquivo e ao do sink do registro de acesso (comparados com o `-ceq` do PowerShell).
+   - Às 00:04:24Z de 01/12, um pedido sem login deu 401:
+     - a linha `acesso` dele chegou ao bucket;
+     - no `_Default` ficaram só o registro de pedido (401) e a linha `api` do mesmo pedido, sem a `acesso`.
+   - Uma primeira tentativa, às 00:01Z, não valeu, porque o pedido nem saiu. O `curl` 8.6.0 do Git Bash desta máquina falhou com o erro 100 ("A value or data field grew larger than allowed") no endereço das funções (`cloudfunctions.net`), mas funcionou em outros. O `curl.exe` do PowerShell funcionou.
 
 2. **Deploy da `api`**, depois do merge, pelo "Publicar" do `CLAUDE.md`:
    - **A pasta do deploy** (`imagineup-app-deploy`) vai para a `main` nova, com o `functions/.env.imagine-up-app`. Este PR não muda o lock das funções.
