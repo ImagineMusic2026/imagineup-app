@@ -18,7 +18,7 @@ const getAppConfig = ({ config }: ConfigContext): ExpoConfig => ({
   name: 'ImagineUP',
   slug: EXPO_SLUG,
   owner: EXPO_OWNER,
-  version: '0.1.1',
+  version: '0.1.2',
   platforms: ['ios', 'android'],
   orientation: 'portrait',
   icon: './assets/images/icon.png',
