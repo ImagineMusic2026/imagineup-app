@@ -11,7 +11,7 @@ import {
   revokeAppleToken,
   savePendingAppleName,
 } from '../apple-account';
-import { APPLE_REVOKE_TIMEOUT_MS, IOS_BUNDLE_ID } from '../consts';
+import { APPLE_REVOKE_APP_CHECK_WAIT_MS, APPLE_REVOKE_TIMEOUT_MS, IOS_BUNDLE_ID } from '../consts';
 
 /**
  * A Apple na conta (seção 39 de docs/arquitetura-api.md): o `uid` da Apple, o
@@ -40,6 +40,14 @@ jest.mock('@/config/env', () => ({
   get firebaseEmulatorHost() {
     return mockEnv.firebaseEmulatorHost;
   },
+}));
+
+// O token do aparelho (App Check, seção 42), que a revogação leva à mão.
+const mockAppCheckHeaders = jest.fn(
+  async (_maxWaitMs?: number): Promise<Record<string, string>> => ({}),
+);
+jest.mock('@/firebase/app-check', () => ({
+  appCheckHeaders: (maxWaitMs?: number) => mockAppCheckHeaders(maxWaitMs),
 }));
 
 // O app.config.ts carregado de verdade: o plugin do manifesto do Android não importa aqui.
@@ -116,6 +124,8 @@ describe('a revogação da Apple (39.4)', () => {
     fetchMock.mockReset();
     fetchMock.mockResolvedValue({ ok: true });
     mockEnv.firebaseEnv = { firebaseApiKey: 'chave-publica' };
+    mockAppCheckHeaders.mockReset();
+    mockAppCheckHeaders.mockImplementation(async () => ({}));
     // A revogação que falha avisa no desenvolvimento.
     jest.spyOn(console, 'warn').mockImplementation(() => undefined);
   });
@@ -147,6 +157,35 @@ describe('a revogação da Apple (39.4)', () => {
       idToken: 'id-token-da-conta',
     });
     expect(user.getIdToken).toHaveBeenCalledTimes(1);
+  });
+
+  it('leva o token do aparelho (App Check), esperando por ele só 2 s do prazo', async () => {
+    const user = account();
+    mockAuth.currentUser = user;
+    mockAppCheckHeaders.mockResolvedValueOnce({ 'X-Firebase-AppCheck': 'token-do-aparelho' });
+
+    await expect(revokeAppleToken('codigo-da-apple', user)).resolves.toBe(true);
+
+    expect(mockAppCheckHeaders).toHaveBeenCalledWith(APPLE_REVOKE_APP_CHECK_WAIT_MS);
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(init.headers).toEqual({
+      'Content-Type': 'application/json',
+      'X-Ios-Bundle-Identifier': 'br.com.imaginegroup.imagineup',
+      'X-Firebase-AppCheck': 'token-do-aparelho',
+    });
+  });
+
+  it('a sessão que troca enquanto espera o token do aparelho não manda nada', async () => {
+    const user = account();
+    mockAuth.currentUser = user;
+    mockAppCheckHeaders.mockImplementationOnce(async () => {
+      mockAuth.currentUser = { uid: 'outra-conta' };
+      return { 'X-Firebase-AppCheck': 'token-do-aparelho' };
+    });
+
+    await expect(revokeAppleToken('codigo-da-apple', user)).resolves.toBe(false);
+
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('a recusa do servidor ou a falha da rede dão false, sem lançar', async () => {

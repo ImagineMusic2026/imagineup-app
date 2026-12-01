@@ -3,6 +3,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ListRow } from '@/components/list-row';
 import { borderWidths, colors, isLargeText, layout, spacing } from '@/theme';
 
+import { calendarShowOf } from '../calendar-notices';
 import { eventDateBadge, eventPlace, eventRowLabel } from '../describe-event';
 import type { AgendaEvent } from '../types';
 import { DateBadge } from './date-badge';
@@ -48,8 +49,7 @@ export function EventRow({ event, now, testID }: EventRowProps) {
       }
       trailing={
         <RsvpButton
-          eventId={event.id}
-          eventTitle={event.title}
+          show={calendarShowOf(event)}
           look="row"
           style={stacked ? styles.rsvpBelow : styles.rsvp}
           testID={testID ? `${testID}-rsvp` : undefined}

@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react-native';
+import { CalendarPlus, Check } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import {
   StyleSheet,
@@ -13,6 +13,7 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withTiming,
+  type SharedValue,
 } from 'react-native-reanimated';
 
 import { Icon } from '@/components/icon';
@@ -20,8 +21,10 @@ import { pillMinHeight } from '@/components/pill';
 import { PointsToast } from '@/components/points-toast';
 import { PressableScale } from '@/components/pressable-scale';
 import { MAX_FONT_SCALE, maxFontScaleOf, Text } from '@/components/text';
+import { useForegroundEpoch } from '@/hooks/use-foreground-epoch';
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
 import { t } from '@/i18n';
+import type { CalendarShow } from '@/services/show-calendar';
 import {
   borderWidths,
   colors,
@@ -34,6 +37,7 @@ import {
 } from '@/theme';
 import { withAlpha } from '@/utils/color';
 
+import { useShowCalendar } from '../hooks/use-show-calendar';
 import { useIsGoing, useRsvpMutation } from '../queries';
 
 /**
@@ -50,9 +54,11 @@ import { useIsGoing, useRsvpMutation } from '../queries';
 export type RsvpLook = 'chip' | 'chipMd' | 'hero' | 'row';
 
 export interface RsvpButtonProps {
-  eventId: string;
-  /** Nome do show, para o leitor de tela saber a que o "Eu vou" se refere. */
-  eventTitle: string;
+  /**
+   * O show: o id da presença, o nome (para o leitor de tela saber a que o "Eu
+   * vou" se refere) e o começo e o local, que vão para a agenda do celular.
+   */
+  show: CalendarShow;
   look: RsvpLook;
   /** Vai no alvo de toque (margem, `alignSelf`), não no desenho. */
   style?: StyleProp<ViewStyle>;
@@ -159,6 +165,13 @@ const LOOKS: Record<RsvpLook, LookStyle> = {
 };
 
 const TIMING = { duration: motion.duration.base, easing: motion.easing.out };
+/**
+ * A tela de novo evento abre depois de o "Confirmado" chegar à tela (seção
+ * 44). Aberta no toque, ela pausava o app antes de a troca do botão ir para o
+ * nativo, e ele voltava mostrando "Eu vou" com a presença confirmada (no
+ * emulador Android, 45.4).
+ */
+const CALENDAR_AFTER_CONFIRM_MS = motion.duration.base + 100;
 // Nenhum rótulo chega perto disso, nem com a fonte grande.
 const RULER_WIDTH = 1000;
 
@@ -200,6 +213,57 @@ function GoingLabel({ look }: { look: LookStyle }) {
   );
 }
 
+interface CalendarActionProps {
+  show: CalendarShow;
+  look: LookStyle;
+  /** O valor animado do "Eu vou": 0 sem presença, 1 confirmado. */
+  progress: SharedValue<number>;
+  going: boolean;
+  onPress: () => void;
+  testID?: string;
+}
+
+/**
+ * "Pôr na agenda do celular", ao lado do "Confirmado" (seção 45), para quem
+ * fechou a tela do sistema e quer pôr o show depois. É irmão do "Eu vou", e
+ * não filho: cada um tem o seu foco. Sem presença, fica com largura 0, fora do
+ * toque e do leitor de tela, e cresce e aparece pelo mesmo valor animado do
+ * "Eu vou", no mesmo tempo (com reduzir movimento, troca na hora).
+ */
+function CalendarAction({ show, look, progress, going, onPress, testID }: CalendarActionProps) {
+  const revealStyle = useAnimatedStyle(() => ({
+    width: interpolate(progress.get(), [0, 1], [0, layout.minTouchTarget]),
+    opacity: progress.get(),
+  }));
+  const surface = { width: look.minHeight, height: look.minHeight, borderRadius: look.radius };
+
+  return (
+    <Animated.View
+      pointerEvents={going ? 'auto' : 'none'}
+      {...(going ? {} : hiddenFromReader)}
+      style={[styles.calendarReveal, revealStyle]}
+    >
+      <PressableScale
+        onPress={onPress}
+        haptic="tap"
+        accessibilityLabel={t('agenda.calendar.label', { show: show.title })}
+        accessibilityHint={t('agenda.calendar.hint')}
+        testID={testID}
+        style={styles.calendarTarget}
+      >
+        <View style={[styles.calendarSurface, surface]}>
+          <Icon
+            icon={CalendarPlus}
+            size={look.checkSize + 2}
+            color={GOING.label}
+            strokeWidth={look.checkStroke}
+          />
+        </View>
+      </PressableScale>
+    </Animated.View>
+  );
+}
+
 /**
  * "Eu vou" de um show. A presença é uma só para o post de show da home (1b)
  * e para a agenda (1m): todos leem `useIsGoing` e mudam por
@@ -221,18 +285,34 @@ function GoingLabel({ look }: { look: LookStyle }) {
  * show muda, cor, largura e rótulo vão direto para o estado dele, sem animar.
  * A presença que chega do servidor na primeira carga também não anima: só o
  * toque anima.
+ *
+ * Confirmar abre a tela de novo evento do sistema com o show (seção 45), e o
+ * "Pôr na agenda do celular" fica ao lado do "Confirmado" para depois.
+ * Desfazer esquece o show no aparelho; o evento fica na agenda do celular.
  */
-export function RsvpButton({
-  eventId,
-  eventTitle,
-  look: lookName,
-  style,
-  testID,
-}: RsvpButtonProps) {
+export function RsvpButton(props: RsvpButtonProps) {
+  // Remonta na volta do app para a frente, com o estado de agora. No Android,
+  // a tela escondida na pilha (a Explorar, por baixo da Agenda) é desenhada de
+  // novo depois de uma pausa pelas props que o React gravou, e a troca que o
+  // Reanimated tinha aplicado direto no nativo se perdia: o botão voltava
+  // mostrando "Eu vou" com a presença confirmada. A pausa vem a cada vez que
+  // o "Eu vou" abre a agenda do celular (seção 45), mas também do botão de
+  // início do aparelho.
+  const epoch = useForegroundEpoch();
+  return <RsvpButtonBody key={epoch} {...props} />;
+}
+
+function RsvpButtonBody({ show, look: lookName, style, testID }: RsvpButtonProps) {
+  const { id: eventId, title: eventTitle } = show;
   const look = LOOKS[lookName];
   const known = useIsGoing(eventId);
   const going = known ?? false;
   const rsvp = useRsvpMutation(eventId);
+  const calendar = useShowCalendar();
+  // A tela do sistema que ainda vai abrir: desfazer antes dela a cancela.
+  const pendingCalendar = useRef<{ timer: ReturnType<typeof setTimeout> | null }>({
+    timer: null,
+  });
   const reducedMotion = usePrefersReducedMotion();
   const progress = useSharedValue(going ? 1 : 0);
   const shown = useRef({ eventId, loaded: known !== undefined });
@@ -282,42 +362,75 @@ export function RsvpButton({
   // O botão fica no meio do alvo de 44: o "+N" nasce no topo dele, não no do alvo.
   const toastBottom = layout.minTouchTarget - (layout.minTouchTarget - look.minHeight) / 2;
 
+  useEffect(() => {
+    const pending = pendingCalendar.current;
+    return () => {
+      if (pending.timer) clearTimeout(pending.timer);
+    };
+  }, []);
+
+  const toggle = (): void => {
+    const pending = pendingCalendar.current;
+    if (pending.timer) clearTimeout(pending.timer);
+    pending.timer = null;
+    if (going) {
+      rsvp.setGoing(false);
+      calendar.forget([eventId]);
+      return;
+    }
+    rsvp.setGoing(true);
+    pending.timer = setTimeout(() => {
+      pending.timer = null;
+      void calendar.add(show);
+    }, CALENDAR_AFTER_CONFIRM_MS);
+  };
+
   return (
-    <View style={[styles.anchor, style]}>
-      <PressableScale
-        onPress={() => rsvp.setGoing(!going)}
-        haptic={going ? 'tap' : 'confirm'}
-        accessibilityLabel={t('agenda.rsvp.label', { status, show: eventTitle })}
-        accessibilityHint={going ? t('agenda.rsvp.cancelHint') : undefined}
-        accessibilityState={{ selected: going }}
-        testID={testID}
-        style={styles.target}
-      >
-        <Animated.View style={[styles.surface, frame, surfaceStyle]}>
-          {/* O rótulo do estado atual dá a altura; o outro fica por cima, sumindo. */}
-          <Animated.View style={[styles.content, restFixed, going && overlay, restLabelStyle]}>
+    <View style={[styles.row, style]}>
+      <View style={styles.anchor}>
+        <PressableScale
+          onPress={toggle}
+          haptic={going ? 'tap' : 'confirm'}
+          accessibilityLabel={t('agenda.rsvp.label', { status, show: eventTitle })}
+          accessibilityHint={t(going ? 'agenda.rsvp.cancelHint' : 'agenda.rsvp.goHint')}
+          accessibilityState={{ selected: going }}
+          testID={testID}
+          style={styles.target}
+        >
+          <Animated.View style={[styles.surface, frame, surfaceStyle]}>
+            {/* O rótulo do estado atual dá a altura; o outro fica por cima, sumindo. */}
+            <Animated.View style={[styles.content, restFixed, going && overlay, restLabelStyle]}>
+              <RestLabel look={look} />
+            </Animated.View>
+            <Animated.View style={[styles.content, goingFixed, !going && overlay, goingLabelStyle]}>
+              <GoingLabel look={look} />
+            </Animated.View>
+          </Animated.View>
+        </PressableScale>
+        {/* Réguas invisíveis: a largura natural de cada rótulo, com a fonte do aparelho. */}
+        <View pointerEvents="none" {...hiddenFromReader} style={styles.rulers}>
+          <View style={styles.content} onLayout={(event) => setRestWidth(widthOf(event))}>
             <RestLabel look={look} />
-          </Animated.View>
-          <Animated.View style={[styles.content, goingFixed, !going && overlay, goingLabelStyle]}>
+          </View>
+          <View style={styles.content} onLayout={(event) => setGoingWidth(widthOf(event))}>
             <GoingLabel look={look} />
-          </Animated.View>
-        </Animated.View>
-      </PressableScale>
-      {/* Réguas invisíveis: a largura natural de cada rótulo, com a fonte do aparelho. */}
-      <View pointerEvents="none" {...hiddenFromReader} style={styles.rulers}>
-        <View style={styles.content} onLayout={(event) => setRestWidth(widthOf(event))}>
-          <RestLabel look={look} />
+          </View>
         </View>
-        <View style={styles.content} onLayout={(event) => setGoingWidth(widthOf(event))}>
-          <GoingLabel look={look} />
-        </View>
+        <PointsToast
+          points={award?.points ?? 0}
+          trigger={award?.id ?? null}
+          announcement={award?.announcement}
+          haptic={award?.haptic}
+          style={{ bottom: toastBottom }}
+        />
       </View>
-      <PointsToast
-        points={award?.points ?? 0}
-        trigger={award?.id ?? null}
-        announcement={award?.announcement}
-        haptic={award?.haptic}
-        style={{ bottom: toastBottom }}
+      <CalendarAction
+        show={show}
+        look={look}
+        progress={progress}
+        going={going}
+        onPress={() => void calendar.add(show)}
+        testID={testID ? `${testID}-calendar` : undefined}
       />
     </View>
   );
@@ -329,6 +442,11 @@ export function RsvpChip({ size = 'sm', ...props }: RsvpChipProps) {
 }
 
 const styles = StyleSheet.create({
+  // O "Eu vou" e, ao lado, o "Pôr na agenda do celular".
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   anchor: {
     alignItems: 'flex-start',
   },
@@ -365,5 +483,22 @@ const styles = StyleSheet.create({
     width: RULER_WIDTH,
     alignItems: 'flex-start',
     opacity: 0,
+  },
+  // Recorta o alvo de 44 enquanto a largura cresce de 0 até ele.
+  calendarReveal: {
+    overflow: 'hidden',
+  },
+  calendarTarget: {
+    width: layout.minTouchTarget,
+    height: layout.minTouchTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  calendarSurface: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: borderWidths.default,
+    borderColor: GOING.border,
+    backgroundColor: GOING.background,
   },
 });

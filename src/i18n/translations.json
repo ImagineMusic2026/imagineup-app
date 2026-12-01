@@ -725,9 +725,22 @@
       "going": "Confirmado",
       "label": "{{status}}, {{show}}",
       "cancelHint": "Cancela a presença",
+      "goHint": "Confirma a presença e abre a agenda do celular",
       "confirmed": "Presença confirmada",
       "canceled": "Presença cancelada",
       "error": "Não foi possível salvar sua presença. Tente de novo."
+    },
+    "calendar": {
+      "label": "Pôr na agenda do celular, {{show}}",
+      "hint": "Abre a agenda do celular com o show preenchido",
+      "notes": "Você marcou Eu vou no ImagineUP. Confira a data e o local no app: {{url}}",
+      "error": "Não deu para abrir a agenda do celular.",
+      "add": "Pôr na agenda",
+      "changed": "A data deste show mudou. Atualize na sua agenda.",
+      "removed": "Este show saiu da agenda do ImagineUP. Se ele está na agenda do seu celular, apague por lá.",
+      "notice": "{{show}}. {{message}}",
+      "dismiss": "Entendi",
+      "dismissLabel": "Entendi, {{show}}"
     }
   },
   "profile": {

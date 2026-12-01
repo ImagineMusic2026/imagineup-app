@@ -18,7 +18,7 @@ const getAppConfig = ({ config }: ConfigContext): ExpoConfig => ({
   name: 'ImagineUP',
   slug: EXPO_SLUG,
   owner: EXPO_OWNER,
-  version: '0.1.1',
+  version: '0.1.2',
   platforms: ['ios', 'android'],
   orientation: 'portrait',
   icon: './assets/images/icon.png',
@@ -41,6 +41,15 @@ const getAppConfig = ({ config }: ConfigContext): ExpoConfig => ({
     // Com o pacote instalado, o entitlement vem do plugin; esta chave só avisa
     // no prebuild se o pacote faltar.
     usesAppleSignIn: true,
+    // App Check (seção 42 da nota): o arquivo do Firebase nativo vem da
+    // variável de arquivo da EAS (na máquina, do caminho na mesma variável),
+    // nunca do repositório público. Sem ele, o prebuild para com erro.
+    googleServicesFile: process.env.GOOGLE_SERVICE_INFO_PLIST,
+    // O App Attest pede a capacidade no App ID, que o eas build sincroniza
+    // pelo entitlement: o primeiro build iOS com ela roda interativo (42.8).
+    entitlements: {
+      'com.apple.developer.devicecheck.appattest-environment': 'production',
+    },
     infoPlist: {
       CFBundleDevelopmentRegion: 'pt-BR',
       ITSAppUsesNonExemptEncryption: false,
@@ -56,6 +65,8 @@ const getAppConfig = ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: BUNDLE_ID,
+    // App Check (seção 42 da nota): como o do iOS, da variável de arquivo da EAS.
+    googleServicesFile: process.env.GOOGLE_SERVICES_JSON,
     adaptiveIcon: {
       backgroundColor: BACKGROUND_COLOR,
       foregroundImage: './assets/images/android-icon-foreground.png',
@@ -66,9 +77,14 @@ const getAppConfig = ({ config }: ConfigContext): ExpoConfig => ({
     // mídia. A política de fotos e vídeos do Google Play recusa app com
     // READ_MEDIA_IMAGES ou READ_MEDIA_VIDEO sem ser de galeria: o bloqueio
     // tira as duas do manifesto final, venham de onde vierem (24.12 da nota).
+    // O show vai para a agenda do celular pelo Intent de inserir, que não pede
+    // permissão (seção 45): o READ_CALENDAR e o WRITE_CALENDAR que o plugin do
+    // expo-calendar põe também saem.
     blockedPermissions: [
       'android.permission.READ_MEDIA_IMAGES',
       'android.permission.READ_MEDIA_VIDEO',
+      'android.permission.READ_CALENDAR',
+      'android.permission.WRITE_CALENDAR',
     ],
   },
   plugins: [
@@ -97,6 +113,26 @@ const getAppConfig = ({ config }: ConfigContext): ExpoConfig => ({
     // explícito. Tirar a Apple é tirar o pacote: um build iOS sem o entitlement
     // desligaria a capacidade no App ID (sincronização do eas build).
     'expo-apple-authentication',
+    // App Check (seção 42 da nota): o React Native Firebase só para o token do
+    // aparelho (Play Integrity e App Attest), que o SDK JS e a API recebem. O
+    // v27 só usa SPM no iOS, que exige frameworks dinâmicos (a opção estática
+    // quebra o prebuild).
+    '@react-native-firebase/app',
+    '@react-native-firebase/app-check',
+    ['expo-build-properties', { ios: { useFrameworks: 'dynamic' } }],
+    // O show na agenda do celular (seção 45): a tela de novo evento do sistema,
+    // que não pede acesso no iOS 17 ou mais (no iOS 16 o app abre o link do
+    // Google Agenda). Os textos de uso só aparecem se um dia o app pedir o
+    // acesso; a Apple quer as chaves no Info.plist porque o módulo usa o
+    // EventKit.
+    [
+      'expo-calendar',
+      {
+        calendarPermission:
+          'O ImagineUP usa o calendário para salvar os shows em que você marcou Eu vou.',
+        remindersPermission: 'O ImagineUP não usa os seus lembretes.',
+      },
+    ],
   ],
   experiments: {
     typedRoutes: true,

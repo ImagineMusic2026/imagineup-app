@@ -24,6 +24,7 @@ import { t } from '@/i18n';
 import { colors, layout, motion, spacing } from '@/theme';
 
 import { AgendaSkeleton } from '../components/agenda-skeleton';
+import { CalendarNotices } from '../components/calendar-notices';
 import { EventHeroCard } from '../components/event-hero-card';
 import { EventRow } from '../components/event-row';
 import { CHIP_SLACK, MonthChips } from '../components/month-chips';
@@ -34,6 +35,7 @@ import {
   type AgendaListItem,
 } from '../group-by-month';
 import { useAgendaRefresh } from '../hooks/use-agenda-refresh';
+import { useCalendarNotices } from '../hooks/use-calendar-notices';
 import { useMonthInView } from '../hooks/use-month-in-view';
 import { useAgendaQuery } from '../queries';
 import type { AgendaEvent } from '../types';
@@ -122,8 +124,15 @@ export function AgendaScreen() {
   const [arrival, setArrival] = useState<{ key: string } | null>(null);
 
   const events = query.data?.pages.flatMap((page) => page.items) ?? [];
-  const sections = groupByMonth(events, now, query.data?.pages[0]?.featured ?? null);
+  const featured = query.data?.pages[0]?.featured ?? null;
+  const sections = groupByMonth(events, now, featured);
   const loaded = query.data !== undefined;
+  // Os avisos da agenda do celular (seção 45): a data que mudou e o show que saiu.
+  const calendar = useCalendarNotices({
+    events: featured ? [featured, ...events] : events,
+    complete: loaded && !query.hasNextPage,
+    now,
+  });
   const listState: ListState = query.isPending
     ? 'loading'
     : !loaded
@@ -311,6 +320,12 @@ export function AgendaScreen() {
             ]}
           >
             <LargeTitleHeader title={t('agenda.title')} showBack />
+            <CalendarNotices
+              notices={calendar.notices}
+              onUpdate={calendar.update}
+              onDismiss={calendar.dismiss}
+              style={styles.notices}
+            />
           </View>
         }
         ListEmptyComponent={
@@ -357,6 +372,10 @@ const styles = StyleSheet.create({
   },
   headerAboveChips: {
     marginBottom: -CHIPS_OVERLAP,
+  },
+  // Do último aviso aos chips (ou ao destaque), o mesmo respiro do título.
+  notices: {
+    marginBottom: spacing.blockGap,
   },
   // 18 do chip desenhado ao destaque, descontada a sobra de baixo do alvo.
   featuredBelowChips: {

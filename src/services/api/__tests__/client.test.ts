@@ -25,6 +25,19 @@ jest.mock('@/firebase', () => ({
   isFirebaseConfigured: true,
 }));
 
+// O token do aparelho (App Check, seção 42) e a versão do app, que o teste troca.
+const mockDevice: { appCheckToken: string | null; version: string | null } = {
+  appCheckToken: null,
+  version: '0.1.2',
+};
+jest.mock('@/firebase/app-check', () => ({
+  APP_CHECK_HEADER: 'X-Firebase-AppCheck',
+  getAppCheckToken: async () => mockDevice.appCheckToken,
+}));
+jest.mock('@/services/app-version', () => ({
+  currentAppVersion: () => mockDevice.version,
+}));
+
 /** Como o Firebase: o token renovado fica guardado e é o que as chamadas seguintes devolvem. */
 function fakeUser(uid: string): FakeUser {
   let token = `token-${uid}`;
@@ -70,6 +83,8 @@ beforeEach(() => {
   sent.length = 0;
   mockAuth.currentUser = null;
   mockAuth.authStateReady.mockClear();
+  mockDevice.appCheckToken = null;
+  mockDevice.version = '0.1.2';
 });
 
 describe('token da sessão (interceptador do axios)', () => {
@@ -183,5 +198,53 @@ describe('401 e a renovação do token', () => {
       code: 'unauthenticated',
     });
     expect(sent).toEqual(['Bearer token-bia', 'Bearer token-bia-novo']);
+  });
+});
+
+describe('o aparelho em cada pedido (App Check, seção 42)', () => {
+  /** Os cabeçalhos do pedido que chegou à "rede". */
+  async function headersOf(): Promise<AxiosHeaders> {
+    let headers = new AxiosHeaders();
+    const send = jest.fn<Promise<AxiosResponse>, [InternalAxiosRequestConfig]>(async (config) => {
+      headers = AxiosHeaders.from(config.headers);
+      return ok(config);
+    });
+    await api.get('/me/wallet', { adapter: send });
+    return headers;
+  }
+
+  it('com o token do aparelho, o pedido leva o X-Firebase-AppCheck junto com o da sessão', async () => {
+    mockAuth.currentUser = fakeUser('bia');
+    mockDevice.appCheckToken = 'token-do-aparelho';
+
+    const headers = await headersOf();
+
+    expect(headers.get('X-Firebase-AppCheck')).toBe('token-do-aparelho');
+    expect(headers.get('Authorization')).toBe('Bearer token-bia');
+  });
+
+  it('sem o token do aparelho (Expo Go, emuladores, atestado que falhou), o pedido sai sem o cabeçalho', async () => {
+    mockAuth.currentUser = fakeUser('bia');
+
+    const headers = await headersOf();
+
+    expect(headers.has('X-Firebase-AppCheck')).toBe(false);
+    expect(headers.get('Authorization')).toBe('Bearer token-bia');
+  });
+
+  it('a versão e o sistema do app vão em todo pedido, até sem sessão', async () => {
+    const headers = await headersOf();
+
+    expect(headers.get('X-App-Version')).toBe('0.1.2');
+    expect(headers.get('X-App-Platform')).toBe('ios');
+  });
+
+  it('sem a versão conhecida, só o sistema', async () => {
+    mockDevice.version = null;
+
+    const headers = await headersOf();
+
+    expect(headers.has('X-App-Version')).toBe(false);
+    expect(headers.get('X-App-Platform')).toBe('ios');
   });
 });

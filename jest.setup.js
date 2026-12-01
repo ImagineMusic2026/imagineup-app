@@ -190,3 +190,18 @@ jest.mock('expo-crypto', () => {
     ),
   };
 });
+
+// O show na agenda do celular (seção 45 de docs/arquitetura-api.md).
+//
+// expo-calendar/legacy sem o módulo nativo. O falso do jest-expo devolve
+// promessas vazias: o `createEventInCalendarAsync` daria `undefined`, e um
+// teste que confirma o "Eu vou" passaria sem saber o que a tela do sistema
+// respondeu. Aqui ele responde como o Android (`done`, sem id). O teste do
+// serviço troca a resposta com
+// `jest.mocked(createEventInCalendarAsync).mockResolvedValueOnce(...)`; o das
+// telas mocka o `openShowInCalendar` de `@/services/show-calendar`.
+jest.mock('expo-calendar/legacy', () => ({
+  ...jest.requireActual('expo-calendar/legacy'),
+  __esModule: true,
+  createEventInCalendarAsync: jest.fn(() => Promise.resolve({ action: 'done', id: null })),
+}));

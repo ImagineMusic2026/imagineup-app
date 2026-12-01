@@ -20,6 +20,9 @@ import { fixtureWallet, setFixtureNow } from '@/services/fixtures';
 import { haptics } from '@/services/haptics';
 import { createQueryClient } from '@/services/query/client';
 import { resetRefusalAlerts } from '@/services/refusal-alert';
+import { openShowInCalendar } from '@/services/show-calendar';
+import { useSessionStore } from '@/stores/session';
+import { useShowCalendarStore } from '@/stores/show-calendar';
 
 // O build do Firebase que o Jest resolve é ESM; a presença invalida a carteira
 // do domínio de perfil, que lê o Firestore.
@@ -32,6 +35,11 @@ jest.mock('@/firebase', () => ({
   isFirebaseConfigured: true,
 }));
 jest.mock('@/services/api', () => ({ api: { get: jest.fn(), request: jest.fn() } }));
+// A tela de novo evento do sistema (seção 45): o teste diz o que ela respondeu.
+jest.mock('@/services/show-calendar', () => ({
+  ...jest.requireActual('@/services/show-calendar'),
+  openShowInCalendar: jest.fn(() => Promise.resolve('opened')),
+}));
 
 // Sem .env no Jest: fixtures. Os testes de resposta do servidor trocam para a API.
 let mockDataSource: 'api' | 'fixtures' = 'fixtures';
@@ -459,6 +467,101 @@ describe('agenda de shows (1m)', () => {
       await screen.findByLabelText('13 de fevereiro, Carnaval do Nenho, Recife, Pernambuco'),
     ).toBeTruthy();
     expect(screen.queryByLabelText(t('agenda.moreError'))).toBeNull();
+  });
+});
+
+describe('avisos da agenda do celular (seção 45)', () => {
+  const UID = 'fa-da-agenda';
+  const SHOW = 'São João de Irará';
+  const open = jest.mocked(openShowInCalendar);
+  const saved = () => useShowCalendarStore.getState().entries[UID] ?? {};
+
+  beforeEach(() => {
+    open.mockResolvedValue('saved');
+    useSessionStore.setState({
+      status: 'signedIn',
+      user: { uid: UID, email: null, displayName: null, photoURL: null },
+    });
+    useShowCalendarStore.setState({ entries: {}, hydrated: true });
+  });
+
+  // A limpeza da Testing Library vem depois deste afterEach, com a tela montada.
+  afterEach(() => {
+    act(() => useSessionStore.setState({ status: 'loading', user: null }));
+  });
+
+  it('"Eu vou" abre a tela de novo evento com o show, e o botão da agenda do celular fica ao lado', async () => {
+    renderRouter(appTree, { initialUrl: '/agenda' });
+    fireEvent.press(await screen.findByRole('button', { name: `Eu vou, ${SHOW}` }));
+
+    await waitFor(() =>
+      expect(open).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'sao-joao-irara', title: SHOW, place: 'Irará, BA' }),
+      ),
+    );
+    expect(
+      await screen.findByRole('button', { name: t('agenda.calendar.label', { show: SHOW }) }),
+    ).toBeTruthy();
+    await waitFor(() => expect(saved()['sao-joao-irara']).toBeDefined());
+  });
+
+  it('a data de um show guardado mudou: o aviso abre a tela com a data nova e some', async () => {
+    rsvpFixture.set('sao-joao-irara', true, 'k-aviso-data');
+    // A data que foi para a agenda do celular era outra.
+    useShowCalendarStore.getState().remember(UID, {
+      id: 'sao-joao-irara',
+      title: SHOW,
+      startsAt: '2026-10-15T01:00:00.000Z',
+      place: 'Irará, BA',
+    });
+    renderRouter(appTree, { initialUrl: '/agenda' });
+
+    expect(
+      await screen.findByLabelText(
+        t('agenda.calendar.notice', { show: SHOW, message: t('agenda.calendar.changed') }),
+      ),
+    ).toBeTruthy();
+    fireEvent.press(screen.getByTestId('calendar-notice-sao-joao-irara-add'));
+
+    const current = open.mock.calls[0]![0];
+    expect(current).toEqual(
+      expect.objectContaining({ id: 'sao-joao-irara', title: SHOW, place: 'Irará, BA' }),
+    );
+    expect(current.startsAt).not.toBe('2026-10-15T01:00:00.000Z');
+    await waitFor(() =>
+      expect(screen.queryByTestId('calendar-notice-sao-joao-irara')).not.toBeOnTheScreen(),
+    );
+    expect(saved()['sao-joao-irara']?.startsAt).toBe(current.startsAt);
+  });
+
+  it('um show guardado saiu da agenda do app: o aviso diz para apagar por lá, e "Entendi" o tira', async () => {
+    useShowCalendarStore.getState().remember(UID, {
+      id: 'forro-que-saiu',
+      title: 'Forró que Saiu',
+      startsAt: '2026-10-10T01:00:00.000Z',
+      place: 'Feira de Santana, BA',
+    });
+    renderRouter(appTree, { initialUrl: '/agenda' });
+
+    expect(
+      await screen.findByLabelText(
+        t('agenda.calendar.notice', {
+          show: 'Forró que Saiu',
+          message: t('agenda.calendar.removed'),
+        }),
+      ),
+    ).toBeTruthy();
+    fireEvent.press(
+      screen.getByRole('button', {
+        name: t('agenda.calendar.dismissLabel', { show: 'Forró que Saiu' }),
+      }),
+    );
+
+    await waitFor(() =>
+      expect(screen.queryByTestId('calendar-notice-forro-que-saiu')).not.toBeOnTheScreen(),
+    );
+    expect(saved()['forro-que-saiu']).toBeUndefined();
+    expect(open).not.toHaveBeenCalled();
   });
 });
 

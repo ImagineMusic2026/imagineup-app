@@ -7476,6 +7476,8 @@ Para ligar, na ordem:
 4. Trocar para `enforce` quando as builds antigas saírem de uso (as que não mandam o token passam a receber 403). Junto com o `enforce`, uma métrica de log sobre a linha `api` com o `code` `app_check_failed` e um alerta por taxa, ao canal de 31.4: com a atestação quebrada numa build, todo pedido do fã recebe 403, o alerta (b) de 31.4 só olha os 5xx, e o `GET /health`, que vem antes do App Check, segue 200 (seção 32, 32.16).
 5. Depois, ligar a exigência do App Check no console para o Firestore e o Storage (o perfil e a foto, que o app acessa direto) e, no painel, o reCAPTCHA Enterprise com o `enforceAppCheck` nas callables. Isso é do painel e de outra rodada.
 
+Andamento (30/11/2026): o passo 1 foi feito nos consoles, só com o App Attest no iPhone (sem o DeviceCheck, que pede outra chave `.p8`), sem exigir nada; o passo 2 está na seção 42, na branch `app-check`, e muda o fingerprint (build 0.1.2). A `api` segue em `off`.
+
 ### 27.6 `artists` fechado para o fã
 
 A regra deixava qualquer conta logada ler e listar as centrais publicadas (`where('status', '==', 'published')`). O app lê as centrais pela API desde o bloco 4, e nada no app lê `artists` direto; a leitura direta só servia para alguém com uma conta de fã gastar leituras do projeto num laço. Agora:
@@ -14292,6 +14294,110 @@ No Android do dono, em 28/11/2026, com o celular ligado ao PC por cabo (adb): um
 - O mock do Reanimated tem o `interpolate` vazio (devolve `undefined`): o teste que confere um `transform` calculado troca o `interpolate` por uma conta em linha reta (`launch-splash.test.tsx`, 41.3).
 - No Android, a "Escala de animação de transição" das Opções do desenvolvedor em 0 conta como reduzir movimento, mesmo com o "Remover animações" da acessibilidade desligado. O React Native e o Reanimated leem o `transition_animation_scale`, e o app desliga a abertura e as outras animações. Antes de achar que uma animação sumiu num aparelho, conferir com `adb shell settings get global transition_animation_scale` (41.4).
 
+## 42. App Check no app: o token do aparelho
+
+Origem: a pergunta do dono de 29/11/2026 sobre a segurança do projeto, cujo retrato pôs o App Check desligado em primeiro lugar, e o plano de 30/11/2026, com as três decisões do dono: os aparelhos sem Google Play ou com root ficam de fora quando o `enforce` ligar; os passos dos consoles, feitos em 30/11/2026 no Chrome do dono, com o ok dele; e a 0.1.2 junta o App Check, o calendário e o patch do Expo. É o passo 2 de 27.5 e a etapa 3 do plano (42.9).
+
+Estado: construído em 30/11/2026 na branch `app-check` do app, a partir da `main` `f433e24`, depois do teste de viabilidade do mesmo dia (42.5). Conferido nos testes e no emulador Android, com a build de desenvolvimento do teste. Nada é exigido: a `api` segue em `off`, e o console não exige o App Check em nenhum serviço. O aviso de versão mínima, que o plano põe na mesma etapa, fica para um PR próprio (42.10). Entra na `main` com a versão 0.1.2 (seção 46).
+
+Trava: muda o fingerprint dos dois sistemas (os pacotes nativos, os plugins, o entitlement e o `.gitignore`), e só chega aos celulares na build 0.1.2 (etapa 4). Depois do merge, os EAS Updates da `main` só servem à 0.1.2: um conserto para os binários 0.1.1 (Android `a7c110e3a2ec0320a0794bf7dfe243a3c578bf96` e iOS `e78af876143c09a663c1762f9b9b8d5c5c6d445f`) sai de uma branch a partir do último commit da `main` antes do merge, com os dois fingerprints conferidos. Por isso, o merge fica para perto da build 0.1.2.
+
+### 42.1 Decisões
+
+1. **O React Native Firebase só para o token.** O `@react-native-firebase/app` e o `app-check` (27.2.0) pedem o atestado: o Play Integrity no Android e o App Attest no iPhone, sem o DeviceCheck, que pede outra chave `.p8`. O resto continua no SDK JS (decisão 2 do `CLAUDE.md`), que recebe o token por um `CustomProvider`: o login, o banco e as fotos passam a mandá-lo sozinhos. A API o recebe no cabeçalho `X-Firebase-AppCheck`, pelo interceptador do axios.
+2. **A depuração em desenvolvimento e nas builds internas (canal `preview`).** Elas não vêm da loja, e o Play Integrity e o App Attest as recusariam. Cada instalação tem o seu segredo, registrado no console (42.6).
+3. **Fora do Expo Go e dos emuladores.** O Expo Go não tem o módulo nativo (no Jest, o `isRunningInExpoGo()` também é verdadeiro), e os emuladores usam o projeto demo. Nos dois, o app segue como antes, sem o token. Os módulos (o nativo e o `firebase/app-check`, cujo build ESM não roda no Jest) só carregam dentro do `startAppCheck`.
+4. **Nada trava no app.** Sem o token, o pedido sai sem ele, e quem decide é o servidor (27.5). Cada pedido ao nativo espera até 5 s (`APP_CHECK_TOKEN_TIMEOUT_MS`); passado o prazo, o SDK JS segue com o token de erro dele, a API vai sem o cabeçalho, e o atestado continua no nativo, para depois. Depois de uma falha do nativo (o prazo ou o erro), o provedor falha na hora por 30 s (`APP_CHECK_FAILURE_COOLDOWN_MS`): com o nativo travado, cada chamada do login, do banco e da API esperaria o prazo de novo. A revogação da Apple espera o token só 2 s, dentro do prazo de 10 s dela. O nativo que falha ao ligar só avisa no log.
+5. **A renovação do SDK JS pede um token novo ao nativo** (`nativeTokenSource`). O SDK JS renova o token antes do fim, na metade da validade e mais 5 minutos, contados da emissão (`iat`) do próprio JWT, e o nativo devolve o token guardado enquanto ele vale. Com o mesmo token de volta, a renovação rodaria de novo na hora, sem parar (a revisão de 30/11/2026 achou 66 chamadas por segundo com um token guardado havia 40 minutos, 42.5). Por isso, o mesmo token de antes força a renovação no nativo, no máximo uma vez a cada 5 minutos (`APP_CHECK_FORCED_REFRESH_MIN_MS`, que segura também o relógio do aparelho adiantado); fora disso, o provedor falha, e o SDK JS espera (de 30 s a 16 min) com o token que tem, que ainda vale. A validade vem do `exp` do JWT (em base64url), porque o `getToken` do React Native Firebase só devolve o token; sem o `exp`, 15 minutos (com 5, a renovação rodaria na hora).
+6. **A versão e o sistema do app em cada pedido da API** (`X-App-Version` e `X-App-Platform`): no `monitor` (etapa 5), o log separa a build que deveria mandar o token das de antes, que chegam sem esses cabeçalhos. A versão é a do binário, pelo `expo-application` (módulo nativo novo na 0.1.2); sem ele (no Expo Go e nos binários de antes), a da config do JS, que um EAS Update pode trazer de uma versão mais nova com o mesmo nativo (a `version` fica fora do fingerprint, seção 39). O pacote só carrega quando o módulo nativo está no binário (42.5).
+7. **A revogação da Apple leva o token à mão.** Ela vai direto ao REST do Auth, por fora do SDK JS (39.4); com o cabeçalho, segue funcionando quando a exigência do App Check no login ligar (etapa 7).
+8. **Os arquivos do Firebase nativo nunca entram no repositório, que é público.** O `googleServicesFile` dos dois sistemas vem das variáveis de arquivo da EAS (42.7), e o `.gitignore` cobre os dois nomes. Sem elas, a config carrega (o CI e o `expo config` seguem), mas o prebuild para com o erro do React Native Firebase.
+9. **O servidor segue em `off`.** O `monitor` é a etapa 5, com a 0.1.2 nas lojas e o deploy das funções pelo dono. Esta etapa só põe a versão e o sistema no aviso do `monitor`.
+
+### 42.2 App
+
+| Recurso                                                          | Caminho                                                                                                                                        |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| O App Check: liga o nativo e o SDK JS e entrega o token          | `src/firebase/app-check.ts` (`startAppCheck`, `nativeTokenSource`, `getAppCheckToken`, `appCheckHeaders`, `usesDebugProvider` e `tokenExpiry`) |
+| Liga logo depois do `initializeApp`, antes do login e do banco   | `src/firebase/config.ts` (`getFirebaseApp`)                                                                                                    |
+| O token, a versão e o sistema em cada pedido da API              | `src/services/api/client.ts` (o interceptador)                                                                                                 |
+| A versão do binário                                              | `src/services/app-version.ts` (`currentAppVersion`)                                                                                            |
+| A revogação da Apple com o token                                 | `src/domains/auth/apple-account.ts` (`revokeAppleToken`)                                                                                       |
+| Os arquivos do Firebase, o App Attest e os plugins               | `app.config.ts`                                                                                                                                |
+| Os pacotes                                                       | `package.json`: o React Native Firebase 27.2.0, o `expo-build-properties` ~57.0.24 e o `expo-application` ~57.0.3                              |
+| O `firebase/app-check` e o React Native Firebase só no App Check | `eslint.config.js` (fora de `src/firebase`, o lint barra)                                                                                      |
+| Os dois arquivos fora do git                                     | `.gitignore`                                                                                                                                   |
+
+O `expo-build-properties` liga os frameworks dinâmicos no iPhone (`ios.useFrameworks: "dynamic"`): o React Native Firebase 27 só usa SPM no iOS, e a opção estática quebra o prebuild.
+
+### 42.3 Servidor
+
+- `functions/src/api/app-check.ts`: o `APP_VERSION_HEADER`, o `APP_PLATFORM_HEADER` e o `appClientOf`, que lê os dois cabeçalhos (sem os espaços das pontas, com até 32 caracteres, e `null` sem eles). O aviso do `monitor` ("api: pedido sem App Check válido") passa a levar `version` e `platform`, além do `problem` e da `route`; as builds de antes ficam com `null`.
+- O `APP_CHECK_MODE` continua `off`: publicar esta mudança não muda nada no ar.
+
+### 42.4 Testes
+
+- `src/firebase/__tests__/app-check.test.ts` (23): o provedor de depuração e o da loja, pelo `__DEV__` e pelo canal; a validade em base64url e a reserva; o Expo Go e os emuladores sem nada; o nativo ligado uma vez, com o token dele no `CustomProvider`, e a renovação que força o nativo; os pedidos por fora do SDK JS com o token, sem ele quando o atestado falha e com o prazo de espera; o nativo que falha ao ligar; o prazo de 5 s; a fonte do token do nativo (o mesmo token que força a renovação, o intervalo entre as forçadas, a forçada que devolve o mesmo token, o token que o nativo trocou sozinho e a espera depois da falha e do prazo); e as travas da build (as variáveis da EAS, o `.gitignore`, os plugins e o entitlement).
+- `src/services/__tests__/app-version.test.ts` (5): a versão do binário; a da config no Expo Go e no binário sem o módulo, sem carregar o pacote; e `null` sem as duas.
+- `src/services/api/__tests__/client.test.ts` (mais 4): o `X-Firebase-AppCheck` com o token e sem ele, e a versão e o sistema, até sem sessão.
+- `src/domains/auth/__tests__/apple-account.test.ts` (mais 2): a revogação com o token, esperando por ele só 2 s, e a sessão que troca durante a espera.
+- `functions/src/api/app-check.test.ts` (mais 3) e `functions/src/api/index.test.ts` (mais 1, e o aviso do `monitor` com `version` e `platform` em `null`).
+- Em 30/11/2026: o app com 230 suítes e 4.368 testes, as funções com 78 arquivos e 3.007 testes (4 pulados), e os tipos e o lint limpos.
+- **Jest numa worktree no Windows:** dentro de `.claude\worktrees`, o `testPathIgnorePatterns` com `<rootDir>` não casa (o `\.` da pasta vira o ponto do regex), e o `npm test` pega também os testes das funções (vitest) e os de regras. Ali, rode `npx jest --roots src`; num clone normal e no CI, nada muda.
+
+### 42.5 Conferência
+
+- **O teste de viabilidade** (30/11/2026), na branch `app-check-teste` de um clone limpo. As builds de desenvolvimento da EAS para Android (`44d8a1a5`) e para o simulador do iOS (`90a2c6e3`) concluíram: o iOS compilou com os frameworks dinâmicos, o maior risco do caminho. No emulador Android:
+  - o Firebase recusou o pedido (403 "App attestation failed") até o registro do token de depuração; depois dele, o token veio na primeira tentativa;
+  - o SDK JS recebeu o mesmo token pelo `CustomProvider`;
+  - o `verifyToken` do firebase-admin aceitou o token (o app Android, o `aud` com o número e o id do projeto, 60 minutos) e recusou uma cópia adulterada, pela assinatura;
+  - o app abriu normal na 1k.
+- **O código desta branch**, no mesmo emulador e na mesma build, que não tem o `expo-application`. Um trecho temporário no `_layout`, fora do commit, mostrou os cabeçalhos de um `GET /health` sem ir à rede: o pedido levou o token (946 caracteres, aceito pelo firebase-admin), a versão da config (`0.1.1`, porque a build não tem o módulo) e `android`. A 1k abriu sem erro no log.
+- **O pacote sem o módulo nativo:** na primeira rodada, o `expo-application` carregado num binário sem o módulo deu "Cannot find native module 'ExpoApplication'" no log de erro, mesmo com o `catch`: o React Native reporta o módulo que lança ao carregar. Desde então, o `currentAppVersion` só carrega o pacote quando o `requireOptionalNativeModule` acha o módulo.
+- **A revisão independente** (30/11/2026) achou o laço da renovação (42.1, decisão 5) e a espera longa com o nativo lento (decisão 4). Conferido sem rede, com a renovação de verdade do SDK JS (`@firebase/app-check`) e o código da branch: antes, 66 chamadas ao provedor por segundo com um token guardado havia 40 minutos; depois, 2 chamadas (uma renovação forçada) nesse caso, 1 com o token novo, 1 com o token sem `exp` e 3 com o relógio 40 minutos adiantado, que depois espera.
+- **Ambiente:** o emulador de sempre tinha 6 GB e 315 MB livres, menos que o APK de 346 MB, e o teste usou um emulador à parte, o `ImagineUP_AppCheck` (10 GB, a mesma imagem do Android 36.1). A build de desenvolvimento tem o pacote do app da loja com outra assinatura: não instala no celular que tem o app da loja. Sem o `.env`, a worktree roda o app nas fixtures, sem o Firebase, e o App Check nem liga; para conferir, copie o `.env` local, que fica fora do git.
+- **Falta o iPhone**, que precisa de um aparelho registrado na build de desenvolvimento (`eas device:create`) ou do TestFlight da 0.1.2.
+
+### 42.6 Tokens de depuração
+
+- O provedor de depuração imprime o segredo da instalação: no Android, no logcat ("Enter this debug secret into the allow list in the Firebase Console for your project"); no iPhone, no console do Xcode. Num emulador novo, que escreve muito no log, a linha se perde; o segredo fica nas `shared_prefs` do app (`com.google.firebase.appcheck.debug.store.*`), que a build de desenvolvimento deixa ler pelo `adb shell run-as br.com.imaginegroup.imagineup`.
+- O registro: no console do Firebase, em App Check, na aba Apps, no menu do app e em "Gerenciar tokens de depuração"; ou pela API (`POST https://firebaseappcheck.googleapis.com/v1/projects/1086341207703/apps/<appId>/debugTokens`), com uma conta que tenha o papel no projeto (a conta da CLI do gcloud desta máquina tem).
+- Depois de 3 recusas, o SDK do Android responde "Too many attempts" e espera: registrar o token e reabrir o app zera a espera.
+- O segredo nunca entra no repositório. Apague o token quando o aparelho sair dos testes. Registrado em 30/11/2026: "Teste de viabilidade no emulador, 30/11/2026", no app Android, para o emulador `ImagineUP_AppCheck`.
+
+### 42.7 Os arquivos do Firebase nativo
+
+- O `google-services.json` e o `GoogleService-Info.plist` vêm das variáveis de arquivo da EAS `GOOGLE_SERVICES_JSON` e `GOOGLE_SERVICE_INFO_PLIST`, com a visibilidade "secret". Em 30/11/2026, elas existem só no ambiente `development`: antes da build 0.1.2, faltam as do `production` (e as do `preview`, se houver build interna), com o ok do dono.
+- Na máquina, as duas variáveis apontam para cópias fora do repositório, baixadas do console do Firebase (Configurações do projeto, Seus apps). Desde 01/12/2026, elas ficam em `C:chaves-appleirebase-nativo`, conferidas byte a byte com as do console (46.3).
+
+### 42.8 A build 0.1.2
+
+- **De um clone normal, nunca de uma worktree.** Na worktree, o `.git` é um arquivo que aponta para fora; na EAS, a pasta `android` gerada passa a contar como projeto "bare", e a build para no `CONFIGURE_EXPO_UPDATES` com "Runtime version mismatch".
+- **Com os arquivos do Firebase na máquina.** O fingerprint conta o conteúdo do arquivo de fora (`expoConfigExternalFile`): sem as duas variáveis apontando para cópias de mesmo conteúdo, o fingerprint local sai diferente do da EAS, com o mesmo erro. Exporte as duas antes do `eas build` e do `fingerprint:generate`.
+- **O `eas update` também precisa das duas variáveis.** O runtime do update é o fingerprint local: sem as cópias de mesmo conteúdo, o update sai para um runtime que nenhum binário 0.1.2 tem, e não chega a ninguém. O `fingerprint:generate` de antes de cada update de produção pega o erro, desde que rode com as variáveis.
+- **O primeiro build iOS com o App Attest roda interativo**, no terminal do dono: ele sincroniza a capacidade App Attest no App ID e gera o perfil novo, como o primeiro com a Apple (39.11). Nunca pelo `testflight-ios.yml`.
+- **A versão** sobe para 0.1.2 no `app.config.ts` (fora do fingerprint), e junto vão o calendário, cujo modo segue com o dono, e o patch do Expo.
+
+### 42.9 As etapas do plano (30/11/2026)
+
+| #   | Etapa                                                                                                                                        | Estado                                      |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| 1   | Teste de viabilidade                                                                                                                         | feito em 30/11/2026 (42.5)                  |
+| 2   | Consoles: o Play Integrity ligado ao projeto do Cloud; os 3 SHA-256 da assinatura do Google Play e o Team ID; os dois provedores, sem exigir | feito em 30/11/2026                         |
+| 3   | Código: o App Check no Firebase e na API, fora do Expo Go e dos testes; o aviso de versão mínima; os testes e esta seção                     | o App Check, nesta seção; o aviso, em 42.10 |
+| 4   | Build 0.1.2, com o calendário e o patch do Expo                                                                                              | na seção 46                                 |
+| 5   | `APP_CHECK_MODE = 'monitor'`, com o deploy do dono, até os pedidos sem token serem só das builds de antes                                    | com a 0.1.2 nas lojas                       |
+| 6   | `enforce`, com a métrica de log e o alerta de 27.5                                                                                           | quando as builds de antes saírem de uso     |
+| 7   | Exigir no console, um de cada vez: o Firestore, o Storage e o Authentication (este ainda em prévia)                                          | depois                                      |
+| 8   | Painel: o reCAPTCHA Enterprise e a exigência nas callables                                                                                   | outra rodada                                |
+
+### 42.10 O que fica para depois
+
+- **A versão nos cabeçalhos pelo binário:** o aviso de versão mínima, da etapa 3, entrou antes deste merge, na seção 43 (PR #117), e lê a versão do binário pelo `installedVersion`, sem módulo nativo. O `currentAppVersion` daqui pode passar a usá-lo e dispensar o `expo-application` (43.7).
+- As variáveis de arquivo da EAS do `production` (42.7).
+- A conferência no iPhone.
+- Apagar o emulador `ImagineUP_AppCheck` e o token de depuração dele quando não servirem mais.
+
 ## 43. A versão mínima do app: o aviso de atualizar
 
 Origem: o plano do App Check de 30/11/2026, cuja etapa 3 pede o aviso antes do `enforce` (27.5): quem está numa versão que não manda o token do aparelho precisa ver que deve atualizar, e não só erros em toda tela. O pedido do dono no mesmo dia: "Faça o aviso de versão mínima". O App Check em si está na seção 42 (PR #116).
@@ -14459,3 +14565,125 @@ O fã que fica na Início pede, quase todo, o próprio conteúdo da tela (o mura
 - A página da central (1d) busca na hora as abas internas que o fã não abriu (a agenda da central e as missões): buscar cada uma só quando a aba interna aparecer tira de 1 a 2 pedidos por central aberta.
 - Sem temporada ativa (hoje, em produção), as centrais da Início buscam de novo depois de cada ação sem que nada delas mude; dá para pular essa busca quando a temporada em cache diz que não há temporada.
 - As outras alavancas do estudo, no servidor: tirar dos logs comuns a linha `acesso` e a de resumo, e o cache de 30 a 60 s do que é igual para todos os fãs.
+
+## 45. O show na agenda do celular: o "Eu vou" com um toque
+
+Origem: o estudo de viabilidade de 26/11/2026 (pôr a data do show no calendário do fã, de preferência no Google Agenda), que comparou a API do Google Agenda, o calendário do aparelho com permissão, a tela de novo evento do sistema e os caminhos só em JS (o link do Google Agenda, um .ics e um feed). A decisão do dono de 30/11/2026 ("Sim, um toque"): a tela do sistema, com os padrões propostos e mantidos (3 h de duração, o link do app na observação, o link do Google Agenda no iOS 16 e o aviso guardado só no aparelho). A cliente ainda confirma o escopo: a UP-30 cita a cláusula 3.1.d ("Não há integração automática com plataformas externas"), e o um toque não é integração automática, porque quem salva o evento na agenda dele é o próprio fã.
+
+Estado: construído em 30/11/2026 na branch `calendario-um-toque` do app, a partir da `main` `b8bb8f6`. Entra na `main` com a versão 0.1.2, junto com o App Check (seção 46).
+
+Trava: o `expo-calendar` (57.0.7) é um módulo nativo novo. Os dois fingerprints mudam, e nada disto chega aos binários 0.1.1 por EAS Update: pede a build 0.1.2 das duas plataformas e a revisão nas duas lojas (45.5).
+
+### 45.1 Decisões
+
+1. **A tela de novo evento do próprio sistema, já preenchida, e o fã toca em Salvar.** Nada sai do aparelho e nenhuma permissão é pedida. No Android, o Intent de inserir abre o app de agenda padrão (o Google Agenda na maioria dos aparelhos; o Calendário Samsung nos Samsung), e o fã escolhe a conta ali. No iPhone com iOS 17 ou mais, a folha "Novo evento" roda num processo separado e não pede acesso ao calendário (Apple, WWDC23, "Discover Calendar and EventKit").
+2. **A função legada do `expo-calendar`.** Só a `createEventInCalendarAsync` de `expo-calendar/legacy` deixa a folha do iPhone sem pedido: no código da 57.0.7, ela confere a permissão só abaixo do iOS 17. A `addEventWithForm`, da API nova, exige pelo menos o acesso só de escrita (um pedido a mais), e a do `expo-calendar` sem o `/legacy` lança erro.
+3. **iOS 16 (o app aceita desde o 16.4): o link do Google Agenda.** Ali a mesma função pediria o acesso total ao calendário. O link (o `calendar.google.com/calendar/r/eventedit?action=TEMPLATE`, que a doc da Calendar API indica para pôr um evento avulso) abre no Safari com o evento preenchido. É também o caminho de um aparelho sem o módulo nativo e do Android sem app de agenda (nada atende o Intent).
+4. **O evento:** o nome do show, "Cidade, UF" no local, o começo, 3 h de duração (o show não tem hora de término) e a observação "Você marcou Eu vou no ImagineUP. Confira a data e o local no app: https://imagineup-painel.vercel.app/baixar/" (o `DOWNLOAD_URL` de `src/config/links.ts`, a página Baixar com o "Abrir no app"). O começo vai como instante, e a agenda mostra na hora do aparelho, como o app. O local do show (`venue`) não entra: o app ainda não o mostra (pergunta 5 de 21.16).
+5. **Abre sozinho ao confirmar o "Eu vou"**, onde quer que ele esteja: o post de show da Início e o post aberto, o destaque e as linhas da Agenda (1m), a aba Agenda da central (1d) e os próximos shows da Explorar, que usam a mesma linha. A tela abre 350 ms depois do toque (o tempo de o "Confirmado" otimista chegar à tela), sem esperar o servidor: aberta no próprio toque, ela pausava o app antes de a troca do botão ir para o nativo, e ele voltava mostrando "Eu vou" com a presença confirmada (45.4). Desfazer antes disso cancela a tela. Desfazer o "Eu vou" não abre nada e não apaga o evento, que é do fã.
+6. **"Pôr na agenda do celular", ao lado do "Confirmado"**, para quem fechou a tela e quer pôr depois. É um botão de ícone (o `CalendarPlus`, no ciano tingido do "Confirmado"), irmão do "Eu vou" e com o foco dele ("Pôr na agenda do celular, São João de Irará", com a dica "Abre a agenda do celular com o show preenchido"). Sem presença, fica com largura 0, fora do toque e do leitor de tela; cresce e aparece pelo mesmo valor animado do "Eu vou" (com reduzir movimento, troca na hora). O "Eu vou" sem presença ganhou a dica "Confirma a presença e abre a agenda do celular".
+7. **O aviso, guardado só no aparelho.** Ao abrir a tela (e não cancelar, no iPhone; o Android não diz se o fã salvou), o app guarda, por uid, o nome, o começo e o local que foram para a agenda (`@imagineup/show-calendar/v1`, `src/stores/show-calendar.ts`). No topo da Agenda (1m), embaixo do título:
+   - **a data mudou:** o show carregado tem outro começo. O aviso diz "A data deste show mudou. Atualize na sua agenda.", e o "Pôr na agenda" abre a tela com a data nova (a nova data fica guardada, e o aviso sai);
+   - **o show saiu da agenda do app:** não está nas presenças do fã nem na agenda carregada (que já chega à data guardada), e ainda não aconteceu. O aviso diz "Este show saiu da agenda do ImagineUP. Se ele está na agenda do seu celular, apague por lá.", e o "Entendi" o tira.
+
+   Sem as presenças (ainda não chegaram), nenhum aviso. Desmarcar o "Eu vou" esquece o show; os que já passaram, e que a agenda não traz mais, saem do aparelho. O app não muda nem apaga o evento da agenda do celular. Sem push (fora do contrato), o aviso só aparece com o app aberto, na Agenda.
+
+8. **Nada muda nas permissões, nos formulários das lojas nem na política.** O plugin do `expo-calendar` põe o `READ_CALENDAR` e o `WRITE_CALENDAR` no manifesto do Android, e o `blockedPermissions` os tira, como já faz com as fotos (24.12). No iPhone, o plugin põe no Info.plist os textos de uso, em pt-BR ("O ImagineUP usa o calendário para salvar os shows em que você marcou Eu vou." e "O ImagineUP não usa os seus lembretes."): a Apple pede as chaves porque o módulo usa o EventKit, e elas não aparecem, porque o app não pede o acesso. Nada vai ao servidor: a Segurança dos dados do Play e a Privacidade do app na App Store seguem como estão (o que fica só no aparelho não é coleta para nenhuma das duas).
+9. **O "Eu vou" remonta na volta do app para a frente** (o `useForegroundEpoch` de `src/hooks`, a chave do `RsvpButton`). No Android, a tela escondida na pilha é desenhada de novo, depois de uma pausa do app, pelas props que o React gravou, e a troca que o Reanimated tinha aplicado direto no nativo se perde: confirmado na Agenda, o mesmo show na Explorar (por baixo dela) voltava mostrando "Eu vou" com a presença confirmada, e o leitor de tela lia "Confirmado". Não é só da agenda do celular: a pausa pelo botão de início do aparelho fazia o mesmo (45.4). A agenda do celular só a deixou frequente, porque o app pausa a cada "Eu vou".
+
+### 45.2 App
+
+| Recurso                                                          | Caminho                                                                                                          |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| A tela do sistema, o link do Google e o caminho de cada aparelho | `src/services/show-calendar.ts` (`openShowInCalendar`, `calendarRoute`, `showEventDetails`, `googleCalendarUrl`) |
+| Os shows guardados no aparelho, por uid                          | `src/stores/show-calendar.ts` (`useShowCalendarStore`) e a chave `ShowCalendar` de `src/storage/storage/keys.ts` |
+| Abrir, guardar e esquecer                                        | `src/domains/agenda/hooks/use-show-calendar.ts` (`useShowCalendar`)                                              |
+| A regra dos avisos                                               | `src/domains/agenda/calendar-notices.ts` (`calendarNotices`, `pastCalendarEntries`, `calendarShowOf`)            |
+| Os avisos no topo da 1m                                          | `src/domains/agenda/hooks/use-calendar-notices.ts` e `src/domains/agenda/components/calendar-notices.tsx`        |
+| O "Eu vou" que abre a tela e o "Pôr na agenda do celular"        | `src/domains/agenda/components/rsvp-button.tsx` (a prop `show` no lugar do `eventId` e do `eventTitle`)          |
+| O show do post de show                                           | `src/domains/posts/post-event-show.ts` (`postEventShow`)                                                         |
+| O link do app na observação                                      | `src/config/links.ts` (`DOWNLOAD_URL`)                                                                           |
+| O plugin e as permissões bloqueadas                              | `app.config.ts`                                                                                                  |
+| Os textos                                                        | `agenda.calendar` e `agenda.rsvp.goHint` no `src/i18n/translations.json`                                         |
+| A remontagem na volta do app para a frente                       | `src/hooks/use-foreground-epoch.ts` (`useForegroundEpoch`, um ouvinte do `AppState` para o app inteiro)          |
+
+- O módulo nativo entra pelo `requireOptionalNativeModule('ExpoCalendar')`: sem ele (uma build antiga), o `import` do `expo-calendar/legacy` quebraria o app inteiro, e o show vai pelo link do Google.
+- No Jest, o `jest.setup.js` responde a tela como o Android (`done`, sem id); o teste do serviço troca a resposta, e os das telas mockam o `openShowInCalendar`.
+
+### 45.3 Testes
+
+- `src/services/__tests__/show-calendar.test.ts`: o evento (título, local, 3 h, a observação com o link), o mesmo começo escrito com fuso, o link do Google com as datas em UTC, o caminho de cada aparelho (Android, iOS 17, iOS 26, iOS 16 e sem o módulo nativo), a tela no Android e no iOS 17 (salvou, cancelou), o link no iOS 16, o Android sem app de agenda e a falha.
+- `src/domains/agenda/__tests__/calendar-notices.test.ts`: a data que mudou, o mesmo começo escrito de outro jeito, o show que saiu, o show de hoje, sem as presenças, o show desmarcado em outro aparelho, o show além da agenda carregada, o que já passou, a ordem e os que saem do aparelho.
+- `src/domains/agenda/__tests__/rsvp.test.tsx`: confirmar abre a tela com o show e guarda a data; cancelar no iPhone não guarda; o "Pôr na agenda do celular" só com a presença, abrindo a tela de novo; desfazer não abre e esquece; e a falha avisa o leitor de tela.
+- `src/navigation/__tests__/agenda.test.tsx`: o "Eu vou" do destaque abre a tela e mostra o botão ao lado; o aviso da data que mudou abre a tela com a data nova e some; o do show que saiu some com o "Entendi".
+- `src/hooks/__tests__/use-foreground-epoch.test.tsx`: a chave sobe na volta para a frente, e não na ida para o fundo; um ouvinte só, solto quando o último sai.
+- No `rsvp.test.tsx`, também: a tela abre depois do toque, e não nele; e desfazer antes de ela abrir a cancela.
+- Em 30/11/2026: o app com 236 suítes e 4.430 testes, e os tipos e o lint limpos.
+
+### 45.4 Conferência
+
+- **No emulador Android**, em 30/11/2026, pelo Expo Go 57.0.9 no `Medium_Phone_API_36.1` (o módulo legado do `expo-calendar` está no Expo Go), com os emuladores do Firebase, o seed e a conta de teste da Camila:
+  - o "Eu vou" do post de show da Início, o da linha da Agenda e o do destaque mandaram o `android.intent.action.INSERT` para o Google Agenda (no log do sistema, com os dados do evento), sem nenhum pedido de permissão. O emulador não tem conta Google, e o próprio Google Agenda pediu para adicionar uma; num aparelho com conta, abre a tela de novo evento;
+  - ao lado do "Confirmado", o botão redondo de agenda (no ciano tingido), um foco próprio no leitor de tela ("Pôr na agenda do celular, Arrocha na Praia"); tocado, mandou o pedido de novo;
+  - com a data do show mudada no Firestore do emulador, a Agenda mostrou o aviso "A data deste show mudou. Atualize na sua agenda.", e o "Pôr na agenda" abriu a tela e tirou o aviso; com o show tirado do ar, o aviso do show que saiu, e o "Entendi" o tirou;
+  - **dois defeitos achados e corrigidos:** com a tela aberta no toque, o destaque voltava mostrando "Eu vou" com a presença confirmada (corrigido com os 350 ms da decisão 5); e a Explorar, por baixo da Agenda, voltava com o desenho de antes da troca, inclusive depois de uma pausa pelo botão de início, sem a agenda do celular (corrigido com a decisão 9). Depois das duas correções, a Agenda e a Explorar voltaram certas nos dois caminhos (o leitor de tela e o desenho dizendo a mesma coisa);
+  - à parte: neste AVD, trocar de aba às vezes deixava a tela parada na Início (a barra mudava, o conteúdo não), como o escurecer da Início que já se conhecia nele; os testes foram pelos links diretos.
+- **No iPhone:** só com a build 0.1.2 (o `expo-calendar` é nativo): a folha sem pedido no iOS 17 ou mais e, se houver aparelho, o link do Google no iOS 16.
+
+### 45.5 Publicação
+
+1. **Merge** perto da build 0.1.2, junto com o App Check (PR #116), com o CI verde e os fingerprints novos das duas plataformas calculados na `main` depois dos dois merges.
+2. **Build 0.1.2 das duas plataformas** e revisão nas duas lojas. Nas notas da revisão da Apple, uma linha em inglês sobre o botão (a folha do sistema, sem pedir acesso ao calendário).
+3. **Fora do app, só com o ok do dono:** uma pergunta no FAQ do site ("Como ponho um show na agenda do meu celular?") e o card no Notion.
+
+### 45.6 Limites aceitos
+
+- O app não fica sabendo se o fã salvou no Android, e não muda nem apaga o evento depois: o aviso de 45.1 (decisão 7) é o caminho.
+- A remontagem na volta do app (decisão 9) tira o "+N" que ainda estivesse subindo do botão.
+- Salvar duas vezes deixa dois eventos na agenda do celular; o app não confere o que já está lá (pediria a permissão de leitura).
+- O aviso só aparece na Agenda (1m), com a agenda e as presenças carregadas; o show além das páginas carregadas só avisa da data quando a página dele chega.
+- No iOS 16, o link do Google só serve para quem usa o Google Agenda e está logado no navegador.
+- Os shows guardados são por aparelho: outro aparelho do mesmo fã não sabe o que foi para a agenda daqui.
+
+## 46. A versão 0.1.2: o App Check, o calendário e o patch do Expo
+
+Origem: a decisão do dono de 30/11/2026, no plano do App Check, de juntar na 0.1.2 o App Check, o calendário e o patch do Expo ("sim melhor"), e o pedido de 01/12/2026 para preparar a build com os dois ("Sim, com os dois"). Incluir o calendário é decisão do dono; a confirmação do escopo pela cliente (a cláusula 3.1.d, seção 45) segue com ele.
+
+Estado: preparada em 01/12/2026 na branch `versao-0-1-2`, a partir da `main` `cbf6dad`: as branches `app-check` (PR #116, seção 42) e `calendario-um-toque` (PR #125, seção 45) juntas, o patch do Expo e a versão 0.1.2. As builds e o envio às lojas vêm depois do merge (46.4).
+
+Trava: muda os dois fingerprints (46.3). Depois do merge, os EAS Updates da `main` só servem à 0.1.2. Um conserto para os binários 0.1.1 (Android `a7c110e3a2ec0320a0794bf7dfe243a3c578bf96` e iOS `e78af876143c09a663c1762f9b9b8d5c5c6d445f`) sai de uma branch a partir da `cbf6dad`, o último commit da `main` antes do merge, com os dois fingerprints conferidos.
+
+### 46.1 O que entra
+
+- **O App Check (seção 42):** o token do aparelho no Firebase e na API, sem exigir nada (a `api` segue em `off`).
+- **O show na agenda do celular (seção 45):** o "Eu vou" com um toque.
+- **O patch do Expo:** o `expo` de 57.0.28 para 57.0.34 e, pelo `npx expo install --fix`, os pacotes da SDK nas versões que ele espera: `expo-dev-client` 57.0.22, `expo-image-manipulator` 57.0.23, `expo-image-picker` 57.0.22, `expo-linking` 57.0.14, `expo-splash-screen` 57.0.12 e `expo-updates` 57.0.29. O `expo-router` fica em 57.0.26 (46.2). Vêm junto, no lock, o `@expo/cli` 57.0.35 (sem o `zod` 3 de antes), o `@expo/config-plugins` 57.0.13 (com o `xcode` 4, sem o `uuid` 7) e o `@expo/fingerprint` 0.20.17.
+- **As ferramentas do build, só no lock e dentro das faixas:** o `cross-spawn` 7.1.2 (a falha crítica é de quem roda comandos no Windows) e o `@typescript-eslint` 8.74.0. Nada disso vai ao celular.
+- **A versão 0.1.2** no `app.config.ts`, fora do fingerprint (seção 39).
+
+### 46.2 A junção e o patch
+
+- **Os conflitos foram só de acréscimo dos dois lados:** os plugins no `app.config.ts` (os do React Native Firebase e o `expo-build-properties`, depois o `expo-calendar`), as dependências no `package.json` e o lock. O lock saiu do da `main` com o App Check, completado pelo `npm install --package-lock-only`, e as 11 linhas do `expo-calendar` ficaram iguais às da branch dele. A nota, o `CLAUDE.md` e o `AGENTS.md` juntaram sozinhos.
+- **O `expo-router` fica em 57.0.26.** No 57.0.32, a tela das abas (`BottomTabView`) só deixa à mostra a aba fora de foco enquanto a troca anima: terminada a troca, ela vai a `display: none`, mesmo com o `animation: 'fade'` e o `detachInactiveScreens={false}` do layout das abas, e a vizinha entraria em branco no arraste entre as abas. O teste do reduzir movimento de `tabs-layout.test.tsx`, o único que confere o `display`, pegou. O 57.0.32 também não resolve o aviso do `query-string` (46.3). Por isso o `package.json` fixa o 57.0.26, a versão no ar, e o põe no `expo.install.exclude`, ao lado do `@shopify/flash-list`, para o `expo install --check` e o `expo-doctor` não pedirem a troca. Subir o `expo-router` (a SDK 58) pede refazer as vizinhas do arraste.
+- **Nos outros pacotes, o código nativo quase não muda:** a splash e o `expo-linking` só trocam o número da versão; o `expo-updates` grava o arquivo baixado só depois de conferir o hash e o força ao disco (Android) e manda menos avisos de progresso ao JS (iOS); o `expo-constants` põe aspas no caminho do script do build do iOS.
+- **O `@expo/ui` 57.0.26**, que o `expo-router` puxa, ficou aninhado nele (`node_modules/expo-router/node_modules`), e o autolinking o acha nos dois sistemas.
+
+### 46.3 Conferido (01/12/2026)
+
+- **Os dois juntos, antes do patch:** os tipos, o lint, o app com 241 suítes e 4.502 testes, e as funções com os tipos e os 3.034 testes.
+- **Com o patch e o `expo-router` em 57.0.26:** os tipos, o lint, o app com 241 suítes e 4.502 testes, o `expo install --check` e as 21 conferências do `expo-doctor`. Com o `expo-router` 57.0.32, o teste do reduzir movimento de `tabs-layout.test.tsx` falhava (46.2).
+- **O `npm audit`** foi de 27 avisos (1 crítico, 13 altos e 13 moderados) para 13 (10 altos e 3 moderados). Ficam:
+  - o `decode-uri-component` do `query-string` 7 do `expo-router`, que só sai na SDK 58 (o `query-string` 7 prende a versão 0.2): um link malicioso aberto no app pode travá-lo;
+  - o `@grpc/grpc-js` do `firebase` (o do app e o que o React Native Firebase traz), que só roda em Node;
+  - o `minimatch` do `@expo/fingerprint` e o `@firebase/rules-unit-testing`, só na máquina e nos testes.
+- **Os arquivos do Firebase nativo** desta máquina (`C:\chaves-apple\firebase-nativo`) são iguais aos do console: baixados de novo pela CLI do Firebase em 01/12/2026 e comparados byte a byte.
+- **Os fingerprints**, com as duas variáveis de 42.7 apontando para eles: Android `df4527f4b002c2dbc1564ebf3b90fe59faa3a454` e iOS `bfb7b9f6505e01348a79e758e6a49a614dff988a`. Eles dependem do conteúdo dos arquivos, e não do caminho (o mesmo conteúdo em outra pasta deu o mesmo Android); sem as variáveis, o Android sai outro.
+
+### 46.4 A publicação
+
+1. **As variáveis de arquivo da EAS do `production`** (`GOOGLE_SERVICES_JSON` e `GOOGLE_SERVICE_INFO_PLIST`, secret), a partir das cópias de `C:\chaves-apple\firebase-nativo`, com o ok do dono.
+2. **O merge**, com o CI verde, e os fingerprints conferidos de novo na `main`.
+3. **A build Android de produção**, sem interação, da pasta principal do app (um clone normal, nunca uma worktree), com o `npm ci`, o `EXPO_NO_DOTENV=1` e as duas variáveis.
+4. **A build iOS de produção, interativa**, no terminal do dono, pelo `build-ios.ps1` da pasta `ImagineUP-loja` (que desde 01/12/2026 exporta as duas variáveis): ela sincroniza a capacidade App Attest no App ID e refaz o perfil (42.8).
+5. **O envio, só com o ok do dono:** o iOS ao TestFlight (`eas submit`), a conferência no iPhone (a folha do calendário sem pedido no iOS 17 ou mais e o token do App Check) e a revisão da Apple, com a linha em inglês do calendário nas notas (45.5); o `.aab` ao Play Console (o dono sobe o arquivo) e a revisão do Google.
+6. **Depois, com a 0.1.2 ao alcance de todos:** o `config/app.minimumVersion` (seção 43) e o `APP_CHECK_MODE = 'monitor'` (etapa 5 de 42.9).

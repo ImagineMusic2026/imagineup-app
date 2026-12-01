@@ -71,6 +71,13 @@ export const EXISTING_ACCOUNT_CHECK_MS = 3_000;
 export const APPLE_REVOKE_TIMEOUT_MS = 10_000;
 
 /**
+ * Quanto a revogação espera pelo token do App Check (seção 42), dentro do
+ * prazo dela: sem a exigência no login, ela vale sem o token, e o atestado
+ * lento não pode gastar o prazo inteiro.
+ */
+export const APPLE_REVOKE_APP_CHECK_WAIT_MS = 2_000;
+
+/**
  * O bundle ID do app no iOS, o `BUNDLE_ID` do `app.config.ts` (um teste
  * confere os dois). Vai no cabeçalho `X-Ios-Bundle-Identifier` da revogação
  * da Apple, como o SDK do Firebase para iOS manda em todo pedido: o código da
