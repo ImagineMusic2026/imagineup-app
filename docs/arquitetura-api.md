@@ -7462,8 +7462,8 @@ Antes, a regra do Storage aceitava qualquer JPEG de até 1 MiB na pasta do fã, 
 
 `api/app-check.ts`: o `checkAppCheck` lê o cabeçalho `X-Firebase-AppCheck` e confere pelo `getAppCheck().verifyToken` do firebase-admin, conforme o `APP_CHECK_MODE`:
 
-- `off` (hoje): não lê o cabeçalho.
-- `monitor`: confere e só registra no log o pedido sem token (`missing`) ou com token inválido (`invalid`), com a rota; o pedido segue.
+- `off` (até 01/12/2026): não lê o cabeçalho.
+- `monitor` (desde 01/12/2026, 42.11): confere e só registra no log o pedido sem token (`missing`) ou com token inválido (`invalid`), com a rota; o pedido segue.
 - `enforce`: recusa esses pedidos com 403 `app_check_failed` ("Não deu para confirmar este aparelho. Atualize o app e tente de novo."), antes do token do Firebase. É 403, e não 401, porque o 401 faz o axios do app renovar o ID token e repetir à toa. A falha ao buscar as chaves do Google (o firebase-admin devolve com o código de token inválido e a causa `key-fetch-error`, como no ID token) é 503 `unavailable` com `Retry-After`, e não 403: o aparelho não tem culpa (no `monitor`, o log diz `unavailable`).
 
 Por que desligado: o app usa o SDK JS do Firebase, que no React Native não tem atestado do aparelho (decisão 2 do `CLAUDE.md`), e o Expo Go não roda módulo nativo. O atestado precisa da build das lojas: no Android, o Play Integrity, com o app no Play Console (a conta da cliente ainda espera a verificação, UP-4); no iOS, o App Attest, com a conta Apple (UP-3).
@@ -7476,7 +7476,7 @@ Para ligar, na ordem:
 4. Trocar para `enforce` quando as builds antigas saírem de uso (as que não mandam o token passam a receber 403). Junto com o `enforce`, uma métrica de log sobre a linha `api` com o `code` `app_check_failed` e um alerta por taxa, ao canal de 31.4: com a atestação quebrada numa build, todo pedido do fã recebe 403, o alerta (b) de 31.4 só olha os 5xx, e o `GET /health`, que vem antes do App Check, segue 200 (seção 32, 32.16).
 5. Depois, ligar a exigência do App Check no console para o Firestore e o Storage (o perfil e a foto, que o app acessa direto) e, no painel, o reCAPTCHA Enterprise com o `enforceAppCheck` nas callables. Isso é do painel e de outra rodada.
 
-Andamento (30/11/2026): o passo 1 foi feito nos consoles, só com o App Attest no iPhone (sem o DeviceCheck, que pede outra chave `.p8`), sem exigir nada; o passo 2 está na seção 42, na branch `app-check`, e muda o fingerprint (build 0.1.2). A `api` segue em `off`. Em 01/12/2026, com a 0.1.2 no ar nas duas lojas (46.5), o passo 3, o `monitor`, foi preparado (42.11).
+Andamento: em 30/11/2026, o passo 1 foi feito nos consoles, só com o App Attest no iPhone (sem o DeviceCheck, que pede outra chave `.p8`), sem exigir nada; o passo 2, na seção 42, muda o fingerprint e entrou na build 0.1.2 (seção 46). Em 01/12/2026, com a 0.1.2 no ar nas duas lojas (46.6), o passo 3, o `monitor`, foi ao ar (42.11.1).
 
 ### 27.6 `artists` fechado para o fã
 
@@ -14385,8 +14385,8 @@ O `expo-build-properties` liga os frameworks dinâmicos no iPhone (`ios.useFrame
 | 1   | Teste de viabilidade                                                                                                                         | feito em 30/11/2026 (42.5)                  |
 | 2   | Consoles: o Play Integrity ligado ao projeto do Cloud; os 3 SHA-256 da assinatura do Google Play e o Team ID; os dois provedores, sem exigir | feito em 30/11/2026                         |
 | 3   | Código: o App Check no Firebase e na API, fora do Expo Go e dos testes; o aviso de versão mínima; os testes e esta seção                     | o App Check, nesta seção; o aviso, em 42.10 |
-| 4   | Build 0.1.2, com o calendário e o patch do Expo                                                                                              | na seção 46                                 |
-| 5   | `APP_CHECK_MODE = 'monitor'`, com o deploy do dono, até os pedidos sem token serem só das builds de antes                                    | na 42.11                                    |
+| 4   | Build 0.1.2, com o calendário e o patch do Expo                                                                                              | no ar nas duas lojas em 01/12/2026 (46.6)   |
+| 5   | `APP_CHECK_MODE = 'monitor'`, com o deploy do dono, até os pedidos sem token serem só das builds de antes                                    | no ar desde 01/12/2026 (42.11.1)            |
 | 6   | `enforce`, com a métrica de log e o alerta de 27.5                                                                                           | quando as builds de antes saírem de uso     |
 | 7   | Exigir no console, um de cada vez: o Firestore, o Storage e o Authentication (este ainda em prévia)                                          | depois                                      |
 | 8   | Painel: o reCAPTCHA Enterprise e a exigência nas callables                                                                                   | outra rodada                                |
@@ -14394,13 +14394,13 @@ O `expo-build-properties` liga os frameworks dinâmicos no iPhone (`ios.useFrame
 ### 42.10 O que fica para depois
 
 - **A versão nos cabeçalhos pelo binário:** o aviso de versão mínima, da etapa 3, entrou antes deste merge, na seção 43 (PR #117), e lê a versão do binário pelo `installedVersion`, sem módulo nativo. O `currentAppVersion` daqui pode passar a usá-lo e dispensar o `expo-application` (43.7).
-- As variáveis de arquivo da EAS do `production` (42.7).
-- A conferência no iPhone.
+- As variáveis de arquivo da EAS do `production` (42.7): criadas em 01/12/2026 (46.5).
+- A conferência no iPhone: o token do App Attest no `monitor` (42.11.1).
 - Apagar o emulador `ImagineUP_AppCheck` e o token de depuração dele quando não servirem mais.
 
 ### 42.11 O modo `monitor` (etapa 5)
 
-Estado: preparado em 01/12/2026 na branch `app-check-monitor`, a partir da `main` `bb30185`, com a 0.1.2 aprovada e no ar nas duas lojas (46.5). É o passo 3 de 27.5 e a etapa 5 de 42.9, pedido pelo dono no mesmo dia ("Sim, prepare"). O deploy da `api` espera o ok dele.
+Estado: no ar desde 01/12/2026, às 10:42:48Z (42.11.1). Preparado no mesmo dia na branch `app-check-monitor`, a partir da `main` `bb30185`, com a 0.1.2 aprovada e no ar nas duas lojas (46.6). É o passo 3 de 27.5 e a etapa 5 de 42.9, pedido pelo dono no mesmo dia ("Sim, prepare").
 
 - **O que muda:** o `APP_CHECK_MODE` passa de `off` a `monitor` (`functions/src/api/app-check.ts`). A `api` confere o token de cada pedido depois da saúde e da `/app/version` e antes do login. Sem token (`missing`), com um token que não vale (`invalid`) ou sem as chaves do Google (`unavailable`), ela escreve no log o aviso "api: pedido sem App Check válido", com o `problem`, a `route`, a `version` e a `platform` do app, e o pedido segue como antes. Nenhuma resposta muda.
 - **Só a `api`:** desde a `api` no ar (`528dd77`, 31.15.5), as funções só mudaram nela (o PR #127 pôs a versão e o sistema no aviso); nas outras, só um teste. O deploy é o `deploy --only functions:api`, sem `--force`, como em 31.15.5.
@@ -14418,6 +14418,14 @@ Estado: preparado em 01/12/2026 na branch `app-check-monitor`, a partir da `main
 - **Quando passar ao `enforce`** (etapa 6 de 42.9): quando os avisos forem só de `version` nula, das builds de antes, e quase todos os fãs estiverem na 0.1.2, com o `config/app.minimumVersion` gravado antes (seção 43). Junto, a métrica de log e o alerta de 27.5.
 - **Desfazer:** `APP_CHECK_MODE = 'off'` e o deploy da `api`.
 - **Conferido:** os tipos e os 3.034 testes das funções, com os dois testes que prendem o modo da função publicada trocados para `monitor`.
+
+#### 42.11.1 No ar (01/12/2026)
+
+- **A publicação:** o merge do PR #129 saiu às 10:40:31Z (`main` `bad5c8d`), com o CI verde e o ok do dono ("Sim, publique"). O Claude publicou só a `api` (`deploy --only functions:api`, sem `--force`), da pasta `imagineup-app-deploy` na `bad5c8d`, com o mesmo lock da publicação anterior e sem silenciar os alertas, como em 31.15.5. O deploy rodou das 10:40:56Z às 10:42:48Z (das 07:40 às 07:42 em Brasília) e deixou a revisão `api-00018-hiy`, com todo o tráfego e a mesma configuração.
+- **A conferência:** a saúde deu 200, a `/app/version` deu 200 (com o mínimo vazio), o `/me/wallet` sem login deu 401 e uma rota que não existe deu 404. O primeiro aviso saiu às 10:43:12Z, desse `/me/wallet` (`missing`, com a `version` nula), e nenhum erro.
+- **O teste do dono, no Android:** às 10:58Z, ainda na 0.1.1, o app fez 16 pedidos, todos `missing` e sem versão. Depois de atualizar, das 10:59:14Z às 11:00:28Z, a 0.1.2 fez 29 pedidos com o token válido: nenhum aviso, todos 200, do mesmo endereço e com o user agent `okhttp`, entre eles o `PUT` e o `DELETE` do "Eu vou".
+- **Como casar o aviso com o pedido:** o `trace` do aviso é o mesmo da linha `acesso` (no bucket `registros-de-acesso`, com o IP e o uid) e do registro de pedido do Cloud Run (com a rota, o status e o user agent). Um pedido sem aviso com o mesmo `trace` passou com o token válido. Se a exclusão dos pedidos abaixo de 500 for ligada no `_Default` (31.15.4), o registro de pedido sai, e a conta passa a ser pela linha `acesso`, por uid, sem a rota.
+- **Falta:** o iPhone, com o App Attest, quando o dono usar a 0.1.2 nele, e a leitura do log em um ou dois dias, para ver quanto ainda chega das builds de antes e se algum aviso tem a `version` 0.1.2.
 
 ## 43. A versão mínima do app: o aviso de atualizar
 
@@ -14670,7 +14678,7 @@ Trava: o `expo-calendar` (57.0.7) é um módulo nativo novo. Os dois fingerprint
 
 Origem: a decisão do dono de 30/11/2026, no plano do App Check, de juntar na 0.1.2 o App Check, o calendário e o patch do Expo ("sim melhor"), e o pedido de 01/12/2026 para preparar a build com os dois ("Sim, com os dois"). Incluir o calendário é decisão do dono; a confirmação do escopo pela cliente (a cláusula 3.1.d, seção 45) segue com ele.
 
-Estado: preparada em 01/12/2026 na branch `versao-0-1-2`, a partir da `main` `cbf6dad`: as branches `app-check` (PR #116, seção 42) e `calendario-um-toque` (PR #125, seção 45) juntas, o patch do Expo e a versão 0.1.2. Mesclada no mesmo dia, às 06:34:58Z (PR #127, `main` `1a1c351`). As builds (Android 6 e iOS 7) foram à revisão das duas lojas em 01/12/2026 (46.5).
+Estado: preparada em 01/12/2026 na branch `versao-0-1-2`, a partir da `main` `cbf6dad`: as branches `app-check` (PR #116, seção 42) e `calendario-um-toque` (PR #125, seção 45) juntas, o patch do Expo e a versão 0.1.2. Mesclada no mesmo dia, às 06:34:58Z (PR #127, `main` `1a1c351`). As builds (Android 6 e iOS 7) foram à revisão das duas lojas e estão no ar desde 01/12/2026 (46.5 e 46.6).
 
 Trava: muda os dois fingerprints (46.3). Depois do merge, os EAS Updates da `main` só servem à 0.1.2. Um conserto para os binários 0.1.1 (Android `a7c110e3a2ec0320a0794bf7dfe243a3c578bf96` e iOS `e78af876143c09a663c1762f9b9b8d5c5c6d445f`) sai de uma branch a partir da `cbf6dad`, o último commit da `main` antes do merge, com os dois fingerprints conferidos.
 
@@ -14724,6 +14732,12 @@ Trava: muda os dois fingerprints (46.3). Depois do merge, os EAS Updates da `mai
    - a versão 0.1.2 da App Store tem a build 7, o "O que há de novo" aprovado pelo dono ("Agora, ao marcar Eu vou num show, você põe a data na agenda do seu celular com um toque. Também reforçamos a segurança do app e corrigimos pequenos problemas."), as notas da revisão com o parágrafo do Entrar com a Apple encurtado e o do calendário (3.998 de 4.000 caracteres) e o lançamento manual;
    - no Play, o dono subiu o `.aab`, e a versão de produção "6 (0.1.2)" saiu com a nota "Agora você põe os shows na agenda do celular com um toque, e o app ficou mais seguro.", em 100%. A Segurança dos dados não mudou: os IDs do dispositivo já tinham a finalidade de segurança e prevenção de fraudes;
    - as duas foram à revisão em 01/12/2026, com o ok do dono ("Sim, mande as duas").
-6. **Depois da aprovação:** liberar a versão do iPhone (lançamento manual, com o ok do dono); o Android vai ao ar sozinho (publicação gerenciada desligada). Com a 0.1.2 ao alcance de todos, o passo 6 de 46.4.
+6. **Depois da aprovação:** liberar a versão do iPhone (lançamento manual, com o ok do dono); o Android vai ao ar sozinho (publicação gerenciada desligada). Com a 0.1.2 ao alcance de todos, o passo 6 de 46.4. A liberação, a publicação do Android e o `monitor` saíram no mesmo dia (46.6).
 
 **Armadilha:** capacidade nova no App ID (como o App Attest) pode não ficar ligada pela sincronização da EAS com a chave da API. Se a EAS disser "Enabled" de novo a cada build, ou a assinatura falhar por falta da capacidade, conferir a caixa em Identifiers no portal da Apple, marcar à mão e deixar a EAS refazer o perfil.
+
+### 46.6 No ar (01/12/2026)
+
+- **iPhone:** a Apple aprovou a 0.1.2 no mesmo dia (o e-mail "eligible for distribution"), e o Claude a liberou às 10:17Z, com o ok do dono ("Sim, libere"). O diálogo listou só o Brasil, e a página recarregada mostrou a 0.1.2 em "Pronto para distribuição". Às 10:44Z, a página da App Store já mostrava a 0.1.2, de 01/12/2026.
+- **Android:** o Google aprovou no mesmo dia, e a versão foi ao ar sozinha, em 100% (a publicação gerenciada está desligada). Às 10:18Z, a produção do Play Console mostrava "Última versão: 6 (0.1.2)", sem mudança pendente.
+- **Depois:** o `monitor` foi ao ar às 10:42:48Z (42.11.1). Ficam, com o ok do dono, o `config/app.minimumVersion` 0.1.2 nos dois sistemas (seção 43), para quem ficou na 0.1.1 ver o aviso de atualizar, e a conferência no iPhone: a folha do calendário sem pedido de acesso, no iOS 17 ou mais (45.4), e o token do App Attest (42.11.1).
