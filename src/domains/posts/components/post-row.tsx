@@ -17,6 +17,7 @@ import { formatRelativeAgoSpoken, formatRelativeShort } from '@/utils/date';
 import { formatCompact, formatNumber, formatPointsDelta, formatPointsSpoken } from '@/utils/number';
 
 import { useSharePoints, useSharePost } from '../hooks/use-share-post';
+import { postEventShow } from '../post-event-show';
 import type { Post } from '../types';
 
 // A partir daqui, a contagem vira "12 mil" para caber na pílula.
@@ -161,7 +162,7 @@ export function PostRow({ post }: PostRowProps) {
         </PressableScale>
         <View style={styles.chips}>
           {post.event ? (
-            <RsvpChip eventId={post.event.id} eventTitle={post.event.title} />
+            <RsvpChip show={postEventShow(post.event)} />
           ) : (
             <ShareChips post={post} spokenTime={spokenTime} />
           )}
