@@ -14,8 +14,7 @@ import type { AgendaEvent } from './types';
  *   do ar). Só o fã apaga o evento da agenda do celular.
  */
 export type CalendarNotice =
-  | { kind: 'changed'; show: CalendarShow }
-  | { kind: 'removed'; eventId: string; title: string };
+  { kind: 'changed'; show: CalendarShow } | { kind: 'removed'; eventId: string; title: string };
 
 export interface CalendarNoticesInput {
   entries: CalendarEntries;

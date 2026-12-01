@@ -84,9 +84,7 @@ export function googleCalendarUrl(show: CalendarShow): string {
     ['location', details.location],
     ['details', details.notes],
   ];
-  const query = params
-    .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
-    .join('&');
+  const query = params.map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('&');
   return `${GOOGLE_CALENDAR_URL}?${query}`;
 }
 

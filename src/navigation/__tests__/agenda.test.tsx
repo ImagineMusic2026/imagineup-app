@@ -494,8 +494,10 @@ describe('avisos da agenda do celular (seção 44)', () => {
     renderRouter(appTree, { initialUrl: '/agenda' });
     fireEvent.press(await screen.findByRole('button', { name: `Eu vou, ${SHOW}` }));
 
-    expect(open).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'sao-joao-irara', title: SHOW, place: 'Irará, BA' }),
+    await waitFor(() =>
+      expect(open).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'sao-joao-irara', title: SHOW, place: 'Irará, BA' }),
+      ),
     );
     expect(
       await screen.findByRole('button', { name: t('agenda.calendar.label', { show: SHOW }) }),

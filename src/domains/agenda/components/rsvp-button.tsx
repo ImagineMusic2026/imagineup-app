@@ -21,6 +21,7 @@ import { pillMinHeight } from '@/components/pill';
 import { PointsToast } from '@/components/points-toast';
 import { PressableScale } from '@/components/pressable-scale';
 import { MAX_FONT_SCALE, maxFontScaleOf, Text } from '@/components/text';
+import { useForegroundEpoch } from '@/hooks/use-foreground-epoch';
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
 import { t } from '@/i18n';
 import type { CalendarShow } from '@/services/show-calendar';
@@ -164,6 +165,13 @@ const LOOKS: Record<RsvpLook, LookStyle> = {
 };
 
 const TIMING = { duration: motion.duration.base, easing: motion.easing.out };
+/**
+ * A tela de novo evento abre depois de o "Confirmado" chegar à tela (seção
+ * 44). Aberta no toque, ela pausava o app antes de a troca do botão ir para o
+ * nativo, e ele voltava mostrando "Eu vou" com a presença confirmada (no
+ * emulador Android, 44.4).
+ */
+const CALENDAR_AFTER_CONFIRM_MS = motion.duration.base + 100;
 // Nenhum rótulo chega perto disso, nem com a fonte grande.
 const RULER_WIDTH = 1000;
 
@@ -282,13 +290,29 @@ function CalendarAction({ show, look, progress, going, onPress, testID }: Calend
  * "Pôr na agenda do celular" fica ao lado do "Confirmado" para depois.
  * Desfazer esquece o show no aparelho; o evento fica na agenda do celular.
  */
-export function RsvpButton({ show, look: lookName, style, testID }: RsvpButtonProps) {
+export function RsvpButton(props: RsvpButtonProps) {
+  // Remonta na volta do app para a frente, com o estado de agora. No Android,
+  // a tela escondida na pilha (a Explorar, por baixo da Agenda) é desenhada de
+  // novo depois de uma pausa pelas props que o React gravou, e a troca que o
+  // Reanimated tinha aplicado direto no nativo se perdia: o botão voltava
+  // mostrando "Eu vou" com a presença confirmada. A pausa vem a cada vez que
+  // o "Eu vou" abre a agenda do celular (seção 44), mas também do botão de
+  // início do aparelho.
+  const epoch = useForegroundEpoch();
+  return <RsvpButtonBody key={epoch} {...props} />;
+}
+
+function RsvpButtonBody({ show, look: lookName, style, testID }: RsvpButtonProps) {
   const { id: eventId, title: eventTitle } = show;
   const look = LOOKS[lookName];
   const known = useIsGoing(eventId);
   const going = known ?? false;
   const rsvp = useRsvpMutation(eventId);
   const calendar = useShowCalendar();
+  // A tela do sistema que ainda vai abrir: desfazer antes dela a cancela.
+  const pendingCalendar = useRef<{ timer: ReturnType<typeof setTimeout> | null }>({
+    timer: null,
+  });
   const reducedMotion = usePrefersReducedMotion();
   const progress = useSharedValue(going ? 1 : 0);
   const shown = useRef({ eventId, loaded: known !== undefined });
@@ -338,14 +362,27 @@ export function RsvpButton({ show, look: lookName, style, testID }: RsvpButtonPr
   // O botão fica no meio do alvo de 44: o "+N" nasce no topo dele, não no do alvo.
   const toastBottom = layout.minTouchTarget - (layout.minTouchTarget - look.minHeight) / 2;
 
+  useEffect(() => {
+    const pending = pendingCalendar.current;
+    return () => {
+      if (pending.timer) clearTimeout(pending.timer);
+    };
+  }, []);
+
   const toggle = (): void => {
+    const pending = pendingCalendar.current;
+    if (pending.timer) clearTimeout(pending.timer);
+    pending.timer = null;
     if (going) {
       rsvp.setGoing(false);
       calendar.forget([eventId]);
       return;
     }
     rsvp.setGoing(true);
-    void calendar.add(show);
+    pending.timer = setTimeout(() => {
+      pending.timer = null;
+      void calendar.add(show);
+    }, CALENDAR_AFTER_CONFIRM_MS);
   };
 
   return (
@@ -365,9 +402,7 @@ export function RsvpButton({ show, look: lookName, style, testID }: RsvpButtonPr
             <Animated.View style={[styles.content, restFixed, going && overlay, restLabelStyle]}>
               <RestLabel look={look} />
             </Animated.View>
-            <Animated.View
-              style={[styles.content, goingFixed, !going && overlay, goingLabelStyle]}
-            >
+            <Animated.View style={[styles.content, goingFixed, !going && overlay, goingLabelStyle]}>
               <GoingLabel look={look} />
             </Animated.View>
           </Animated.View>

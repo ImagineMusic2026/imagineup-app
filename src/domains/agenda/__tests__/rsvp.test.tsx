@@ -458,8 +458,10 @@ describe('"Eu vou" e a agenda do celular (seção 44)', () => {
 
     fireEvent.press(go);
 
+    // A tela abre logo depois de o "Confirmado" chegar à tela, e não no toque.
+    expect(open).not.toHaveBeenCalled();
+    await waitFor(() => expect(open).toHaveBeenCalledWith(EVENT_SHOW));
     expect(open).toHaveBeenCalledTimes(1);
-    expect(open).toHaveBeenCalledWith(EVENT_SHOW);
     await waitFor(() =>
       expect(saved()?.[EVENT.id]).toEqual({
         title: EVENT.title,
@@ -478,8 +480,20 @@ describe('"Eu vou" e a agenda do celular (seção 44)', () => {
     fireEvent.press(await screen.findByRole('button', { name: goLabel }));
 
     expect(await screen.findByRole('button', { name: goingLabel })).toBeSelected();
+    await waitFor(() => expect(open).toHaveBeenCalled());
     await waitFor(() => expect(client.isMutating()).toBe(0));
     expect(saved()).toBeUndefined();
+  });
+
+  it('desfazer antes de a tela abrir a cancela', async () => {
+    render(<RsvpChip show={EVENT_SHOW} />, { wrapper });
+    fireEvent.press(await screen.findByRole('button', { name: goLabel }));
+    fireEvent.press(await screen.findByRole('button', { name: goingLabel }));
+
+    expect(await screen.findByRole('button', { name: goLabel })).toBeTruthy();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 500)));
+    expect(open).not.toHaveBeenCalled();
+    await waitFor(() => expect(client.isMutating()).toBe(0));
   });
 
   it('o botão da agenda do celular só aparece com a presença e abre a tela de novo', async () => {
@@ -490,6 +504,7 @@ describe('"Eu vou" e a agenda do celular (seção 44)', () => {
     fireEvent.press(screen.getByRole('button', { name: goLabel }));
     const calendar = await screen.findByRole('button', { name: calendarLabel });
     expect(calendar).toHaveProp('accessibilityHint', t('agenda.calendar.hint'));
+    await waitFor(() => expect(open).toHaveBeenCalledTimes(1));
 
     fireEvent.press(calendar);
     expect(open).toHaveBeenCalledTimes(2);
