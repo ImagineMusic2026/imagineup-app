@@ -4151,7 +4151,7 @@ O ranking da temporada deixa de ser de exemplo. O geral, o de cada central, a po
 
 Origem: o levantamento de 05/10/2026 (bloco 8 e pergunta 6), a direção da seção 10, a decisão 8 e a pergunta 13 de 19.1, o `updateSeason` e a regra `rank` do bloco 7 (22.6 e 22.8) e o pedido do dono de 06/10/2026. A duração das temporadas, o título do 1º lugar e o tamanho do "top 10" do card "Você" vêm da cliente (UP-9 e UP-48), com padrão no código. As telas do painel (Ranking e temporadas) são do bloco 11. A build sem emulador continua nas fixtures, e o `EXPO_PUBLIC_API_URL` segue a regra da seção 13.
 
-Estado: desenho de 06/10/2026, revisado no mesmo dia contra o código dos blocos 1 a 7 (a revisão trouxe a temporada fechada lida do arquivo, as contagens numa transação só de leitura, a página de central que relê o `centralPoints`, as recusas novas do `config/season`, a callable `closeSeasonNow` e o nome guardado no arquivo); feito em 06/10/2026 no app e nas funções e publicado em 07/10/2026 (ordem planejada em 23.18; como foi, em 26.21). O que o código fez diferente do desenho, e por quê, está em 23.20. O nível na linha e o ranking da semana (fases 2 e 3 do redesenho do Ranking) vieram em 08/12/2026, ainda sem publicar, em 23.21.
+Estado: desenho de 06/10/2026, revisado no mesmo dia contra o código dos blocos 1 a 7 (a revisão trouxe a temporada fechada lida do arquivo, as contagens numa transação só de leitura, a página de central que relê o `centralPoints`, as recusas novas do `config/season`, a callable `closeSeasonNow` e o nome guardado no arquivo); feito em 06/10/2026 no app e nas funções e publicado em 07/10/2026 (ordem planejada em 23.18; como foi, em 26.21). O que o código fez diferente do desenho, e por quê, está em 23.20. O nível na linha e o ranking da semana (fases 2 e 3 do redesenho do Ranking) vieram em 08/12/2026, em 23.21, e foram publicados no mesmo dia (como foi, em 47.6).
 
 Como era antes do bloco:
 
@@ -5077,7 +5077,7 @@ A régua do nível vem do cache da configuração (60 s) nas rotas do app, sem l
 
 **Seed** (23.15): a semana é gravada direto (`seedRankingWeekPoints`), no fim do script, sem lançamento, porque os lançamentos do seed caem em dias passados e a troca preguiçosa os deixaria na semana deles. Por isso também os números da semana são próprios, e não a diferença entre o retrato e agora.
 
-**Publicação**, na ordem de 23.18: os seis índices compostos novos e as duas isenções antes (`deploy --only firestore:indexes`), esperando os índices ficarem prontos no console; depois as funções. Sem os índices, `period=week` responde 500 (código 9); a temporada não depende deles. Todas as funções que lançam pontos levam o núcleo novo (não só a `api`): uma função com o código antigo continua gravando só os campos dela (o `update` lista os campos), então não quebra a semana, mas o ponto que ela der não entra na semana até ser publicada de novo.
+**Publicação**, na ordem de 23.18: os seis índices compostos novos e as duas isenções antes (`deploy --only firestore:indexes`), esperando os índices ficarem prontos no console; depois as funções. Sem os índices, `period=week` responde 500 (código 9); a temporada não depende deles. Todas as funções que lançam pontos levam o núcleo novo (não só a `api`): uma função com o código antigo continua gravando só os campos dela (o `update` lista os campos), então não quebra a semana, mas o ponto que ela der não entra na semana até ser publicada de novo. Como foi, em 08/12/2026: 47.6.
 
 **App** (fora deste trabalho, só documentado): o tipo `LeaderboardEntry` do app já tem `level?: number | null`, e o `fetchLeaderboard` e o `fetchMyRank` mandam `period=week` só na semana, o que bate com o contrato acima. As fixtures (`src/domains/ranking/fixtures.ts`) tiram a semana da diferença entre agora e o retrato (`THIS_WEEK`), e não da tabela da semana do seed: no modo fixtures e no modo API com o emulador, os números da semana não são os mesmos. O servidor não mexeu nelas.
 
@@ -14859,9 +14859,9 @@ Trava: muda os dois fingerprints (46.3). Depois do merge, os EAS Updates da `mai
 
 Origem: o pedido do dono de 08/12/2026 para "trabalhar mais" a tela de Ranking (1f), que o fã acompanha muito, com uma referência do Dribbble (#DailyUI 019, Leaderboard). A proposta veio em 4 fases: 1, só visual, que cabe em EAS Update; 2, o nível embaixo do nome; 3, o ranking da semana ao lado do da temporada; 4, compartilhar a posição como imagem, que pede build nativa. O dono aprovou a fase 1 ("Sim, fase 1") e, no mesmo dia, as fases 2 e 3. A 4 ficou para depois. O lado do servidor das fases 2 e 3 está em 23.21; esta seção é o lado do app.
 
-Estado: construído em 08/12/2026 na branch `ranking-fase-1` do app, a partir da `main` `4412c48`. Sem publicar.
+Estado: construído em 08/12/2026 na branch `ranking-fase-1` do app, a partir da `main` `4412c48`; mesclado no mesmo dia (PR #132, `main` `cd9f93c`) e no ar desde 08/12/2026, com os índices, as 70 funções e o EAS Update (47.6).
 
-Trava: as fases 2 e 3 dependem do servidor novo (23.21). O app manda `period=week` só na Semana, e a `api` de hoje não conhece o parâmetro. Por isso o app só vai ao ar (EAS Update) depois dos índices e das funções (47.4).
+Trava (cumprida na ordem de 47.6): as fases 2 e 3 dependem do servidor novo (23.21). O app manda `period=week` só na Semana, e a `api` de hoje não conhece o parâmetro. Por isso o app só vai ao ar (EAS Update) depois dos índices e das funções (47.4).
 
 ### 47.1 Decisões
 
@@ -14918,3 +14918,21 @@ Trava: as fases 2 e 3 dependem do servidor novo (23.21). O app manda `period=wee
 - A semana não tem seta (23.21, decisão 6) nem arquivo: a semana passada some na segunda.
 - O link do compartilhar abre o site, e não o ranking, até o app ter App Links.
 - A fase 4 (compartilhar como imagem) pede build nativa e não começou. As linhas coloridas do top 3 da referência ficaram de fora, por recomendação.
+
+### 47.6 No ar (08/12/2026)
+
+Com o ok do dono ("Sim, publique"), tudo pelo Claude, no Git Bash, da worktree de deploy (`.claude/worktrees/deploy`) na `main` `cd9f93c`, com o `functions/.env.imagine-up-app` copiado do checkout principal e o build das funções antes:
+
+1. **Merge:** o PR #132, às 20:35:29Z, com o CI verde (check, firestore-rules e functions).
+2. **Índices:** o `rules:deploy` logo depois do merge; as regras do Firestore e do Storage já estavam iguais. Os seis índices da semana ficaram `READY` às 20:45:42Z, e os 82 compostos estavam prontos.
+3. **Funções:** as 70, nos 5 lotes de `Projetos/protecao-imagineup/lotes-checkin.txt` (15, 15, 15, 15 e 10), conferidos contra o `index.ts` (as mesmas 70, nenhuma nova). Foram de 20:45:57Z a 21:07:16Z, com 3 min entre os lotes, sem erro de cota e sem silenciar os alertas. Depois de cada lote, a `api` respondeu no endereço do Cloud Run: saúde 200, `/app/version` 200 e `/me/wallet` 401. No fim:
+   - as 70 `ACTIVE`, todas atualizadas depois das 20:45Z, e a `api` na revisão `api-00019-siw`;
+   - as 60 chamáveis com o `allUsers` (`check-public-functions.mjs`);
+   - nos logs de erro, só as 116 sondas "Invalid request" em 59 chamáveis, das conferências do deploy e do script; nenhum erro da `api`;
+   - o `rankingTick` com 200 às 21:07:01Z, pelo Cloud Scheduler. O deploy recriou o agendamento, e a rodada de 10 min passou do minuto 1 para o 7. Os 403 no `rankingTick` às 20:56:45Z vieram de navegadores de fora, barrados como devem.
+4. **A semana conta a partir do lote de cada função:** a `api`, que lança a maior parte dos pontos, desde as 20:47Z. A semana de 07 a 13/12/2026 fica parcial, sem a carga a partir do extrato (23.21).
+5. **EAS Update do canal `production`**, às 21:16:57Z: depois do `npm ci`, com o `EXPO_NO_DOTENV=1` e as duas variáveis de 42.7 apontando para `C:\chaves-apple\firebase-nativo`. Os fingerprints deram os da 0.1.2 (Android `df4527f4…` e iOS `bfb7b9f6…`):
+   - o grupo `4ca78b46` no Android (runtime `df4527f4`);
+   - o grupo `75bb0277` no iPhone (runtime `bfb7b9f6`);
+   - o `01a25784` no rodapé dos Ajustes.
+6. **Não conferido:** a Semana com um fã logado (a rota pede login; sem login, `/ranking?period=week` responde 401) e a tela nos aparelhos. Fica com o ok do dono: o card no Notion e a Semana no FAQ do site.
