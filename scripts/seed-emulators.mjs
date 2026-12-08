@@ -63,6 +63,12 @@
  * 4.120 e a seta +2, a 840 do top 10, em 12º no Netto e em 41º no Nenho; o
  * pódio é Thalita, Davi e Jean. Numa semana nova, o retrato sai com o estado
  * de agora e as setas ficam em 0: feche os emuladores e rode o seed outra vez.
+ * O ranking da semana (fase 3, 23.21) é gravado direto, quase no fim, depois
+ * de tudo que grava carteira (a loja da Camila, em dias passados, troca a
+ * semana dela): 37 fãs com pontos na semana, numa ordem diferente da
+ * temporada (pódio Bruna, Maria Clara e Leila; o Davi e o Rafael sem ponto),
+ * e a Camila em 9º com 815 (a 56 do 8º), 8º no Netto e 3º no Nenho. Rodar de
+ * novo na mesma semana não grava; numa semana nova, rode o seed outra vez.
  *
  * Perfil editável (functions/lib/fan-profile, bloco 9, 24.13): no fim, a
  * Camila ganha a foto de teste (scripts/seed-assets/foto-teste.jpg, o degradê
@@ -552,8 +558,13 @@ const rankingUids = await rankingAccounts();
 console.log(`Contas de ranking: ${rankingUids.size} (rank-01 a rank-48@teste.imagineup).`);
 
 // As temporadas passadas antes de qualquer ponto do São João (23.15).
-const { seedPastSeasons, seedRankingBase, seedRankingSnapshot, seedRankingWeek } =
-  functionsBuild('ranking');
+const {
+  seedPastSeasons,
+  seedRankingBase,
+  seedRankingSnapshot,
+  seedRankingWeek,
+  seedRankingWeekPoints,
+} = functionsBuild('ranking');
 const pastSeasons = await withFirestore((db) => seedPastSeasons(db, rankingUids, camilaUid));
 console.log(
   `Temporadas passadas: ${pastSeasons ? 'Verão e Carnaval lançados e fechados pela virada' : 'já existiam'} (a Camila em 25º e 36º).`,
@@ -813,6 +824,13 @@ const support = await withFirestore((db) =>
 );
 console.log(
   `Suporte: ${support.sent} mensagens agora e ${support.resolved} resolvida agora (3 no total: o problema da Bia e a sugestão da Duda abertos, o feedback da Camila resolvido).`,
+);
+
+// O ranking da semana (fase 3, 23.21), gravado direto depois de tudo que grava
+// carteira: a loja da Camila, em dias passados, troca a semana dela.
+const weekPoints = await withFirestore((db) => seedRankingWeekPoints(db, rankingUids, camilaUid));
+console.log(
+  `Ranking da semana: ${weekPoints} documentos gravados agora (as carteiras e as centrais da semana atual); 37 fãs com pontos, pódio Bruna, Maria Clara e Leila, a Camila em 9º com 815 (a 56 do 8º), 8º no Netto e 3º no Nenho.`,
 );
 
 // Os números de 60 dias por último, depois de tudo que grava em dias passados.

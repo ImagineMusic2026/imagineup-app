@@ -8,7 +8,7 @@ import { RANKING_QUERY_SHAPES } from './model';
 // O emulador não exige índice nenhum: os testes de emulador provam que as
 // consultas rodam e dão a ordem certa, mas não que o índice existe. Este
 // confere que cada formato do ranking (a lista e as três contagens, nos dois
-// recortes) tem o índice composto no firestore.indexes.json, com os mesmos
+// recortes e nos dois períodos, a temporada e a semana da fase 3) tem o índice composto no firestore.indexes.json, com os mesmos
 // campos e direções (23.12). Sem ele, em produção, a rota responde 500.
 
 type Index = {
@@ -22,6 +22,12 @@ const indexes = JSON.parse(
 ) as { indexes: Index[]; fieldOverrides: { collectionGroup: string; fieldPath: string }[] };
 
 describe('índices do ranking (23.12)', () => {
+  it('os dois períodos têm os mesmos formatos (fase 3, 23.21)', () => {
+    const names = RANKING_QUERY_SHAPES.map((shape) => shape.name);
+    expect(names).toHaveLength(12);
+    expect(names.filter((name) => name.endsWith(' na semana'))).toHaveLength(6);
+  });
+
   it.each(RANKING_QUERY_SHAPES.map((shape) => [shape.name, shape] as const))(
     '%s tem o índice composto',
     (_name, shape) => {
@@ -60,6 +66,9 @@ describe('índices do ranking (23.12)', () => {
         'centralPoints.rankWeek',
         'centralPoints.updatedAt',
         'centralPoints.seasonPointsAt',
+        // O instante da semana (fase 3, 23.21): só nos compostos, como o da temporada.
+        'wallets.weekPointsAt',
+        'centralPoints.weekPointsAt',
         'seasons.centrals',
         'standings.displayName',
         'standings.photoURL',

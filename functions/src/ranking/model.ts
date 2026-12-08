@@ -103,6 +103,60 @@ export function shownPoints(
   return shown && doc.seasonId === shown.season.id && doc.seasonPoints > 0 ? doc.seasonPoints : 0;
 }
 
+// --- Período (fase 3, 23.21) ----------------------------------------------------------
+
+/** O período pedido pela rota (`period`): a temporada inteira ou a semana dela. */
+export type RankPeriodKind = 'season' | 'week';
+
+/**
+ * O período lido: a temporada, ou a semana ISO de São Paulo (`2026-W50`,
+ * de segunda 00:00 a domingo 23:59) com os pontos da temporada ganhos nela.
+ */
+export type RankPeriod = { kind: 'season' } | { kind: 'week'; week: string };
+
+export const SEASON_PERIOD: RankPeriod = { kind: 'season' };
+
+/** Os campos que o período ordena: os pontos e o instante do último que subiu. */
+export function rankFields(period: RankPeriod): {
+  points: 'seasonPoints' | 'weekPoints';
+  at: 'seasonPointsAt' | 'weekPointsAt';
+} {
+  return period.kind === 'season'
+    ? { points: 'seasonPoints', at: 'seasonPointsAt' }
+    : { points: 'weekPoints', at: 'weekPointsAt' };
+}
+
+/**
+ * O período que a rota lê, ou null quando ele não existe: a semana só vale
+ * com a temporada mostrada em andamento e lida ao vivo (a encerrada esperando
+ * a virada e a do arquivo não têm semana; a rota devolve vazio).
+ */
+export function rankPeriod(
+  shown: ShownSeason | null,
+  kind: RankPeriodKind,
+  now: number,
+): RankPeriod | null {
+  if (kind === 'season') return SEASON_PERIOD;
+  if (!shown || shown.source !== 'live' || shown.status !== 'active') return null;
+  return { kind: 'week', week: weekKey(dayKey(now)) };
+}
+
+/**
+ * Os pontos de um documento do ranking no período (`points`, os do campo do
+ * período, como o `rankRowOf` lê): só com a temporada gravada igual à
+ * mostrada e, na semana, também a semana gravada igual à atual (a troca é
+ * preguiçosa: quem não pontuou nesta semana ainda guarda a anterior). Fora
+ * do período, 0.
+ */
+export function periodPoints(
+  doc: { seasonId: string | null; weekId: string | null; points: number },
+  shown: ShownSeason | null,
+  period: RankPeriod,
+): number {
+  if (!shown || doc.seasonId !== shown.season.id || doc.points <= 0) return 0;
+  return period.kind === 'season' || doc.weekId === period.week ? doc.points : 0;
+}
+
 // --- Cursor ------------------------------------------------------------------------
 
 /** Texto opaco para o app: o base64url de `[pontos, instanteEmMs, uid, posição]`. */
@@ -384,9 +438,13 @@ const desc = (fieldPath: string): IndexField => ({ fieldPath, order: 'DESCENDING
 
 const GLOBAL_FILTERS = [asc('seasonId')];
 const ARTIST_FILTERS = [asc('artistId'), asc('member'), asc('seasonId')];
+const GLOBAL_WEEK_FILTERS = [...GLOBAL_FILTERS, asc('weekId')];
+const ARTIST_WEEK_FILTERS = [...ARTIST_FILTERS, asc('weekId')];
 
 /**
- * A lista e as três contagens de 23.4, nos dois recortes: cada formato precisa
+ * A lista e as três contagens de 23.4, nos dois recortes e nos dois períodos
+ * (a semana, fase 3, 23.21, filtra também o `weekId` e ordena pelos campos
+ * da semana): cada formato precisa
  * do índice composto com os mesmos campos e direções no firestore.indexes.json
  * (o id entra sozinho no fim, crescente). A meta do card "Você" lê o começo da
  * lista, no mesmo formato. Mudou uma consulta do queries.ts, muda aqui e no
@@ -428,5 +486,41 @@ export const RANKING_QUERY_SHAPES: readonly QueryShape[] = [
     collectionGroup: 'centralPoints',
     queryScope: 'COLLECTION_GROUP',
     fields: [...ARTIST_FILTERS, asc('seasonPoints'), asc('seasonPointsAt')],
+  },
+  {
+    name: 'lista do geral na semana',
+    collectionGroup: 'wallets',
+    queryScope: 'COLLECTION',
+    fields: [...GLOBAL_WEEK_FILTERS, desc('weekPoints'), asc('weekPointsAt')],
+  },
+  {
+    name: 'contagem A do geral na semana',
+    collectionGroup: 'wallets',
+    queryScope: 'COLLECTION',
+    fields: [...GLOBAL_WEEK_FILTERS, asc('weekPoints')],
+  },
+  {
+    name: 'contagens B e C do geral na semana',
+    collectionGroup: 'wallets',
+    queryScope: 'COLLECTION',
+    fields: [...GLOBAL_WEEK_FILTERS, asc('weekPoints'), asc('weekPointsAt')],
+  },
+  {
+    name: 'lista da central na semana',
+    collectionGroup: 'centralPoints',
+    queryScope: 'COLLECTION_GROUP',
+    fields: [...ARTIST_WEEK_FILTERS, desc('weekPoints'), asc('weekPointsAt')],
+  },
+  {
+    name: 'contagem A da central na semana',
+    collectionGroup: 'centralPoints',
+    queryScope: 'COLLECTION_GROUP',
+    fields: [...ARTIST_WEEK_FILTERS, asc('weekPoints')],
+  },
+  {
+    name: 'contagens B e C da central na semana',
+    collectionGroup: 'centralPoints',
+    queryScope: 'COLLECTION_GROUP',
+    fields: [...ARTIST_WEEK_FILTERS, asc('weekPoints'), asc('weekPointsAt')],
   },
 ];

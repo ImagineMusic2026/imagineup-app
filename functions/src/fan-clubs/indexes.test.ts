@@ -208,9 +208,9 @@ const SINGLE: SingleFieldShape[] = [
 ];
 
 describe('os índices do fã-clube (34.6)', () => {
-  it('são 28 compostos do fã-clube (21 da seção 34, 6 da 37 e 1 de 34.25), 76 no total (com os 4 do Suporte, seção 38)', () => {
+  it('são 28 compostos do fã-clube (21 da seção 34, 6 da 37 e 1 de 34.25), 82 no total (com os 4 do Suporte, seção 38, e os 6 da semana do ranking, 23.21)', () => {
     expect(COMPOSITE).toHaveLength(28);
-    expect(file.indexes).toHaveLength(76);
+    expect(file.indexes).toHaveLength(82);
   });
 
   it.each(COMPOSITE.map((item) => [item.name, item] as const))(

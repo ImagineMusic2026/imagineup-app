@@ -290,6 +290,16 @@ export type WalletState = {
   seasonId: string | null;
   seasonPoints: number;
   seasonPointsAt: number | null;
+  /**
+   * O ranking da semana (fase 3, 23.21): a semana ISO de São Paulo dos pontos
+   * (`2026-W50`), os pontos da temporada ganhos nela e o instante do último
+   * que subiu. Troca preguiçosa, como a da temporada: com uma temporada
+   * ativa, a troca de temporada ou de semana zera os dois antes dos
+   * lançamentos. Sem os campos (carteira de antes), null, 0 e null.
+   */
+  weekId: string | null;
+  weekPoints: number;
+  weekPointsAt: number | null;
   earnedTotal: number;
   spentTotal: number;
   days: Record<string, DayStats>;
@@ -322,6 +332,10 @@ export type CentralState = {
   seasonId: string | null;
   seasonPoints: number;
   seasonPointsAt: number | null;
+  /** A semana da central, como a da carteira (fase 3, 23.21). */
+  weekId: string | null;
+  weekPoints: number;
+  weekPointsAt: number | null;
   totalPoints: number;
   /**
    * O fã é membro da central (bloco 8, decisão 3 de 23.1): entrar grava true e
@@ -350,6 +364,9 @@ export function emptyWallet(): WalletState {
     seasonId: null,
     seasonPoints: 0,
     seasonPointsAt: null,
+    weekId: null,
+    weekPoints: 0,
+    weekPointsAt: null,
     earnedTotal: 0,
     spentTotal: 0,
     days: {},
@@ -372,6 +389,9 @@ export function emptyCentral(artistId: string): CentralState {
     seasonId: null,
     seasonPoints: 0,
     seasonPointsAt: null,
+    weekId: null,
+    weekPoints: 0,
+    weekPointsAt: null,
     totalPoints: 0,
     member: false,
   };
@@ -780,11 +800,34 @@ export function trimDays(days: Record<string, DayStats>, day: string): Record<st
   return Object.fromEntries(Object.entries(days).filter(([key]) => key >= first));
 }
 
-function switchSeason<
-  T extends { seasonId: string | null; seasonPoints: number; seasonPointsAt: number | null },
->(state: T, seasonId: string): { state: T } {
-  if (state.seasonId === seasonId) return { state };
-  return { state: { ...state, seasonId, seasonPoints: 0, seasonPointsAt: null } };
+type PeriodFields = {
+  seasonId: string | null;
+  seasonPoints: number;
+  seasonPointsAt: number | null;
+  weekId: string | null;
+  weekPoints: number;
+  weekPointsAt: number | null;
+};
+
+/**
+ * A troca preguiçosa dos períodos, com uma temporada ativa: a de temporada
+ * zera a temporada e a semana; a de semana (fase 3, 23.21), só a semana.
+ * `seasonSwitched` diz se a temporada trocou (só ela zera as missões).
+ */
+function switchPeriods<T extends PeriodFields>(
+  state: T,
+  seasonId: string,
+  week: string,
+): { state: T; seasonSwitched: boolean } {
+  const seasonSwitched = state.seasonId !== seasonId;
+  if (!seasonSwitched && state.weekId === week) return { state, seasonSwitched };
+  const weekReset = { weekId: week, weekPoints: 0, weekPointsAt: null };
+  return {
+    state: seasonSwitched
+      ? { ...state, seasonId, seasonPoints: 0, seasonPointsAt: null, ...weekReset }
+      : { ...state, ...weekReset },
+    seasonSwitched,
+  };
 }
 
 /**
@@ -841,6 +884,7 @@ export function computeAwards(input: ComputeInput): ComputeOutput {
   const { now, config, actor } = input;
   const game = input.game ?? NO_GAME;
   const day = dayKey(now);
+  const week = weekKey(day);
   const season = activeSeason(input.season, now);
   const results: AwardResult[] = [];
   const fans: FanPlan[] = [];
@@ -867,10 +911,11 @@ export function computeAwards(input: ComputeInput): ComputeOutput {
     let wallet = cloneWallet(fan.wallet);
     wallet.days = trimDays(wallet.days, day);
     if (season) {
-      const switched = switchSeason(wallet, season.id);
-      // A troca de temporada zera também as missões concluídas nela (22.7). As
-      // temporadas do fã não somam aqui: quem conta é a virada (bloco 8, 23.7).
-      if (switched.state !== wallet) switched.state.seasonMissions = 0;
+      const switched = switchPeriods(wallet, season.id, week);
+      // A troca de temporada zera também as missões concluídas nela (22.7); a
+      // de semana, não. As temporadas do fã não somam aqui: quem conta é a
+      // virada (bloco 8, 23.7).
+      if (switched.seasonSwitched) switched.state.seasonMissions = 0;
       wallet = switched.state;
     }
     const seasonPointsBefore = wallet.seasonPoints;
@@ -881,7 +926,7 @@ export function computeAwards(input: ComputeInput): ComputeOutput {
       let central = centrals.get(artistId);
       if (!central) {
         central = { ...(fan.centrals.get(artistId) ?? emptyCentral(artistId)) };
-        if (season) central = switchSeason(central, season.id).state;
+        if (season) central = switchPeriods(central, season.id, week).state;
         centrals.set(artistId, central);
       }
       return central;
@@ -930,6 +975,9 @@ export function computeAwards(input: ComputeInput): ComputeOutput {
           seasonDelta = p;
           wallet.seasonPoints += p;
           wallet.seasonPointsAt = now;
+          // A semana soma os mesmos pontos da temporada (fase 3, 23.21).
+          wallet.weekPoints += p;
+          wallet.weekPointsAt = now;
         }
         if (artistId) {
           const central = centralOf(artistId);
@@ -938,6 +986,8 @@ export function computeAwards(input: ComputeInput): ComputeOutput {
           if (season) {
             central.seasonPoints += p;
             central.seasonPointsAt = now;
+            central.weekPoints += p;
+            central.weekPointsAt = now;
             centralSeasonDelta = p;
           }
           touched.add(artistId);
@@ -1008,12 +1058,23 @@ export function computeAwards(input: ComputeInput): ComputeOutput {
         wallet.xp = next.xp;
         wallet.seasonPoints = next.seasonPoints;
         if (seasonDelta > 0) wallet.seasonPointsAt = now;
+        // A semana anda com a temporada, presa em 0 (fase 3, 23.21): o ajuste
+        // que tira mais do que a semana tem não recusa nada; a temporada já
+        // foi conferida acima.
+        if (seasonDelta !== 0) {
+          wallet.weekPoints = Math.max(0, wallet.weekPoints + seasonDelta);
+          if (seasonDelta > 0) wallet.weekPointsAt = now;
+        }
         if (central && entry.central) {
           centralSeasonDelta = entry.central.season ?? 0;
           centralTotalDelta = entry.central.total ?? 0;
           central.seasonPoints += centralSeasonDelta;
           central.totalPoints += centralTotalDelta;
           if (centralSeasonDelta > 0) central.seasonPointsAt = now;
+          if (centralSeasonDelta !== 0) {
+            central.weekPoints = Math.max(0, central.weekPoints + centralSeasonDelta);
+            if (centralSeasonDelta > 0) central.weekPointsAt = now;
+          }
           touched.add(entry.central.artistId);
         }
       }

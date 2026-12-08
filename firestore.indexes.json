@@ -154,6 +154,70 @@
       ]
     },
     {
+      "collectionGroup": "wallets",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "seasonId", "order": "ASCENDING" },
+        { "fieldPath": "weekId", "order": "ASCENDING" },
+        { "fieldPath": "weekPoints", "order": "DESCENDING" },
+        { "fieldPath": "weekPointsAt", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "wallets",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "seasonId", "order": "ASCENDING" },
+        { "fieldPath": "weekId", "order": "ASCENDING" },
+        { "fieldPath": "weekPoints", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "wallets",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "seasonId", "order": "ASCENDING" },
+        { "fieldPath": "weekId", "order": "ASCENDING" },
+        { "fieldPath": "weekPoints", "order": "ASCENDING" },
+        { "fieldPath": "weekPointsAt", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "centralPoints",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [
+        { "fieldPath": "artistId", "order": "ASCENDING" },
+        { "fieldPath": "member", "order": "ASCENDING" },
+        { "fieldPath": "seasonId", "order": "ASCENDING" },
+        { "fieldPath": "weekId", "order": "ASCENDING" },
+        { "fieldPath": "weekPoints", "order": "DESCENDING" },
+        { "fieldPath": "weekPointsAt", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "centralPoints",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [
+        { "fieldPath": "artistId", "order": "ASCENDING" },
+        { "fieldPath": "member", "order": "ASCENDING" },
+        { "fieldPath": "seasonId", "order": "ASCENDING" },
+        { "fieldPath": "weekId", "order": "ASCENDING" },
+        { "fieldPath": "weekPoints", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "centralPoints",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [
+        { "fieldPath": "artistId", "order": "ASCENDING" },
+        { "fieldPath": "member", "order": "ASCENDING" },
+        { "fieldPath": "seasonId", "order": "ASCENDING" },
+        { "fieldPath": "weekId", "order": "ASCENDING" },
+        { "fieldPath": "weekPoints", "order": "ASCENDING" },
+        { "fieldPath": "weekPointsAt", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "rewards",
       "queryScope": "COLLECTION",
       "fields": [
@@ -702,6 +766,8 @@
     { "collectionGroup": "centralPoints", "fieldPath": "rankWeek", "indexes": [] },
     { "collectionGroup": "centralPoints", "fieldPath": "updatedAt", "indexes": [] },
     { "collectionGroup": "centralPoints", "fieldPath": "seasonPointsAt", "indexes": [] },
+    { "collectionGroup": "wallets", "fieldPath": "weekPointsAt", "indexes": [] },
+    { "collectionGroup": "centralPoints", "fieldPath": "weekPointsAt", "indexes": [] },
     { "collectionGroup": "seasons", "fieldPath": "centrals", "indexes": [] },
     { "collectionGroup": "standings", "fieldPath": "displayName", "indexes": [] },
     { "collectionGroup": "standings", "fieldPath": "photoURL", "indexes": [] },

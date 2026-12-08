@@ -4,7 +4,9 @@ import type { LeaderboardEntry, Season } from '../api/contract';
 import { CentralError, isArtistId } from '../centrals/model';
 import { gamePanelError } from '../missions/errors';
 import {
+  parsePointsConfig,
   parseSeasonConfig,
+  pointsConfigRef,
   seasonConfigFields,
   seasonConfigRef,
   seasonDefDoc,
@@ -243,7 +245,9 @@ function panelCursorOf(value: unknown): RankCursor | null {
  * `isMe` sai sempre falso: um membro da equipe que também é fã não se vê
  * marcado). Páginas de 20, com o cursor opaco do app. Sem auditoria: é
  * leitura do que o app já mostra. A seção ranking não lê carteiras nem perfis
- * pelas regras; esta callable é o caminho dela (decisão 7).
+ * pelas regras; esta callable é o caminho dela (decisão 7). A régua do nível
+ * de cada linha (fase 2, 23.21) vem do `config/points`, lido junto, sem cache.
+ * Só a temporada: o período da semana fica no app.
  */
 export async function readPanelRanking(
   deps: ConfigPanelDeps,
@@ -256,9 +260,12 @@ export async function readPanelRanking(
   const scope = panelScopeOf(input.artistId);
   const cursor = panelCursorOf(input.cursor);
   const now = (deps.now ?? Date.now)();
-  const config = parseSeasonConfig((await seasonConfigRef(db).get()).data(), quiet);
+  const [seasonSnap, pointsSnap] = await db.getAll(seasonConfigRef(db), pointsConfigRef(db));
+  const config = parseSeasonConfig(seasonSnap!.data(), quiet);
+  const { levels } = parsePointsConfig(pointsSnap!.data(), quiet);
   try {
     const page = await readLeaderboard(db, '', config, now, scope, cursor, {
+      levels,
       requirePublished: false,
     });
     return { season: readSeason(config, now).season, ...page };
