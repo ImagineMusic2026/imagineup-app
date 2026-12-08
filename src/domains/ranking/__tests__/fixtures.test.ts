@@ -199,3 +199,38 @@ describe('ranking de exemplo (a tabela do seed, 23.15)', () => {
     expect(Date.parse(season.startsAt)).toBeLessThan(NOW.getTime());
   });
 });
+
+describe('nível e semana (fases 2 e 3, 23.21)', () => {
+  it('o nível de cada conta sai do XP do seed (o dos pontos da temporada); o do fã, da carteira', () => {
+    const [thalita, , , maria] = buildLeaderboardPageFixture(GLOBAL_SCOPE, null).items;
+    expect(thalita).toMatchObject({ displayName: 'Thalita Santos', level: 7 });
+    expect(maria).toMatchObject({ displayName: 'Maria Clara Souza', level: 6 });
+    const me = buildLeaderboardPageFixture(GLOBAL_SCOPE, null).items.find((item) => item.isMe);
+    expect(me).toMatchObject({ position: 12, level: 7 });
+  });
+
+  it('a semana do geral: o que cada um subiu desde o retrato, sem seta', () => {
+    const { items } = buildLeaderboardPageFixture(GLOBAL_SCOPE, null, 'week');
+    expect(items.slice(0, 3).map((item) => [item.displayName, item.points])).toEqual([
+      ['Thalita Santos', 3_040],
+      ['Maria Clara Souza', 3_034],
+      ['Bruna Andrade', 2_590],
+    ]);
+    expect(items.every((item) => item.change === 0)).toBe(true);
+    expect(buildMyRankFixture(GLOBAL_SCOPE, 'week')).toEqual({
+      position: 12,
+      points: 840,
+      target: { kind: 'top', position: 10, pointsLeft: 479 },
+    });
+  });
+
+  it('o que o fã ganha com o app aberto entra na semana também (e passa o Pedro, com 922)', () => {
+    fixtureWallet.earn(200);
+    expect(buildMyRankFixture(GLOBAL_SCOPE, 'week')).toMatchObject({ position: 11, points: 1_040 });
+  });
+
+  it('a semana da central: só quem subiu nela', () => {
+    expect(buildMyRankFixture(NETTO, 'week')).toMatchObject({ position: 1, points: 500 });
+    expect(buildMyRankFixture(JUNINHO, 'week')).toMatchObject({ position: null, points: 0 });
+  });
+});

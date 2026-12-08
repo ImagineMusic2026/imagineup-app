@@ -82,3 +82,34 @@ describe('ranking: as três rotas (bloco 8, 23.2)', () => {
     expect(get).toHaveBeenLastCalledWith('/me/rank', { params: { artistId: undefined } });
   });
 });
+
+describe('ranking da semana (fase 3, 23.21)', () => {
+  it('com a API, só a semana leva o `period`; a temporada sai como sempre', async () => {
+    mockDataSource = 'api';
+    const page: LeaderboardPage = { items: [], nextCursor: null };
+    get.mockResolvedValueOnce({ data: page });
+    await fetchLeaderboard(NETTO, null, 'week');
+    expect(get).toHaveBeenLastCalledWith('/ranking', {
+      params: { artistId: 'nettobrito', cursor: null, period: 'week' },
+    });
+
+    get.mockResolvedValueOnce({ data: { position: 12, points: 840, target: null } });
+    await fetchMyRank(GLOBAL_SCOPE, 'week');
+    expect(get).toHaveBeenLastCalledWith('/me/rank', {
+      params: { artistId: undefined, period: 'week' },
+    });
+
+    get.mockResolvedValueOnce({ data: page });
+    await fetchLeaderboard(GLOBAL_SCOPE, null, 'season');
+    const [, config] = get.mock.lastCall ?? [];
+    expect(config?.params).not.toHaveProperty('period', expect.anything());
+  });
+
+  it('nas fixtures, a semana vem da tabela do seed', async () => {
+    await expect(fetchMyRank(GLOBAL_SCOPE, 'week')).resolves.toMatchObject({
+      position: 12,
+      points: 840,
+    });
+    expect(get).not.toHaveBeenCalled();
+  });
+});

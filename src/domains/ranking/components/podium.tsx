@@ -24,6 +24,7 @@ import {
   layout,
   motion,
   radii,
+  shadows,
   spacing,
   tints,
   typography,
@@ -34,10 +35,11 @@ import { formatNumber } from '@/utils/number';
 import { firstNameAndInitial } from '@/utils/text';
 
 import { LARGE_TEXT_SCALE } from '../consts';
-import { describePodium, entryName } from '../describe-rank';
+import { describePodium, entryName, levelText } from '../describe-rank';
 import type { LeaderboardEntry } from '../types';
 
 import { EntryAvatar, type RankingSelf } from './entry-avatar';
+import { CROWN_ROOM, PodiumCrown } from './podium-crown';
 
 export type PodiumPlace = 1 | 2 | 3;
 
@@ -72,7 +74,10 @@ export interface PodiumProps {
   /** As posições 1 a 3; com menos gente, os degraus que faltam ficam vagos. */
   entries: readonly LeaderboardEntry[];
   self: RankingSelf;
-  /** Título do 1º vindo do painel; `null` usa o neutro, "Líder da temporada". */
+  /**
+   * Título do 1º vindo do painel (ou "Líder da semana" no ranking da semana);
+   * `null` usa o neutro, "Líder da temporada".
+   */
   leaderTitle: string | null;
   /** A coluna do próprio fã, quando ele está no pódio (o card "Você" leva o foco até ela). */
   meRef?: Ref<View>;
@@ -86,12 +91,14 @@ export interface PodiumProps {
 const FIRST_TEXT = {
   number: 'numberPodiumFirst',
   name: 'buttonXs',
+  level: 'metaSmall',
   points: 'chip',
   title: 'podiumTitle',
 } as const satisfies Record<string, TypographyVariant>;
 const OTHER_TEXT = {
   number: 'titleEvent',
   name: 'labelTiny',
+  level: 'micro',
   points: 'pointsTiny',
 } as const satisfies Record<string, TypographyVariant>;
 
@@ -100,19 +107,25 @@ function lineHeightAt(variant: TypographyVariant, fontScale: number): number {
   return typography[variant].lineHeight * Math.min(fontScale, maxFontScaleOf(variant));
 }
 
-/** O conteúdo de cada degrau com uma linha por texto, na fonte do sistema. */
-function contentHeights(fontScale: number): Record<Place, number> {
+/**
+ * O conteúdo de cada degrau com uma linha por texto, na fonte do sistema. O
+ * nível (fase 2) entra embaixo do nome quando o ranking traz o nível.
+ */
+function contentHeights(fontScale: number, withLevel: boolean): Record<Place, number> {
   const line = (variant: TypographyVariant) => lineHeightAt(variant, fontScale);
+  const level = (variant: TypographyVariant) => (withLevel ? spacing.xxs + line(variant) : 0);
   const other =
     line(OTHER_TEXT.number) +
     spacing.sm +
     line(OTHER_TEXT.name) +
+    level(OTHER_TEXT.level) +
     spacing.iconLabelGap +
     line(OTHER_TEXT.points);
   const first =
     line(FIRST_TEXT.number) +
     spacing.tileGap +
     line(FIRST_TEXT.name) +
+    level(FIRST_TEXT.level) +
     spacing.metaGap +
     line(FIRST_TEXT.points) +
     spacing.sm +
@@ -129,11 +142,12 @@ function stairs(content: Record<Place, number>): Record<Place, number> {
 }
 
 /**
- * A altura de cada degrau na fonte do sistema (117 / 101 / 87 na padrão). O
- * esqueleto usa a mesma conta, para o pódio não saltar quando o ranking chega.
+ * A altura de cada degrau na fonte do sistema (132 / 115 / 101 na padrão, com
+ * o nível; 117 / 101 / 87 sem ele). O esqueleto usa a mesma conta, para o pódio não saltar quando o
+ * ranking chega.
  */
-export function podiumStepHeights(fontScale: number): Record<Place, number> {
-  return stairs(contentHeights(fontScale));
+export function podiumStepHeights(fontScale: number, withLevel = true): Record<Place, number> {
+  return stairs(contentHeights(fontScale, withLevel));
 }
 
 function useRise(place: Place) {
@@ -184,6 +198,7 @@ function PodiumColumn({
   const first = place === 1;
   const text = first ? FIRST_TEXT : OTHER_TEXT;
   const name = entry ? (entry.isMe ? t('ranking.you') : firstNameAndInitial(entryName(entry))) : '';
+  const level = levelText(entry?.level);
   const avatarSize = first ? 'podiumFirst' : 'podium';
 
   const animatedStyle = useAnimatedStyle(() => {
@@ -197,14 +212,17 @@ function PodiumColumn({
   const label = describePodium(place, entry, name, first ? title : null);
   const body = (
     <>
-      <View style={styles.avatarSlot}>
+      <View style={[styles.avatarSlot, first && styles.avatarSlotFirst]}>
         {entry ? (
-          <EntryAvatar
-            entry={entry}
-            self={self}
-            size={avatarSize}
-            ring={entry.isMe ? 'self' : first ? 'points' : 'none'}
-          />
+          // O 1º ganha o brilho lima por trás do anel; os outros, só o anel.
+          <View style={first ? styles.leaderGlow : undefined}>
+            <EntryAvatar
+              entry={entry}
+              self={self}
+              size={avatarSize}
+              ring={entry.isMe ? 'self' : first ? 'points' : 'neutral'}
+            />
+          </View>
         ) : (
           <View style={[styles.vacant, vacantSize(layout.avatar[avatarSize].size)]}>
             <Text variant="titleEvent" color={colors.textMuted}>
@@ -212,6 +230,7 @@ function PodiumColumn({
             </Text>
           </View>
         )}
+        {first && entry ? <PodiumCrown testID={testID ? `${testID}-crown` : undefined} /> : null}
       </View>
       <View
         testID={testID ? `${testID}-step` : undefined}
@@ -238,6 +257,17 @@ function PodiumColumn({
               >
                 {name}
               </Text>
+              {level ? (
+                <Text
+                  variant={text.level}
+                  color={colors.textMuted}
+                  numberOfLines={1}
+                  testID={testID ? `${testID}-level` : undefined}
+                  style={[styles.centered, styles.level]}
+                >
+                  {level}
+                </Text>
+              ) : null}
               <Text
                 variant={text.points}
                 color={first ? colors.points : colors.textTertiary}
@@ -313,7 +343,10 @@ export function Podium({ entries, self, leaderTitle, meRef, onOpen, style, testI
   const [measured, setMeasured] = useState<Partial<Record<Place, number>>>({});
   const unit = (width - spacing.tileGap * 2) / TOTAL_FLEX;
   const title = leaderTitle ?? t('ranking.podium.leaderTitle');
-  const base = contentHeights(fontScale);
+  const base = contentHeights(
+    fontScale,
+    entries.some((entry) => Boolean(entry.level)),
+  );
   const steps = stairs({
     1: Math.max(base[1], measured[1] ?? 0),
     2: Math.max(base[2], measured[2] ?? 0),
@@ -372,6 +405,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing.tileGap,
   },
+  // O lugar da coroa em cima do avatar do 1º (vago, sem coroa, o espaço fica:
+  // o pódio não pula quando o 1º chega).
+  avatarSlotFirst: {
+    paddingTop: CROWN_ROOM,
+  },
+  leaderGlow: {
+    borderRadius: layout.avatar.podiumFirst.size / 2,
+    ...shadows.glowPoints,
+  },
   vacant: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -410,6 +452,9 @@ const styles = StyleSheet.create({
   },
   nameFirst: {
     marginTop: spacing.tileGap,
+  },
+  level: {
+    marginTop: spacing.xxs,
   },
   points: {
     marginTop: spacing.iconLabelGap,

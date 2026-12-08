@@ -30,6 +30,7 @@ import Animated, {
 
 import { CHIP_SLACK } from '@/components/chip';
 import { EmptyState } from '@/components/empty-state';
+import { GlassIconButton } from '@/components/glass-icon-button';
 import { LargeTitleHeader } from '@/components/header';
 import { PageGlow } from '@/components/page-glow';
 import { Screen } from '@/components/screen';
@@ -44,6 +45,7 @@ import { colors, motion, spacing } from '@/theme';
 import type { RankingSelf } from '../components/entry-avatar';
 import { MyRankCard } from '../components/my-rank-card';
 import { Podium } from '../components/podium';
+import { PERIOD_SWITCH_SLACK, RankingPeriodSwitch } from '../components/ranking-period-switch';
 import { RankingRow } from '../components/ranking-row';
 import { RankingScopeChips } from '../components/ranking-scope-chips';
 import { RankingSkeleton } from '../components/ranking-skeleton';
@@ -51,14 +53,19 @@ import { SeasonLine } from '../components/season-line';
 import { useRankingRefresh } from '../hooks/use-ranking-refresh';
 import { useRankingScope } from '../hooks/use-ranking-scope';
 import { useSeasonOver } from '../hooks/use-season-over';
+import { useShareRank } from '../hooks/use-share-rank';
 import { useLeaderboardInfiniteQuery, useMyRankQuery, useSeasonQuery } from '../queries';
-import { scopeKey, type ScopeKey } from '../scope';
-import type { LeaderboardEntry, LeaderboardPage } from '../types';
+import { scopeKey } from '../scope';
+import type { LeaderboardEntry, LeaderboardPage, RankingPeriod } from '../types';
 
 // O título até a linha de chips é 15 no protótipo, contado até o chip
 // desenhado (não até o alvo de 44), e o `LargeTitleHeader` sem nada embaixo
-// deixa 18: a linha de chips sobe a diferença mais a sobra de cima do alvo.
+// deixa 18: o que vem logo embaixo dele sobe a diferença mais a sobra de cima
+// do alvo. Desde a fase 3 é o "Temporada | Semana", e os chips vêm 10 abaixo
+// do trilho dele. Sem ele (temporada encerrada ou nenhuma), os chips sobem.
 const CHIPS_OVERLAP = spacing.blockGap - spacing.titleToChips + CHIP_SLACK;
+const PERIOD_OVERLAP = spacing.blockGap - spacing.titleToChips + PERIOD_SWITCH_SLACK;
+const CHIPS_TOP = spacing.md - spacing.xxs - PERIOD_SWITCH_SLACK - CHIP_SLACK;
 // Da base do chip desenhado até a linha da temporada: 16 no protótipo.
 const SEASON_TOP = spacing.lg - CHIP_SLACK;
 // Altura do card "Você" até ele medir a dele (60 no protótipo).
@@ -108,12 +115,14 @@ function ListPlaceholder({
   state,
   hasSeason,
   seasonOver,
+  period,
   retrying,
   onRetry,
 }: {
   state: ListState;
   hasSeason: boolean;
   seasonOver: boolean;
+  period: RankingPeriod;
   retrying: boolean;
   onRetry: () => void;
 }) {
@@ -136,7 +145,7 @@ function ListPlaceholder({
       if (hasSeason && seasonOver) return <EmptyState message={t('ranking.emptyEnded')} />;
       return hasSeason ? (
         <EmptyState
-          message={t('ranking.empty')}
+          message={t(period === 'week' ? 'ranking.emptyWeek' : 'ranking.empty')}
           actionLabel={t('ranking.seeMissions')}
           onAction={() => router.push('/missoes')}
         />
@@ -165,6 +174,13 @@ function ListPlaceholder({
  * ranking busca de novo (`useSeasonOver`).
  * Missões (1g) e Resgatar (1h) moram na pilha desta aba, e o fã chega a elas
  * pelo "+" do meio da tab bar.
+ *
+ * Em cima dos chips, "Temporada | Semana" (fase 3, decisão do dono de
+ * 08/12/2026): a semana conta os pontos da temporada desde segunda 00:00 de
+ * Brasília, sem setas e com "Líder da semana" no 1º. Só com a temporada em
+ * andamento: encerrada (ou sem temporada), a chave some e volta a temporada.
+ * Trocar o período é como trocar o chip: a lista some e volta, o pódio sobe
+ * de novo e o card "Você" não festeja a troca como subida.
  */
 export function RankingScreen() {
   const bottomInset = useTabBarInset();
@@ -173,21 +189,29 @@ export function RankingScreen() {
   const reducedMotion = usePrefersReducedMotion();
   const identity = useFanIdentity();
   const { scope, artists, select } = useRankingScope();
-  const key = scopeKey(scope);
   const season = useSeasonQuery();
-  const board = useLeaderboardInfiniteQuery(scope);
-  const myRank = useMyRankQuery(scope);
-  const { refreshing, refresh } = useRankingRefresh(scope);
+  // Acabou com a tela aberta: o ranking busca de novo (sem setas, encerrado).
+  const seasonOver = useSeasonOver(season.data, now);
+  // A semana só existe na temporada em andamento (carregando, a chave já aparece).
+  const weekAvailable = season.data !== null && !seasonOver;
+  const [chosenPeriod, setPeriod] = useState<RankingPeriod>('season');
+  const period: RankingPeriod = weekAvailable ? chosenPeriod : 'season';
+  // O recorte e o período: trocar qualquer um dos dois é uma lista nova.
+  const key = `${scopeKey(scope)}:${period}`;
+  const board = useLeaderboardInfiniteQuery(scope, period);
+  const myRank = useMyRankQuery(scope, period);
+  const { refreshing, refresh } = useRankingRefresh(scope, period);
+  const shareMyRank = useShareRank();
   const listRef = useRef<FlashListRef<LeaderboardEntry>>(null);
   // A linha (ou a coluna do pódio) do próprio fã, para o foco do leitor de tela.
   const meNode = useRef<View | null>(null);
   // Recorte cujo foco o card pediu e ainda não saiu: a linha pode montar só
   // depois, quando a lista desenha o trecho para onde rolou.
-  const pendingFocus = useRef<ScopeKey | null>(null);
+  const pendingFocus = useRef<string | null>(null);
   // Recorte cuja linha do fã o card pediu, enquanto as páginas chegam.
-  const pendingSeek = useRef<ScopeKey | null>(null);
+  const pendingSeek = useRef<string | null>(null);
   // O mesmo, para a tela: o card fica ocupado enquanto as páginas chegam.
-  const [seeking, setSeeking] = useState<ScopeKey | null>(null);
+  const [seeking, setSeeking] = useState<string | null>(null);
   const [cardHeight, setCardHeight] = useState(CARD_HEIGHT_ESTIMATE);
   const [podiumBox, setPodiumBox] = useState<Box | null>(null);
   const scrollY = useRef(0);
@@ -205,8 +229,6 @@ export function RankingScreen() {
       : entries.length === 0
         ? 'empty'
         : 'none';
-  // Acabou com a tela aberta: o ranking busca de novo (sem setas, encerrado).
-  const seasonOver = useSeasonOver(season.data, now);
   const hasSeason = season.data !== null;
   const self: RankingSelf = {
     id: identity.uid ?? 'me',
@@ -224,6 +246,26 @@ export function RankingScreen() {
   const myPosition = myRank.data?.position ?? null;
   // Rola até a linha do fã só até a posição 200; abaixo, o card só informa.
   const canSeekMe = myPosition !== null && myPosition <= RANK_SEEK_MAX;
+
+  // Compartilhar a posição: só com a temporada e uma posição no recorte (sem
+  // pontos, ou fora dos membros da central, não há o que contar).
+  const shownSeason = season.data ?? null;
+  const artistName =
+    scope.kind === 'artist'
+      ? (artists.find((artist) => artist.artistId === scope.artistId)?.name ?? null)
+      : null;
+  const share =
+    shownSeason && myPosition !== null
+      ? () =>
+          shareMyRank({
+            position: myPosition,
+            scope,
+            period,
+            artistName,
+            seasonName: shownSeason.name,
+            seasonOver,
+          })
+      : undefined;
 
   // Troca de chip: as linhas somem na hora e voltam em fade quando o recorte
   // novo chega (na hora, se ele já estava no cache). O pódio sobe de novo
@@ -410,17 +452,43 @@ export function RankingScreen() {
   const header = (
     <View>
       <View style={styles.gutter}>
-        <LargeTitleHeader title={t('ranking.title')} />
+        <LargeTitleHeader
+          title={t('ranking.title')}
+          accessory={
+            share ? (
+              <GlassIconButton
+                glyph="share"
+                onPress={share}
+                accessibilityLabel={t('ranking.share.label')}
+                accessibilityHint={t('ranking.share.hint')}
+                testID="ranking-share"
+              />
+            ) : undefined
+          }
+        />
       </View>
+      {weekAvailable ? (
+        <RankingPeriodSwitch
+          value={period}
+          onChange={setPeriod}
+          testID="ranking-period"
+          style={[styles.gutter, styles.period]}
+        />
+      ) : null}
       <RankingScopeChips
         artists={artists}
         value={scope}
         onChange={select}
         testID="ranking-scopes"
-        style={styles.chips}
+        style={weekAvailable ? styles.chipsBelowPeriod : styles.chips}
       />
       {season.isError && season.data === undefined ? null : (
-        <SeasonLine season={season.data} now={now} style={[styles.gutter, styles.season]} />
+        <SeasonLine
+          season={season.data}
+          now={now}
+          period={period}
+          style={[styles.gutter, styles.season]}
+        />
       )}
       {/* O puxar para atualizar acontece aqui no topo: a falha aparece onde o fã puxou. */}
       {loaded && board.isRefetchError ? (
@@ -437,7 +505,11 @@ export function RankingScreen() {
             key={key}
             entries={podium}
             self={self}
-            leaderTitle={season.data?.leaderTitle ?? null}
+            leaderTitle={
+              period === 'week'
+                ? t('ranking.podium.leaderTitleWeek')
+                : (season.data?.leaderTitle ?? null)
+            }
             meRef={meRef}
             onOpen={openFan}
             testID="ranking-podium"
@@ -453,6 +525,7 @@ export function RankingScreen() {
         entry={item}
         self={self}
         seasonOver={seasonOver}
+        period={period}
         onPress={() => openFan(item)}
         ref={item.isMe && target === 'Cell' ? meRef : undefined}
         testID={target === 'Cell' ? `ranking-row-${item.position}` : undefined}
@@ -483,13 +556,14 @@ export function RankingScreen() {
         keyExtractor={(entry) => `${key}:${entry.userId}`}
         getItemType={(entry) => (entry.isMe ? 'me' : 'row')}
         renderItem={renderItem}
-        extraData={{ self, seasonOver }}
+        extraData={{ self, seasonOver, period }}
         ListHeaderComponent={header}
         ListEmptyComponent={
           <ListPlaceholder
             state={listState}
             hasSeason={hasSeason}
             seasonOver={seasonOver}
+            period={period}
             retrying={board.isFetching}
             onRetry={() => void retry()}
           />
@@ -515,6 +589,7 @@ export function RankingScreen() {
         <MyRankCard
           myRank={myRank.data}
           seasonOver={seasonOver}
+          period={period}
           self={self}
           visible={cardVisible}
           // Só com a lista na tela há para onde rolar; carregando ou com erro, o card só informa.
@@ -543,6 +618,12 @@ const styles = StyleSheet.create({
   },
   chips: {
     marginTop: -CHIPS_OVERLAP,
+  },
+  period: {
+    marginTop: -PERIOD_OVERLAP,
+  },
+  chipsBelowPeriod: {
+    marginTop: CHIPS_TOP,
   },
   season: {
     marginTop: SEASON_TOP,

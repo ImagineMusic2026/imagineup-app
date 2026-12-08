@@ -5,6 +5,7 @@ import { t } from '@/i18n';
 import { borderWidths, colors, layout, radii, spacing, typography } from '@/theme';
 
 import { COLUMN_FLEX, podiumStepHeights, type PodiumPlace } from './podium';
+import { CROWN_ROOM } from './podium-crown';
 import { POSITION_WIDTH } from './ranking-row';
 
 // Na ordem da tela: 2º, 1º e 3º, com as larguras e os degraus do pódio.
@@ -30,7 +31,10 @@ export function RankingSkeleton() {
     <SkeletonGroup accessibilityLabel={t('ranking.loading')} style={styles.container}>
       <View style={styles.podium}>
         {PODIUM_ORDER.map((place) => (
-          <View key={place} style={[styles.column, { flex: COLUMN_FLEX[place] }]}>
+          <View
+            key={place}
+            style={[styles.column, place === 1 && styles.crownRoom, { flex: COLUMN_FLEX[place] }]}
+          >
             <Skeleton
               circle
               tone="raised"
@@ -75,6 +79,10 @@ const styles = StyleSheet.create({
   },
   column: {
     alignItems: 'center',
+  },
+  // O espaço da coroa do 1º, como no pódio de verdade.
+  crownRoom: {
+    paddingTop: CROWN_ROOM,
   },
   step: {
     alignSelf: 'stretch',

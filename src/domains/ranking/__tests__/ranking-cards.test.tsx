@@ -1,4 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  fireEvent,
+  isHiddenFromAccessibility,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
+import { Image } from 'expo-image';
 import {
   AccessibilityInfo,
   Dimensions,
@@ -15,6 +22,8 @@ import { colors } from '@/theme';
 import type { RankingSelf } from '../components/entry-avatar';
 import { MyRankCard } from '../components/my-rank-card';
 import { Podium, podiumStepHeights } from '../components/podium';
+import { CROWN_SOURCE } from '../components/podium-crown';
+import { RankingPeriodSwitch } from '../components/ranking-period-switch';
 import { RankingRow } from '../components/ranking-row';
 import { SeasonLine } from '../components/season-line';
 import type { LeaderboardEntry, MyRank, Season } from '../types';
@@ -45,6 +54,12 @@ const PODIUM: LeaderboardEntry[] = [
   entry({ position: 2, userId: 'fa-davi', displayName: 'Davi Lima', points: 7_902 }),
   entry({ position: 3, userId: 'fa-jean', displayName: 'Jean Pereira', points: 7_318 }),
 ];
+
+/** O pódio com o nível de cada um (fase 2). */
+const PODIUM_LEVELS: LeaderboardEntry[] = PODIUM.map((item, index) => ({
+  ...item,
+  level: index === 2 ? 6 : 7,
+}));
 
 const SEASON: Season = {
   id: 'temporada-sao-joao',
@@ -138,8 +153,26 @@ describe('pódio', () => {
     expect(screen.getByLabelText('3º lugar, vago')).toBeTruthy();
   });
 
-  it('os degraus fazem escada pelo conteúdo: 117 / 101 / 87 na fonte padrão', () => {
-    expect(podiumStepHeights(1)).toEqual({ 1: 117, 2: 101, 3: 87 });
+  it('só o 1º ganha a coroa, a imagem 3D, fora do leitor de tela', () => {
+    const { rerender } = render(
+      <Podium entries={PODIUM} self={SELF} leaderTitle={null} testID="podium" />,
+    );
+
+    const crown = screen.getByTestId('podium-1-crown', hidden);
+    expect(isHiddenFromAccessibility(crown)).toBe(true);
+    expect(within(crown).UNSAFE_getByType(Image).props.source).toBe(CROWN_SOURCE);
+    expect(screen.queryByTestId('podium-2-crown', hidden)).toBeNull();
+    expect(screen.queryByTestId('podium-3-crown', hidden)).toBeNull();
+
+    // Sem ninguém no 1º, sem coroa.
+    rerender(<Podium entries={[]} self={SELF} leaderTitle={null} testID="podium" />);
+    expect(screen.queryByTestId('podium-1-crown', hidden)).toBeNull();
+  });
+
+  it('os degraus fazem escada pelo conteúdo: 132 / 115 / 101 na fonte padrão, com o nível', () => {
+    expect(podiumStepHeights(1)).toEqual({ 1: 132, 2: 115, 3: 101 });
+    // Sem o nível (a API de antes da fase 2), os degraus de antes.
+    expect(podiumStepHeights(1, false)).toEqual({ 1: 117, 2: 101, 3: 87 });
     // Com a fonte menor ou maior, o 2º segue 14 acima do 3º e o 1º 16 acima do 2º (ou mais).
     for (const scale of [0.85, 1.3, 2]) {
       const steps = podiumStepHeights(scale);
@@ -147,14 +180,40 @@ describe('pódio', () => {
       expect(steps[1] - steps[2]).toBeGreaterThanOrEqual(16);
     }
 
-    // No Jest, a fonte do sistema está em 2 (200%).
-    const steps = podiumStepHeights(Dimensions.get('window').fontScale);
-    render(<Podium entries={PODIUM} self={SELF} leaderTitle={null} testID="podium" />);
+    // No Jest, a fonte do sistema está em 2 (200%). O PODIUM daqui não traz nível.
+    const steps = podiumStepHeights(Dimensions.get('window').fontScale, false);
+    const { rerender } = render(
+      <Podium entries={PODIUM} self={SELF} leaderTitle={null} testID="podium" />,
+    );
     expect(stepHeights()).toEqual([steps[1], steps[2], steps[3]]);
+
+    // Com o nível, a conta conta a linha dele.
+    const withLevel = podiumStepHeights(Dimensions.get('window').fontScale);
+    rerender(<Podium entries={PODIUM_LEVELS} self={SELF} leaderTitle={null} testID="podium" />);
+    expect(stepHeights()).toEqual([withLevel[1], withLevel[2], withLevel[3]]);
+  });
+
+  it('o nível embaixo do nome (fase 2): "Nível 7" na tela e "nível 7" no rótulo', () => {
+    render(<Podium entries={PODIUM_LEVELS} self={SELF} leaderTitle={null} testID="podium" />);
+
+    expect(screen.getAllByLabelText(/lugar/).map((node) => node.props.accessibilityLabel)).toEqual([
+      '1º lugar, Thalita S., nível 7, 9.140 pontos, Líder da temporada',
+      '2º lugar, Davi L., nível 7, 7.902 pontos',
+      '3º lugar, Jean P., nível 6, 7.318 pontos',
+    ]);
+    expect(screen.getByTestId('podium-1-level', hidden).props.children).toBe('Nível 7');
+    expect(screen.getByTestId('podium-3-level', hidden).props.children).toBe('Nível 6');
+    // Sem nível (a API de antes da fase 2), nada de linha.
+    expect(
+      render(<Podium entries={PODIUM} self={SELF} leaderTitle={null} testID="old" />).queryByTestId(
+        'old-1-level',
+        hidden,
+      ),
+    ).toBeNull();
   });
 
   it('um nome em duas linhas no 3º empurra o 2º e o 1º, e a escada fica', () => {
-    const before = podiumStepHeights(Dimensions.get('window').fontScale);
+    const before = podiumStepHeights(Dimensions.get('window').fontScale, false);
     render(<Podium entries={PODIUM} self={SELF} leaderTitle={null} testID="podium" />);
 
     // O nome do 3º quebrou: o conteúdo mediu 18 a mais que a conta de uma linha.
@@ -277,6 +336,32 @@ describe('linha do ranking', () => {
 
     expect(screen.getByLabelText('10º, Júlia Ramos, 4.960 pontos')).toBeTruthy();
     expect(screen.queryByText('Salvador, BA', hidden)).toBeNull();
+  });
+
+  it('o nível embaixo do nome, com a cidade (fase 2): "Nível 6 · Salvador, BA"', () => {
+    const { rerender } = render(<RankingRow entry={entry({ level: 6 })} self={SELF} />);
+    expect(screen.getByText('Nível 6 · Salvador, BA', hidden)).toBeTruthy();
+    expect(
+      screen.getByLabelText(
+        '4º, Maria Clara Souza, nível 6, Salvador, BA, 6.844 pontos, subiu 3 posições',
+      ),
+    ).toBeTruthy();
+
+    // Sem cidade, só o nível; sem nível (ou sem carteira), só a cidade.
+    rerender(<RankingRow entry={entry({ level: 6, city: null })} self={SELF} />);
+    expect(screen.getByText('Nível 6', hidden)).toBeTruthy();
+    rerender(<RankingRow entry={entry({ level: null })} self={SELF} />);
+    expect(screen.getByText('Salvador, BA', hidden)).toBeTruthy();
+    expect(screen.queryByText(/Nível/, hidden)).toBeNull();
+  });
+
+  it('no ranking da semana, sem seta nem traço, e o leitor não ouve variação', () => {
+    render(<RankingRow entry={entry({ level: 6, change: 3 })} self={SELF} period="week" />);
+    expect(
+      screen.getByLabelText('4º, Maria Clara Souza, nível 6, Salvador, BA, 6.844 pontos'),
+    ).toBeTruthy();
+    expect(screen.queryByText('3', hidden)).toBeNull();
+    expect(screen.queryByText('—', hidden)).toBeNull();
   });
 
   it('a linha do fã diz "Você", com a queda por extenso', () => {
@@ -415,6 +500,56 @@ describe('card "Você"', () => {
     expect(container.props.pointerEvents).toBe('none');
   });
 
+  it('na semana (fase 3): o pódio, a posição e o sem pontos falam da semana', () => {
+    const { rerender } = render(
+      <MyRankCard
+        myRank={{ position: 2, points: 3_034, target: null }}
+        seasonOver={false}
+        period="week"
+        self={SELF}
+        visible
+        scopeKey="global:week"
+      />,
+    );
+    expect(screen.getByText('No pódio da semana', hidden)).toBeTruthy();
+    expect(screen.getByLabelText('Você, 2º lugar na semana, 3.034 pontos. No pódio da semana.'));
+
+    rerender(
+      <MyRankCard
+        myRank={{
+          position: 12,
+          points: 840,
+          target: { kind: 'top', position: 10, pointsLeft: 83 },
+        }}
+        seasonOver={false}
+        period="week"
+        self={SELF}
+        visible
+        scopeKey="global:week"
+      />,
+    );
+    expect(screen.getByText('83 pts para entrar no top 10', hidden)).toBeTruthy();
+    expect(
+      screen.getByLabelText(
+        'Você, 12º lugar na semana, 840 pontos. Faltam 83 pontos para entrar no top 10.',
+      ),
+    ).toBeTruthy();
+
+    rerender(
+      <MyRankCard
+        myRank={{ position: null, points: 0, target: null }}
+        seasonOver={false}
+        period="week"
+        self={SELF}
+        visible
+        scopeKey="global:week"
+      />,
+    );
+    expect(
+      screen.getByLabelText('Você. Ganhe pontos esta semana para entrar no ranking.'),
+    ).toBeTruthy();
+  });
+
   it('subir de posição no mesmo recorte vibra "rankUp"; trocar de chip não', () => {
     const props = { seasonOver: false, self: SELF, visible: true } as const;
     const view = render(<MyRankCard {...props} myRank={OUTSIDE_TOP} scopeKey="global" />);
@@ -483,5 +618,50 @@ describe('linha da temporada', () => {
   it('sem temporada, diz que não há nenhuma', () => {
     render(<SeasonLine season={null} now={NOW} />);
     expect(screen.getByText('Nenhuma temporada em andamento')).toBeTruthy();
+  });
+});
+
+describe('linha da semana (fase 3)', () => {
+  it('na semana, a linha fala da semana de segunda a domingo e conta até domingo', () => {
+    // Terça, 29/09: a semana vai de 28/09 a 04/10, virando o mês.
+    render(<SeasonLine season={SEASON} now={NOW} period="week" />);
+    expect(screen.getByText('Semana de 28 set a 4 out · encerra em 5 dias')).toBeTruthy();
+  });
+
+  it('no mesmo mês, o mês sai uma vez; no domingo, encerra hoje', () => {
+    render(<SeasonLine season={SEASON} now={new Date(2026, 9, 11, 10, 0)} period="week" />);
+    expect(screen.getByText('Semana de 5 a 11 out · encerra hoje')).toBeTruthy();
+  });
+
+  it('com a temporada encerrada, volta a falar da temporada', () => {
+    render(<SeasonLine season={{ ...SEASON, status: 'ended' }} now={NOW} period="week" />);
+    expect(screen.getByText('Temporada de São João encerrada')).toBeTruthy();
+  });
+});
+
+describe('Temporada | Semana (fase 3)', () => {
+  it('duas abas, a escolhida marcada; tocar na outra troca, com o haptic de seleção', () => {
+    const onChange = jest.fn();
+    render(<RankingPeriodSwitch value="season" onChange={onChange} testID="period" />);
+
+    const season = screen.getByTestId('period-season');
+    const week = screen.getByTestId('period-week');
+    expect(season.props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
+    expect(week.props.accessibilityState).toEqual(expect.objectContaining({ selected: false }));
+    expect(season.props.accessibilityLabel).toBe('Temporada');
+    expect(week.props.accessibilityHint).toBe('Mostra só os pontos desta semana, desde segunda');
+    expect(nestedPressables()).toEqual([]);
+
+    fireEvent.press(week);
+    expect(onChange).toHaveBeenCalledWith('week');
+    expect(haptics.trigger).toHaveBeenCalledWith('selection');
+  });
+
+  it('tocar na escolhida não muda nada nem vibra', () => {
+    const onChange = jest.fn();
+    render(<RankingPeriodSwitch value="week" onChange={onChange} testID="period" />);
+    fireEvent.press(screen.getByTestId('period-week'));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(haptics.trigger).not.toHaveBeenCalled();
   });
 });

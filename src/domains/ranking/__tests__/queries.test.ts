@@ -79,3 +79,37 @@ describe('refreshRanking: depois de uma ação, só a primeira página busca de 
     expect(client.getQueryData(rankingKeys.leaderboard(GLOBAL_SCOPE))).toBeUndefined();
   });
 });
+
+describe('chaves com o período (fase 3)', () => {
+  it('a semana tem chave própria; sem período, a temporada', () => {
+    expect(rankingKeys.leaderboard(GLOBAL_SCOPE)).toEqual(
+      rankingKeys.leaderboard(GLOBAL_SCOPE, 'season'),
+    );
+    expect(rankingKeys.leaderboard(GLOBAL_SCOPE, 'week')).not.toEqual(
+      rankingKeys.leaderboard(GLOBAL_SCOPE),
+    );
+    expect(rankingKeys.myRank(NETTO, 'week')).toEqual([
+      'ranking',
+      'me',
+      'artist:nettobrito',
+      'week',
+    ]);
+  });
+
+  it('o refresh depois de uma ação corta e invalida a semana também', () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const week: Board = {
+      pages: [pageOf(1, '20'), pageOf(21, null)],
+      pageParams: [null, '20'],
+    };
+    client.setQueryData(rankingKeys.leaderboard(GLOBAL_SCOPE, 'week'), week);
+    refreshRanking(client);
+    expect(
+      client.getQueryData<Board>(rankingKeys.leaderboard(GLOBAL_SCOPE, 'week'))?.pages,
+    ).toHaveLength(1);
+    expect(client.getQueryState(rankingKeys.leaderboard(GLOBAL_SCOPE, 'week'))?.isInvalidated).toBe(
+      true,
+    );
+    client.clear();
+  });
+});
