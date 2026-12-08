@@ -1,8 +1,8 @@
-import type { Firestore } from 'firebase-admin/firestore';
+import { Timestamp, type DocumentSnapshot, type Firestore } from 'firebase-admin/firestore';
 
 import { runJoinCentrals } from '../centrals/service';
-import { weekStart } from '../day';
-import { runAward } from '../points/award';
+import { dayKey, weekKey, weekStart } from '../day';
+import { centralPointsRef, runAward, walletRef } from '../points/award';
 import {
   DEFAULT_POINTS_CONFIG,
   parseSeasonConfig,
@@ -18,7 +18,9 @@ import { runRankSnapshot, runSeasonClose } from './jobs';
 // este build; docs/arquitetura-api.md, 23.15): 48 contas de ranking com os
 // pontos lançados pelo núcleo (ajustes do seed, ator do sistema), duas
 // temporadas passadas fechadas pela própria virada (as 3 temporadas da 1e) e
-// o retrato da semana tirado pela própria função (a seta). Nunca roda em
+// o retrato da semana tirado pela própria função (a seta). O ranking da
+// semana (fase 3, 23.21) é gravado direto, por último (`seedRankingWeekPoints`),
+// numa ordem diferente da temporada e com fãs sem ponto na semana. Nunca roda em
 // produção: o script fixa o emulador. As fixtures do app copiam esta tabela
 // (src/domains/ranking/fixtures.ts): mudou aqui, mude lá.
 
@@ -26,6 +28,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** As centrais em que o ranking do seed pontua (as do protótipo e a do Juninho). */
 type SeedCentralId = 'nettobrito' | 'nenho' | 'juninhomoraes';
+
+/**
+ * Os pontos de uma conta na semana atual (fase 3, 23.21): o total e o de cada
+ * central em que ela pontua (sem a central, 0). Nunca acima dos pontos da
+ * temporada, e as centrais nunca somam mais que o total.
+ */
+export type SeedWeek = { points: number; centrals: Partial<Record<SeedCentralId, number>> };
 
 /** Uma conta de ranking: os pontos da temporada no retrato (`base`) e agora (`now`). */
 export type RankingSeedAccount = {
@@ -39,6 +48,8 @@ export type RankingSeedAccount = {
   /** Os pontos nas temporadas passadas (ajustes só de temporada). */
   verao: number;
   carnaval: number;
+  /** A semana atual (fase 3, 23.21), gravada direto pelo `seedRankingWeekPoints`. */
+  week: SeedWeek;
 };
 
 type Prototype = {
@@ -118,6 +129,53 @@ const PROTOTYPE: readonly Prototype[] = [
     nenho: 90,
   },
 ];
+
+/**
+ * A semana do protótipo (fase 3, 23.21), na ordem do PROTOTYPE: o pódio da
+ * semana é Bruna, Maria Clara e Leila; o Davi e o Rafael não pontuaram nela.
+ */
+const PROTOTYPE_WEEK: readonly SeedWeek[] = [
+  { points: 1_180, centrals: { nettobrito: 400, nenho: 520 } }, // Thalita
+  { points: 0, centrals: {} }, // Davi
+  { points: 640, centrals: { nettobrito: 210, nenho: 300 } }, // Jean
+  { points: 1_720, centrals: { nettobrito: 1_450 } }, // Maria Clara
+  { points: 930, centrals: { nettobrito: 780, nenho: 60 } }, // Aline
+  { points: 2_050, centrals: { nettobrito: 1_610, nenho: 110 } }, // Bruna
+  { points: 1_310, centrals: { nettobrito: 990 } }, // Igor
+  { points: 1_560, centrals: { nettobrito: 1_240, nenho: 40 } }, // Leila
+  { points: 0, centrals: {} }, // Rafael
+  { points: 870, centrals: { nettobrito: 560 } }, // Júlia
+  { points: 905, centrals: { nettobrito: 690, nenho: 30 } }, // Pedro
+];
+
+/**
+ * A semana da Camila (fase 3, 23.21): 9ª no geral da semana (a 56 da Júlia,
+ * 8ª), 8ª no Netto, 3ª no Nenho e sem posição no Juninho.
+ */
+export const CAMILA_WEEK: SeedWeek = {
+  points: 815,
+  centrals: { nettobrito: 500, nenho: 315, juninhomoraes: 0 },
+};
+
+/**
+ * A semana do genérico i (de 1 a 37): o 1 e os múltiplos de 4 sem ponto; o 2
+ * com 61; os outros, 40 mais (37i² + 11i) módulo 761. O Netto (do 1 ao 18,
+ * fora os múltiplos de 3, com 100 ou mais) leva 60 menos i; o Juninho (do 19
+ * ao 24), 5 a menos que a temporada; o Nenho (os ímpares), metade do resto.
+ */
+function genericWeek(i: number): SeedWeek {
+  const points = i === 1 || i % 4 === 0 ? 0 : i === 2 ? 61 : 40 + ((37 * i * i + 11 * i) % 761);
+  if (points === 0) return { points, centrals: {} };
+  const centrals: SeedWeek['centrals'] = {};
+  if (points >= 100 && i <= 18 && i % 3 !== 0) centrals.nettobrito = 60 - i;
+  if (i >= 19 && i <= 24) centrals.juninhomoraes = 90 - 10 * (i - 19) - 5;
+  if (i % 2 === 1) {
+    centrals.nenho = Math.floor(
+      (points - (centrals.nettobrito ?? 0) - (centrals.juninhomoraes ?? 0)) / 2,
+    );
+  }
+  return { points, centrals };
+}
 
 // A gente de exemplo das fixtures do ranking do app (GENERIC_PEOPLE), pela
 // mesma regra: cada nome com dois sobrenomes diferentes.
@@ -203,7 +261,7 @@ function generic(i: number): Omit<RankingSeedAccount, 'email' | 'verao' | 'carna
     const points = 90 - 10 * (i - 19);
     centrals.juninhomoraes = { now: points, base: points };
   }
-  return { ...genericPerson(i - 1), base, now, centrals };
+  return { ...genericPerson(i - 1), base, now, centrals, week: genericWeek(i) };
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -213,7 +271,7 @@ export const rankingAccountKey = (n: number) => `rank-${pad(n)}`;
 
 /** As 48 contas de ranking, na ordem (`rank-01` a `rank-48`). */
 export const RANKING_SEED: readonly RankingSeedAccount[] = [
-  ...PROTOTYPE.map((person) => ({
+  ...PROTOTYPE.map((person, index) => ({
     name: person.name,
     city: person.city,
     base: person.base,
@@ -222,6 +280,7 @@ export const RANKING_SEED: readonly RankingSeedAccount[] = [
       nettobrito: { base: person.netto, now: person.netto },
       nenho: { base: person.nenho, now: person.nenho },
     },
+    week: PROTOTYPE_WEEK[index]!,
   })),
   ...Array.from({ length: GENERIC_COUNT }, (_, index) => generic(index + 1)),
 ].map((account, index) => ({
@@ -487,4 +546,88 @@ export async function seedRankingWeek(
     const entries = seasonEntries(n, 'week', account.now - account.base, centrals);
     if (entries.length > 0) await runAward(db, uid, entries, seedOptions(at));
   });
+}
+
+const sameInstant = (value: unknown, at: Timestamp | null): boolean =>
+  at === null ? value === null : value instanceof Timestamp && value.isEqual(at);
+
+/**
+ * O ranking da semana do seed (fase 3, 23.21), gravado direto na carteira e
+ * nos `centralPoints` de cada conta (como o `goalReached` do seed): a semana
+ * atual, os pontos da tabela (`week` de cada conta e `CAMILA_WEEK`) e o
+ * instante, a segunda 00:00 mais n minutos (n, a ordem da conta; a Camila é a
+ * 49ª), nunca depois do agora; sem ponto, o instante fica null. Não sai do
+ * extrato, de propósito: os lançamentos do seed são de outras datas (a base,
+ * ao meio-dia de 8 dias atrás; a semana, ao de ontem, que na segunda é da
+ * semana passada), e a loja da Camila, em dias passados, troca a semana dela.
+ * Por isso o script roda este passo depois de tudo que grava carteira. Só as
+ * centrais da tabela de cada conta; a carteira precisa estar na São João.
+ * Rodar de novo na mesma semana não muda nada. Devolve quantos documentos
+ * gravou agora.
+ */
+export async function seedRankingWeekPoints(
+  db: Firestore,
+  uids: SeedUids,
+  camilaUid: string | null,
+  options: { now?: number } = {},
+): Promise<number> {
+  const now = options.now ?? Date.now();
+  const week = weekKey(dayKey(now));
+  const start = weekStart(now);
+  const targets = RANKING_SEED.map((account, index) => ({
+    uid: uids.get(account.email) ?? null,
+    n: index + 1,
+    week: account.week,
+    centrals: Object.keys(account.centrals) as SeedCentralId[],
+  }));
+  if (camilaUid) {
+    targets.push({
+      uid: camilaUid,
+      n: RANKING_SEED.length + 1,
+      week: CAMILA_WEEK,
+      centrals: Object.keys(CAMILA_WEEK.centrals) as SeedCentralId[],
+    });
+  }
+  let written = 0;
+  await inBatches(targets, 8, async (target) => {
+    const { uid } = target;
+    if (!uid) return;
+    const at = Timestamp.fromMillis(Math.min(now, start + target.n * 60_000));
+    // A soma depois do await: `written += await ...` leria o `written` antes,
+    // e as contas da mesma leva, em paralelo, perderiam as somas umas das outras.
+    const changed = await db.runTransaction(async (tx) => {
+      const refs = [
+        walletRef(db, uid),
+        ...target.centrals.map((id) => centralPointsRef(db, uid, id)),
+      ];
+      const [wallet, ...centrals] = await tx.getAll(...refs);
+      if (wallet!.get('seasonId') !== SEED_SEASON.id) {
+        throw new Error(`A carteira de ${uid} não está na temporada ${SEED_SEASON.id}.`);
+      }
+      let count = 0;
+      const write = (snap: DocumentSnapshot, points: number) => {
+        if (!snap.exists) return;
+        if (points > 0 && snap.get('seasonId') !== SEED_SEASON.id) {
+          throw new Error(`${snap.ref.path} não está na temporada ${SEED_SEASON.id}.`);
+        }
+        const weekPointsAt = points > 0 ? at : null;
+        if (
+          snap.get('weekId') === week &&
+          snap.get('weekPoints') === points &&
+          sameInstant(snap.get('weekPointsAt'), weekPointsAt)
+        ) {
+          return;
+        }
+        tx.update(snap.ref, { weekId: week, weekPoints: points, weekPointsAt });
+        count += 1;
+      };
+      write(wallet!, target.week.points);
+      target.centrals.forEach((id, index) =>
+        write(centrals[index]!, target.week.centrals[id] ?? 0),
+      );
+      return count;
+    });
+    written += changed;
+  });
+  return written;
 }

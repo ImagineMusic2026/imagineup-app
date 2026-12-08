@@ -3,6 +3,7 @@ import {
   decodeRankCursor,
   GLOBAL_SCOPE,
   type RankCursor,
+  type RankPeriodKind,
   type RankScope,
 } from '../../ranking/model';
 import { readLeaderboard, readMyRank, readSeason } from '../../ranking/service';
@@ -15,6 +16,7 @@ import { queryText } from './paging';
 // (só membros), em páginas de 20 com cursor, e a posição do fã com a meta do
 // card "Você". Só leem: sem Idempotency-Key e sem exigir o perfil (fã sem
 // carteira recebe o ranking com `position: null`). docs/arquitetura-api.md, 23.2.
+// O `period` (fase 3, 23.21) escolhe a temporada (padrão) ou a semana.
 
 /**
  * O recorte pelo `artistId` da busca: ausente, o geral; fora do formato do @
@@ -36,6 +38,17 @@ function cursorOf(input: RouteInput): RankCursor | null {
   return cursor;
 }
 
+/**
+ * O período pela busca (fase 3, 23.21): ausente ou `season`, a temporada;
+ * `week`, a semana. Qualquer outro valor (o vazio inclusive), 400.
+ */
+function periodOf(input: RouteInput): RankPeriodKind {
+  const text = queryText(input.query, 'period');
+  if (text === undefined || text === 'season') return 'season';
+  if (text === 'week') return 'week';
+  throw apiError('invalid_request', { field: 'period' });
+}
+
 export const rankingRoutes: ReadRoute[] = [
   {
     method: 'GET',
@@ -52,6 +65,7 @@ export const rankingRoutes: ReadRoute[] = [
     validate: (input) => {
       scopeOf(input);
       cursorOf(input);
+      periodOf(input);
     },
     async handle(ctx): Promise<LeaderboardPage> {
       const config = await ctx.deps.config.get();
@@ -62,6 +76,7 @@ export const rankingRoutes: ReadRoute[] = [
         ctx.now,
         scopeOf(ctx),
         cursorOf(ctx),
+        { levels: config.points.levels, period: periodOf(ctx) },
       );
     },
   },
@@ -69,10 +84,13 @@ export const rankingRoutes: ReadRoute[] = [
     method: 'GET',
     pattern: '/me/rank',
     writes: false,
-    validate: (input) => void scopeOf(input),
+    validate: (input) => {
+      scopeOf(input);
+      periodOf(input);
+    },
     async handle(ctx): Promise<MyRank> {
       const config = await ctx.deps.config.get();
-      return readMyRank(ctx.deps.db, ctx.uid, config.season, ctx.now, scopeOf(ctx));
+      return readMyRank(ctx.deps.db, ctx.uid, config.season, ctx.now, scopeOf(ctx), periodOf(ctx));
     },
   },
 ];

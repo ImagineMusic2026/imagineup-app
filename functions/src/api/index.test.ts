@@ -13,7 +13,12 @@ import {
 import { InviteError } from '../invites/model';
 import { ProfileEditError } from '../fan-profile/model';
 import { DailyCapError, ModerationError } from '../moderation/model';
-import { DEFAULT_POINTS_CONFIG, staticConfigSource } from '../points/config';
+import {
+  DEFAULT_POINTS_CONFIG,
+  DEFAULT_SEASON_CONFIG,
+  staticConfigSource,
+  type SeasonConfig,
+} from '../points/config';
 import { PostError } from '../posts/model';
 import { RewardError } from '../rewards/model';
 import {
@@ -882,6 +887,58 @@ describe('ranking (bloco 8)', () => {
     expect((await call(request('GET', '/ranking/season'))).body).toEqual({ season: null });
     expect((await call(request('GET', '/ranking'))).body).toEqual({ items: [], nextCursor: null });
     expect((await call(request('GET', '/me/rank'))).body).toEqual({
+      position: null,
+      points: 0,
+      target: null,
+    });
+  });
+
+  it('period fora dos valores: 400 com o campo, sem ler nada (fase 3, 23.21)', async () => {
+    for (const path of ['/ranking', '/me/rank']) {
+      for (const period of ['semana', '', 'WEEK', 'Season', 'month', 'today']) {
+        const sent = await call(request('GET', path, { query: { period } }), API_ROUTES, noReads);
+        expect(sent.status).toBe(400);
+        expect(sent.body).toMatchObject({ code: 'invalid_request', details: { field: 'period' } });
+      }
+    }
+  });
+
+  it('a semana sem a temporada em andamento ao vivo: ranking vazio e o fã sem posição, sem ler nada', async () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const season = {
+      id: 'temporada-sao-joao',
+      name: 'São João',
+      startsAt: NOW - 30 * DAY_MS,
+      endsAt: NOW - 60_000,
+      leaderTitle: null,
+      topTarget: 10,
+      endedEarly: null,
+    };
+    const configs: SeasonConfig[] = [
+      DEFAULT_SEASON_CONFIG,
+      // Encerrada esperando a virada (lida ao vivo).
+      { ...DEFAULT_SEASON_CONFIG, season },
+      // A última fechada, do arquivo.
+      { ...DEFAULT_SEASON_CONFIG, lastClosed: { ...season, closedAt: NOW - 30_000 } },
+    ];
+    for (const config of configs) {
+      const extra = { config: staticConfigSource({ season: config }) };
+      const week = { query: { period: 'week' } };
+      const page = await call(request('GET', '/ranking', week), API_ROUTES, noReads, extra);
+      expect(page).toMatchObject({ status: 200, body: { items: [], nextCursor: null } });
+      const rank = await call(request('GET', '/me/rank', week), API_ROUTES, noReads, extra);
+      expect(rank).toMatchObject({ status: 200 });
+      expect(rank.body).toEqual({ position: null, points: 0, target: null });
+    }
+  });
+
+  it('period=season é o mesmo que sem o campo', async () => {
+    const season = { query: { period: 'season' } };
+    expect((await call(request('GET', '/ranking', season))).body).toEqual({
+      items: [],
+      nextCursor: null,
+    });
+    expect((await call(request('GET', '/me/rank', season))).body).toEqual({
       position: null,
       points: 0,
       target: null,

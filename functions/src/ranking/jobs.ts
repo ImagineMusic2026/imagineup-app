@@ -219,7 +219,7 @@ async function runJobPages(
     let query = rankingQuery(db, seasonId, scope);
     if (job.cursor) query = query.startAfter(...keyValues(db, scope, job.cursor));
     const snap = await query.limit(options.pageSize).get();
-    const rows = snap.docs.map(rankRowOf);
+    const rows = snap.docs.map((doc) => rankRowOf(doc));
     const extra = await writer.prepare?.(rows, scope);
     await options.onPage?.(
       rows.map((row) => row.uid),

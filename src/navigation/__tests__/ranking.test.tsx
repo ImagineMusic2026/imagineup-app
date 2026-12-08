@@ -126,9 +126,9 @@ const appTree = {
 };
 
 const PODIUM = [
-  '1º lugar, Thalita S., 9.140 pontos, Líder da temporada',
-  '2º lugar, Davi L., 7.902 pontos',
-  '3º lugar, Jean P., 7.318 pontos',
+  '1º lugar, Thalita S., nível 7, 9.140 pontos, Líder da temporada',
+  '2º lugar, Davi L., nível 7, 7.902 pontos',
+  '3º lugar, Jean P., nível 7, 7.318 pontos',
 ];
 const ME_GLOBAL = 'Você, 12º lugar, 4.120 pontos. Faltam 840 pontos para entrar no top 10.';
 const ME_NENHO = /^Você, 41º lugar, 2\.980 pontos\. Faltam [\d.]+ pontos para entrar no top 10\.$/;
@@ -308,7 +308,9 @@ describe('ranking (1f)', () => {
     expect(selectedChip()).toEqual(['Geral']);
     expect(screen.queryByText('Amigos', hidden)).toBeNull();
     expect(
-      screen.getByLabelText('4º, Maria Clara Souza, Salvador, BA, 6.844 pontos, subiu 3 posições'),
+      screen.getByLabelText(
+        '4º, Maria Clara Souza, nível 6, Salvador, BA, 6.844 pontos, subiu 3 posições',
+      ),
     ).toBeTruthy();
 
     // A linha do fã ainda não está à vista: o card fica, e diz quanto falta.
@@ -322,7 +324,7 @@ describe('ranking (1f)', () => {
     const first = await screen.findByRole('button', { name: PODIUM[0] });
     expect(first.props.accessibilityHint).toBe('Abre o perfil de Thalita S.');
     const row = screen.getByRole('button', {
-      name: '4º, Maria Clara Souza, Salvador, BA, 6.844 pontos, subiu 3 posições',
+      name: '4º, Maria Clara Souza, nível 6, Salvador, BA, 6.844 pontos, subiu 3 posições',
     });
     expect(row.props.accessibilityHint).toBe('Abre o perfil de Maria Clara Souza');
     // Os três lugares continuam na ordem 1, 2, 3, um foco por coluna.
@@ -350,6 +352,55 @@ describe('ranking (1f)', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Geral' }));
     await waitFor(() => expect(view.getSearchParams().artista).toBeUndefined());
     expect(await screen.findByRole('button', { name: ME_GLOBAL })).toBeTruthy();
+  });
+
+  it('"Semana" (fase 3): a linha da semana, "Líder da semana", sem setas e o card da semana', async () => {
+    renderRouter(appTree, { initialUrl: '/ranking' });
+    await screen.findByRole('button', { name: ME_GLOBAL });
+
+    fireEvent.press(screen.getByRole('button', { name: 'Semana' }));
+    expect(haptics.trigger).toHaveBeenCalledWith('selection');
+    expect(await screen.findByText('Semana de 28 set a 4 out · encerra em 5 dias')).toBeTruthy();
+    expect(
+      await screen.findByLabelText('1º lugar, Thalita S., nível 7, 3.040 pontos, Líder da semana'),
+    ).toBeTruthy();
+    expect(
+      await screen.findByRole('button', {
+        name: 'Você, 12º lugar na semana, 840 pontos. Faltam 479 pontos para entrar no top 10.',
+      }),
+    ).toBeTruthy();
+    // Sem seta: a semana começa junto com o retrato.
+    expect(
+      screen.getByLabelText('4º, Aline Ferreira, nível 6, Irará, BA, 2.311 pontos'),
+    ).toBeTruthy();
+    expect(client.getQueryData(rankingKeys.leaderboard(GLOBAL_SCOPE, 'week'))).toBeDefined();
+
+    // De volta à temporada, a de antes, sem festa de subida na troca.
+    fireEvent.press(screen.getByRole('button', { name: 'Temporada' }));
+    expect(await screen.findByRole('button', { name: ME_GLOBAL })).toBeTruthy();
+    expect(screen.getByText('Temporada de São João · encerra em 12 dias')).toBeTruthy();
+    expect(haptics.trigger).not.toHaveBeenCalledWith('rankUp');
+  });
+
+  it('com a API, a semana pede `period=week` no ranking e na posição do fã', async () => {
+    mockApi({
+      season: buildSeasonFixture(NOW),
+      items: [entry(1)],
+      myRank: { position: 1, points: 9_900, target: null },
+    });
+    renderRouter(appTree, { initialUrl: '/ranking' });
+    await screen.findByLabelText('1º lugar, Ana L., 9.900 pontos, Líder da temporada');
+
+    fireEvent.press(screen.getByRole('button', { name: 'Semana' }));
+    expect(
+      await screen.findByLabelText('1º lugar, Ana L., 9.900 pontos, Líder da semana'),
+    ).toBeTruthy();
+    expect(get).toHaveBeenCalledWith('/ranking', {
+      params: { artistId: undefined, cursor: null, period: 'week' },
+    });
+    expect(get).toHaveBeenCalledWith('/me/rank', {
+      params: { artistId: undefined, period: 'week' },
+    });
   });
 
   it('pelo parâmetro de rota, abre com o chip da central escolhido (pronto para o "Ver ranking" da 1d)', async () => {
@@ -414,11 +465,11 @@ describe('ranking (1f)', () => {
 
     // A lista chega lá: a linha aparece, recebe o foco, e o card sai.
     act(() => scrollListTo(destination?.y ?? 0));
-    const mine = await screen.findByLabelText('41º, Você, 2.980 pontos');
+    const mine = await screen.findByLabelText('41º, Você, nível 7, 2.980 pontos');
     await waitFor(() => expect(focused()).toEqual([mine.props.accessibilityLabel]));
     expect(meCard().props.accessibilityElementsHidden).toBe(true);
     // A linha "Você" não abre perfil: fica estática, com o foco.
-    expect(screen.queryByRole('button', { name: '41º, Você, 2.980 pontos' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '41º, Você, nível 7, 2.980 pontos' })).toBeNull();
 
     // Rolando de volta para cima, o card volta.
     act(() => scrollListTo(0));
@@ -438,11 +489,11 @@ describe('ranking (1f)', () => {
     // rolagem volta), e o tempo do foco sem animação já passou.
     // (O `renderRouter` liga os relógios falsos do Jest.)
     act(() => jest.advanceTimersByTime(motion.duration.fast));
-    expect(screen.queryByLabelText('41º, Você, 2.980 pontos')).toBeNull();
+    expect(screen.queryByLabelText('41º, Você, nível 7, 2.980 pontos')).toBeNull();
     expect(focused()).toEqual([]);
 
     act(() => scrollListTo(destination?.y ?? 0));
-    const mine = await screen.findByLabelText('41º, Você, 2.980 pontos');
+    const mine = await screen.findByLabelText('41º, Você, nível 7, 2.980 pontos');
     await waitFor(() => expect(focused()).toEqual([mine.props.accessibilityLabel]));
   });
 
@@ -795,6 +846,7 @@ describe('ranking (1f) com a resposta do servidor', () => {
     expect(await screen.findByText('Nenhuma temporada em andamento')).toBeTruthy();
     expect(await screen.findByLabelText(t('ranking.emptyNoSeason'))).toBeTruthy();
     expect(screen.queryByTestId('ranking-me', hidden)).toBeNull();
+    expect(screen.queryByTestId('ranking-period')).toBeNull();
   });
 
   it('temporada encerrada: a linha e o card falam do resultado final', async () => {
@@ -811,6 +863,8 @@ describe('ranking (1f) com a resposta do servidor', () => {
         name: 'Você, 12º lugar, 4.120 pontos. Terminou em 12º.',
       }),
     ).toBeTruthy();
+    // A semana só existe na temporada em andamento.
+    expect(screen.queryByTestId('ranking-period')).toBeNull();
   });
 
   it('temporada encerrada sem ninguém no recorte: o resultado fechado, sem "ainda" e sem "Ver missões"', async () => {

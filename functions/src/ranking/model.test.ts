@@ -15,11 +15,16 @@ import {
   encodeRankCursor,
   endSeasonRefusal,
   nextSeasonRefusal,
+  periodPoints,
   promoteNext,
   RANKING_JOB_PAGE,
+  RANKING_QUERY_SHAPES,
   rankChange,
+  rankFields,
+  rankPeriod,
   rankTarget,
   rankUnlocks,
+  SEASON_PERIOD,
   seasonView,
   shownPoints,
   shownSeason,
@@ -131,6 +136,65 @@ describe('temporada mostrada (decisão 4 de 23.1)', () => {
     expect(shownPoints({ seasonId: SJ.id, seasonPoints: 4_120 }, live(SJ))).toBe(4_120);
     expect(shownPoints({ seasonId: 'carnaval', seasonPoints: 4_120 }, live(SJ))).toBe(0);
     expect(shownPoints({ seasonId: SJ.id, seasonPoints: 4_120 }, null)).toBe(0);
+  });
+});
+
+describe('o período do ranking (fase 3, 23.21)', () => {
+  const WEEK = { kind: 'week', week: '2026-W41' } as const;
+
+  it('a temporada vale sempre; a semana só com a temporada em andamento, ao vivo', () => {
+    expect(rankPeriod(live(SJ), 'season', NOW)).toEqual(SEASON_PERIOD);
+    expect(rankPeriod(null, 'season', NOW)).toEqual(SEASON_PERIOD);
+    expect(rankPeriod(live(SJ), 'week', NOW)).toEqual(WEEK);
+    expect(rankPeriod(live(SJ, 'ended'), 'week', NOW)).toBeNull();
+    expect(
+      rankPeriod({ season: CARNAVAL, source: 'archive', status: 'ended' }, 'week', NOW),
+    ).toBeNull();
+    expect(rankPeriod(null, 'week', NOW)).toBeNull();
+  });
+
+  it('a semana vira na segunda 00:00 de São Paulo', () => {
+    // Domingo 23:59 e segunda 00:00 de São Paulo (UTC-3).
+    const sunday = Date.parse('2026-10-12T02:59:00.000Z');
+    const monday = Date.parse('2026-10-12T03:00:00.000Z');
+    expect(rankPeriod(live(SJ), 'week', sunday)).toEqual(WEEK);
+    expect(rankPeriod(live(SJ), 'week', monday)).toEqual({ kind: 'week', week: '2026-W42' });
+  });
+
+  it('os campos de cada período', () => {
+    expect(rankFields(SEASON_PERIOD)).toEqual({ points: 'seasonPoints', at: 'seasonPointsAt' });
+    expect(rankFields(WEEK)).toEqual({ points: 'weekPoints', at: 'weekPointsAt' });
+  });
+
+  it('os pontos do período: da temporada mostrada e, na semana, da semana atual', () => {
+    const doc = { seasonId: SJ.id, weekId: '2026-W41', points: 120 };
+    expect(periodPoints(doc, live(SJ), SEASON_PERIOD)).toBe(120);
+    expect(periodPoints(doc, live(SJ), WEEK)).toBe(120);
+    // A semana gravada é a passada (a troca é preguiçosa): 0 nesta.
+    expect(periodPoints({ ...doc, weekId: '2026-W40' }, live(SJ), WEEK)).toBe(0);
+    expect(periodPoints({ ...doc, weekId: null }, live(SJ), WEEK)).toBe(0);
+    // A temporada é outra: 0 nos dois.
+    expect(periodPoints({ ...doc, seasonId: CARNAVAL.id }, live(SJ), WEEK)).toBe(0);
+    expect(periodPoints({ ...doc, seasonId: CARNAVAL.id }, live(SJ), SEASON_PERIOD)).toBe(0);
+    expect(periodPoints({ ...doc, points: 0 }, live(SJ), WEEK)).toBe(0);
+    expect(periodPoints(doc, null, SEASON_PERIOD)).toBe(0);
+  });
+
+  it('cada formato da temporada tem o par da semana, com o filtro da semana', () => {
+    const season = RANKING_QUERY_SHAPES.filter((shape) => !shape.name.endsWith(' na semana'));
+    for (const shape of season) {
+      const week = RANKING_QUERY_SHAPES.find((other) => other.name === `${shape.name} na semana`);
+      expect(week).toBeDefined();
+      const fields = shape.fields.map((field) => ({
+        ...field,
+        fieldPath: field.fieldPath.replace(/^seasonPoints/, 'weekPoints'),
+      }));
+      const at = fields.findIndex((field) => field.fieldPath === 'seasonId');
+      fields.splice(at + 1, 0, { fieldPath: 'weekId', order: 'ASCENDING' });
+      expect(week!.fields).toEqual(fields);
+      expect(week!.collectionGroup).toBe(shape.collectionGroup);
+      expect(week!.queryScope).toBe(shape.queryScope);
+    }
   });
 });
 

@@ -15,6 +15,7 @@ import {
 } from '../src/points';
 import { writeSeasonConfig } from '../src/points/config';
 import {
+  CAMILA_WEEK,
   CLOSE_GRACE_MS,
   closeJobId,
   decodeRankCursor,
@@ -28,6 +29,7 @@ import {
   seedRankingBase,
   seedRankingSnapshot,
   seedRankingWeek,
+  seedRankingWeekPoints,
   snapshotJobId,
   type JobOptions,
 } from '../src/ranking';
@@ -49,7 +51,8 @@ import {
  * teste (relógio fixo, configuração sem cache) e pela `api` de verdade, com o
  * ID token do emulador de Auth; o `member` pelas rotas de entrar e sair; o
  * retrato semanal e a virada pelo handler da função agendada, com relógio
- * fixo (o emulador não roda função agendada); a exclusão de conta; e o seed.
+ * fixo (o emulador não roda função agendada); a exclusão de conta; o nível
+ * na linha e o ranking da semana (fases 2 e 3, 23.21); e o seed.
  * Os fãs do ranking nascem no próprio teste: quem chama se cadastra, e os
  * outros são carteiras gravadas no formato do núcleo.
  */
@@ -104,7 +107,25 @@ async function seasons(config: Partial<Omit<SeasonConfig, 'version'>> = {}, vers
   });
 }
 
-type CentralSeed = { points: number; at?: number; member?: boolean; seasonId?: string };
+/** A semana de um documento do ranking (fase 3, 23.21): sem `weekId`, a desta semana (W41). */
+type WeekSeed = { points: number; at?: number; weekId?: string };
+
+type CentralSeed = {
+  points: number;
+  at?: number;
+  member?: boolean;
+  seasonId?: string;
+  week?: WeekSeed;
+};
+
+const weekFields = (week: WeekSeed | undefined) =>
+  week
+    ? {
+        weekId: week.weekId ?? '2026-W41',
+        weekPoints: week.points,
+        weekPointsAt: week.points > 0 ? Timestamp.fromMillis(week.at ?? MONDAY + DAY_MS) : null,
+      }
+    : {};
 
 type Ghost = {
   points: number;
@@ -116,6 +137,9 @@ type Ghost = {
   profile?: boolean;
   centrals?: Record<string, CentralSeed>;
   achievements?: Record<string, number>;
+  week?: WeekSeed;
+  /** O XP da carteira; sem ele, os pontos. */
+  xp?: number;
 };
 
 /**
@@ -137,10 +161,11 @@ async function ghost(uid: string, data: Ghost): Promise<void> {
   batch.set(db.doc(`wallets/${uid}`), {
     uid,
     balance: data.points,
-    xp: data.points,
+    xp: data.xp ?? data.points,
     seasonId: data.seasonId ?? SJ.id,
     seasonPoints: data.points,
     seasonPointsAt: data.points > 0 ? at : null,
+    ...weekFields(data.week),
     earnedTotal: data.points,
     spentTotal: 0,
     days: {},
@@ -165,6 +190,7 @@ async function ghost(uid: string, data: Ghost): Promise<void> {
       seasonPointsAt: seed.points > 0 ? Timestamp.fromMillis(seed.at ?? T0 - DAY_MS) : null,
       totalPoints: seed.points,
       member: seed.member ?? true,
+      ...weekFields(seed.week),
       updatedAt: at,
     });
   }
@@ -179,6 +205,7 @@ type Entry = {
   userId: string;
   displayName: string | null;
   city: string | null;
+  level: number | null;
   points: number;
   change: number;
   isMe: boolean;
@@ -191,12 +218,17 @@ async function page(api: Api, fan: Fan, query: Record<string, string> = {}): Pro
   return result.body as unknown as Page;
 }
 
-/** Todas as páginas do recorte, seguindo o cursor. */
-async function allPages(api: Api, fan: Fan, artistId?: string): Promise<Page[]> {
+/** Todas as páginas do recorte (e do período, com `extra`), seguindo o cursor. */
+async function allPages(
+  api: Api,
+  fan: Fan,
+  artistId?: string,
+  extra: Record<string, string> = {},
+): Promise<Page[]> {
   const pages: Page[] = [];
   let cursor: string | null = null;
   do {
-    const query: Record<string, string> = {};
+    const query: Record<string, string> = { ...extra };
     if (artistId) query.artistId = artistId;
     if (cursor) query.cursor = cursor;
     const next = await page(api, fan, query);
@@ -208,10 +240,10 @@ async function allPages(api: Api, fan: Fan, artistId?: string): Promise<Page[]> 
 
 const rows = (pages: Page[]) => pages.flatMap((item) => item.items);
 
-async function myRank(api: Api, fan: Fan, artistId?: string) {
+async function myRank(api: Api, fan: Fan, artistId?: string, extra: Record<string, string> = {}) {
   const result = await api('GET', '/me/rank', {
     token: fan.token,
-    query: artistId ? { artistId } : {},
+    query: { ...extra, ...(artistId ? { artistId } : {}) },
   });
   expect(result.status).toBe(200);
   return result.body as {
@@ -844,6 +876,8 @@ describe('a virada de temporada', () => {
       displayName: 'Fã 1',
       photoURL: null,
       city: 'Irará, BA',
+      // O nível de agora, pela carteira (1.000 de XP: Na roda), não o da virada.
+      level: 2,
       points: 1_000,
       change: 0,
       isMe: false,
@@ -1077,6 +1111,229 @@ describe('exclusão de conta', () => {
   });
 });
 
+describe('o nível na linha e o ranking da semana (fases 2 e 3, 23.21)', () => {
+  /** O nível pela régua padrão (o teste não grava config/points). */
+  const levelOf = (xp: number) =>
+    DEFAULT_POINTS_CONFIG.levels.reduce((found, level) => (xp >= level.minXp ? level : found))
+      .number;
+
+  it('a semana: só quem pontuou nesta semana e nesta temporada, na ordem dela, com cursor; a posição, a meta, a seta 0 e o nível; sem a temporada em andamento, vazia', async () => {
+    await seasons();
+    const netto = await central(env, {}, unique('netto'));
+    const me = await signUpFan(db, 'Camila Ribeiro');
+    const fans: { uid: string; points: number; at: number }[] = [];
+    // 23 fantasmas na ordem inversa da temporada: quem tem mais na temporada tem menos na semana.
+    for (let index = 0; index < 23; index += 1) {
+      const uid = `sem${String(index).padStart(2, '0')}`;
+      const week = 100 + index * 10;
+      fans.push({ uid, points: week, at: MONDAY + DAY_MS });
+      await ghost(uid, { points: 5_000 - index * 100, week: { points: week } });
+    }
+    // O empate da semana: quem chegou primeiro nela na frente.
+    fans.push({ uid: 'empateTarde', points: 50, at: MONDAY + 2 * 60 * MIN_MS });
+    await ghost('empateTarde', { points: 600, week: { points: 50, at: MONDAY + 2 * 60 * MIN_MS } });
+    fans.push({ uid: 'empateCedo', points: 50, at: MONDAY + 60 * MIN_MS });
+    await ghost('empateCedo', { points: 700, week: { points: 50, at: MONDAY + 60 * MIN_MS } });
+    fans.push({ uid: 'membroA', points: 70, at: MONDAY + DAY_MS });
+    await ghost('membroA', {
+      points: 300,
+      week: { points: 70 },
+      centrals: { [netto]: { points: 200, week: { points: 70 } } },
+    });
+    // Na central, sem semana no geral (a carteira de antes): fora do geral da semana.
+    await ghost('membroB', {
+      points: 400,
+      centrals: { [netto]: { points: 300, week: { points: 40 } } },
+    });
+    fans.push({ uid: me.uid, points: 155, at: MONDAY + DAY_MS });
+    await mine(me, {
+      points: 4_120,
+      xp: 12_480,
+      week: { points: 155 },
+      centrals: { [netto]: { points: 80, week: { points: 60 } } },
+    });
+    // Fora da semana: a semana gravada é a passada, a temporada é outra, 0 na
+    // semana, a carteira sem os campos; na central, a semana passada e quem saiu.
+    await ghost('semanaPassada', {
+      points: 9_000,
+      week: { points: 800, weekId: '2026-W40' },
+      centrals: { [netto]: { points: 900, week: { points: 800, weekId: '2026-W40' } } },
+    });
+    await ghost('outraTemporada', {
+      points: 9_999,
+      seasonId: 'temporada-carnaval',
+      week: { points: 900 },
+    });
+    await ghost('zeroNaSemana', { points: 3_000, week: { points: 0 } });
+    await ghost('carteiraAntiga', { points: 2_500 });
+    await ghost('saiu', {
+      points: 950,
+      week: { points: 95 },
+      centrals: { [netto]: { points: 900, member: false, week: { points: 95 } } },
+    });
+    fans.push({ uid: 'saiu', points: 95, at: MONDAY + DAY_MS });
+
+    const api = apiAt(T0);
+    const week = { period: 'week' };
+    const pages = await allPages(api, me, undefined, week);
+    expect(pages.map((item) => item.items.length)).toEqual([20, 8]);
+    const list = rows(pages);
+    expect(list.map((item) => item.userId)).toEqual(expectedOrder(fans));
+    expect(list.map((item) => item.position)).toEqual(list.map((_, index) => index + 1));
+    expect(list.every((item) => item.change === 0)).toBe(true);
+    const ids = list.map((item) => item.userId);
+    expect(ids.indexOf('empateCedo')).toBeLessThan(ids.indexOf('empateTarde'));
+    for (const out of [
+      'semanaPassada',
+      'outraTemporada',
+      'zeroNaSemana',
+      'carteiraAntiga',
+      'membroB',
+    ]) {
+      expect(ids).not.toContain(out);
+    }
+    // O nível pelo XP da carteira (fase 2), no geral da semana.
+    expect(list.find((item) => item.isMe)).toMatchObject({
+      position: 18,
+      points: 155,
+      level: levelOf(12_480),
+    });
+    expect(list.find((item) => item.userId === 'sem00')).toMatchObject({
+      points: 100,
+      level: levelOf(5_000),
+    });
+    // A posição e a meta da semana: fora do top 10, a 10ª linha (sem13, 230) mais 1.
+    expect(await myRank(api, me, undefined, week)).toEqual({
+      position: 18,
+      points: 155,
+      target: { kind: 'top', position: 10, pointsLeft: 76 },
+    });
+
+    // A central da semana: só membros com pontos nesta semana; o nível pelas carteiras.
+    const nettoWeek = rows(await allPages(api, me, netto, week));
+    expect(nettoWeek.map((item) => [item.userId, item.position, item.points, item.level])).toEqual([
+      ['membroA', 1, 70, levelOf(300)],
+      [me.uid, 2, 60, levelOf(12_480)],
+      ['membroB', 3, 40, levelOf(400)],
+    ]);
+    expect(await myRank(api, me, netto, week)).toEqual({
+      position: 2,
+      points: 60,
+      target: { kind: 'position', position: 1, pointsLeft: 11 },
+      member: true,
+    });
+
+    // A temporada segue igual, agora com o nível (a semana passada lidera).
+    const season = rows(await allPages(api, me));
+    expect(season[0]).toMatchObject({
+      userId: 'semanaPassada',
+      points: 9_000,
+      level: levelOf(9_000),
+    });
+    expect(season.find((item) => item.isMe)).toMatchObject({
+      points: 4_120,
+      level: levelOf(12_480),
+    });
+    expect(rows(await allPages(api, me, netto)).find((item) => item.isMe)).toMatchObject({
+      points: 80,
+      level: levelOf(12_480),
+    });
+
+    // Encerrada, esperando a virada: a semana some; a temporada continua.
+    await seasons({ season: { ...SJ, endsAt: T0 - MIN_MS } }, 2);
+    expect(await page(api, me, week)).toEqual({ items: [], nextCursor: null });
+    expect(await page(api, me, { ...week, artistId: netto })).toEqual({
+      items: [],
+      nextCursor: null,
+    });
+    expect(await myRank(api, me, undefined, week)).toEqual({
+      position: null,
+      points: 0,
+      target: null,
+    });
+    expect(await myRank(api, me, netto, week)).toEqual({
+      position: null,
+      points: 0,
+      target: null,
+      member: true,
+    });
+    expect((await myRank(api, me)).position).toEqual(expect.any(Number));
+    // O period fora dos valores é 400, com o campo.
+    expect(
+      await api('GET', '/ranking', { token: me.token, query: { period: 'mes' } }),
+    ).toMatchObject({
+      status: 400,
+      body: { code: 'invalid_request', details: { field: 'period' } },
+    });
+  });
+
+  it('o núcleo grava a semana: o ganho soma, o ajuste negativo prende em 0, a semana nova zera e a rota lê a nova', async () => {
+    await seasons();
+    const netto = await central(env, {}, unique('netto'));
+    const me = await signUpFan(db, 'Camila Ribeiro');
+    // A semana gravada é a passada (W40), com 50 nela.
+    await mine(me, {
+      points: 1_000,
+      week: { points: 50, weekId: '2026-W40' },
+      centrals: { [netto]: { points: 500, week: { points: 50, weekId: '2026-W40' } } },
+    });
+    await ghost('outro', { points: 2_000, week: { points: 20 } });
+    const award = (eventId: string, season: number, now: number) =>
+      runAward(
+        db,
+        me.uid,
+        [{ kind: 'adjust', source: 'seed', eventId, season, central: { artistId: netto, season } }],
+        { now, config: DEFAULT_POINTS_CONFIG, actor: SEED_ACTOR },
+      );
+    const weekOf = async (path: string) => {
+      const data = (await read(path))!;
+      return [
+        data.weekId,
+        data.weekPoints,
+        (data.weekPointsAt as Timestamp | null)?.toMillis() ?? null,
+      ];
+    };
+    const api = apiAt(T0);
+    const week = { period: 'week' };
+    expect(await myRank(api, me, undefined, week)).toMatchObject({ position: null, points: 0 });
+
+    await award('semana-1', 30, T0);
+    expect(await weekOf(`wallets/${me.uid}`)).toEqual(['2026-W41', 30, T0]);
+    expect(await weekOf(`wallets/${me.uid}/centralPoints/${netto}`)).toEqual(['2026-W41', 30, T0]);
+    expect(await myRank(api, me, undefined, week)).toEqual({
+      position: 1,
+      points: 30,
+      target: null,
+    });
+    expect((await myRank(api, me, netto, week)).position).toBe(1);
+
+    // O ajuste negativo maior que a semana: a semana fica em 0 (a temporada desce).
+    await award('semana-2', -45, T0 + MIN_MS);
+    expect(await weekOf(`wallets/${me.uid}`)).toEqual(['2026-W41', 0, T0]);
+    expect((await read(`wallets/${me.uid}`))!.seasonPoints).toBe(985);
+    expect(await myRank(api, me, undefined, week)).toEqual({
+      position: null,
+      points: 0,
+      target: null,
+    });
+    expect(rows(await allPages(api, me, undefined, week)).map((item) => item.userId)).toEqual([
+      'outro',
+    ]);
+
+    // A semana seguinte (W42): a troca preguiçosa zera antes de somar.
+    const next = MONDAY + 7 * DAY_MS + 15 * 60 * MIN_MS;
+    await award('semana-3', 10, next);
+    expect(await weekOf(`wallets/${me.uid}`)).toEqual(['2026-W42', 10, next]);
+    const later = apiAt(next);
+    expect(
+      rows(await allPages(later, me, undefined, week)).map((item) => [item.userId, item.points]),
+    ).toEqual([[me.uid, 10]]);
+    // O outro ainda guarda a W41: na W42, fora da semana, e na temporada como sempre.
+    expect(await myRank(later, me, undefined, week)).toMatchObject({ position: 1, points: 10 });
+    expect(rows(await allPages(later, me)).map((item) => item.userId)).toEqual(['outro', me.uid]);
+  });
+});
+
 describe('o seed do ranking (23.15)', () => {
   it('a Camila 12ª com 4.120 e +2, 840 do top 10, Netto 12º, Nenho 41º, Juninho sem posição, 3 temporadas, o Top 20 do retrato e as passadas fechadas; rodar de novo não muda nada', async () => {
     await seedCentrals(db, T0);
@@ -1107,6 +1364,8 @@ describe('o seed do ranking (23.15)', () => {
         const uid = uids.get(details.email);
         if (uid) await seedFanDetails(db, uid, seedFanDetailsChanges(details), { now: T0 });
       }
+      // A semana do ranking (fase 3, 23.21), gravada direto, por último, como o script.
+      await seedRankingWeekPoints(db, uids, camila.uid, { now: T0 });
     };
     await seed();
 
@@ -1129,7 +1388,15 @@ describe('o seed do ranking (23.15)', () => {
       ['Júlia Ramos', 0],
       ['Pedro Henrique Alves', 0],
     ]);
-    expect(list[11]).toMatchObject({ isMe: true, position: 12, points: 4_120, change: 2 });
+    expect(list[11]).toMatchObject({
+      isMe: true,
+      position: 12,
+      points: 4_120,
+      change: 2,
+      level: 7,
+    });
+    // O nível de cada linha pelo XP (fase 2): a Thalita (9.140) no 7, a Maria Clara (6.844) no 6.
+    expect(list.slice(0, 4).map((item) => item.level)).toEqual([7, 7, 7, 6]);
     expect(list.slice(12, 14).map((item) => item.change)).toEqual([-9, -9]);
     expect(await myRank(api, camila)).toEqual({
       position: 12,
@@ -1147,6 +1414,51 @@ describe('o seed do ranking (23.15)', () => {
     expect(rows(await allPages(api, camila, 'nettobrito'))).toHaveLength(30);
     expect(rows(await allPages(api, camila, 'nenho'))).toHaveLength(49);
     expect(rows(await allPages(api, camila, 'juninhomoraes'))).toHaveLength(6);
+
+    // O ranking da semana (fase 3, 23.21): outra ordem, 37 com pontos, a seta 0.
+    const week = { period: 'week' };
+    const weekPages = await allPages(api, camila, undefined, week);
+    expect(weekPages.map((item) => item.items.length)).toEqual([20, 17]);
+    const weekList = rows(weekPages);
+    expect(weekList.slice(0, 3).map((item) => [item.displayName, item.points])).toEqual([
+      ['Bruna Andrade', 2_050],
+      ['Maria Clara Souza', 1_720],
+      ['Leila Matos', 1_560],
+    ]);
+    expect(weekList.every((item) => item.change === 0)).toBe(true);
+    const weekNames = weekList.map((item) => item.displayName);
+    expect(weekNames).not.toContain('Davi Lima');
+    expect(weekNames).not.toContain('Rafael Costa');
+    expect(weekList[8]).toMatchObject({
+      isMe: true,
+      position: 9,
+      points: CAMILA_WEEK.points,
+      level: 7,
+    });
+    expect(await myRank(api, camila, undefined, week)).toEqual({
+      position: 9,
+      points: 815,
+      target: { kind: 'position', position: 8, pointsLeft: 56 },
+    });
+    expect(await myRank(api, camila, 'nettobrito', week)).toMatchObject({
+      position: 8,
+      points: 500,
+      member: true,
+    });
+    expect(await myRank(api, camila, 'nenho', week)).toMatchObject({
+      position: 3,
+      points: 315,
+      member: true,
+    });
+    expect(await myRank(api, camila, 'juninhomoraes', week)).toEqual({
+      position: null,
+      points: 0,
+      target: null,
+      member: true,
+    });
+    expect(rows(await allPages(api, camila, 'nettobrito', week))).toHaveLength(15);
+    expect(rows(await allPages(api, camila, 'nenho', week))).toHaveLength(25);
+    expect(rows(await allPages(api, camila, 'juninhomoraes', week))).toHaveLength(4);
     const centrals = (await api('GET', '/me/centrals', { token: camila.token }))
       .body as unknown as {
       artistId: string;
@@ -1202,6 +1514,29 @@ describe('o seed do ranking (23.15)', () => {
     expect(await dump('wallets')).toEqual(before);
     expect(await dump('users')).toEqual(profiles);
   }, 300_000);
+
+  it('a semana do seed: nenhum valor se repete no recorte, nunca acima da temporada, e as centrais somam no máximo o total', () => {
+    const check = (values: number[]) => expect(new Set(values).size).toBe(values.length);
+    const weeks = [...RANKING_SEED.map((account) => account.week), CAMILA_WEEK];
+    check(weeks.map((week) => week.points).filter((points) => points > 0));
+    for (const central of ['nettobrito', 'nenho', 'juninhomoraes'] as const) {
+      check(weeks.map((week) => week.centrals[central] ?? 0).filter((points) => points > 0));
+    }
+    for (const account of RANKING_SEED) {
+      const { week } = account;
+      expect(week.points).toBeLessThanOrEqual(account.now);
+      const sum = Object.values(week.centrals).reduce((total, points) => total + (points ?? 0), 0);
+      expect(sum).toBeLessThanOrEqual(week.points);
+      for (const [central, points] of Object.entries(week.centrals)) {
+        // Só nas centrais em que a conta pontua na temporada, e nunca acima dela.
+        const season = account.centrals[central as keyof typeof account.centrals];
+        expect(season).toBeDefined();
+        expect(points).toBeLessThanOrEqual(season!.now);
+        expect(points).toBeGreaterThanOrEqual(0);
+      }
+    }
+    expect(weeks.filter((week) => week.points > 0)).toHaveLength(37);
+  });
 
   it('nenhum valor se repete no mesmo recorte e no mesmo momento (a ordem nunca depende do uid)', () => {
     const camila = { base: 3_280, now: 4_120, netto: [3_620, 4_120], nenho: [2_640, 2_980] };

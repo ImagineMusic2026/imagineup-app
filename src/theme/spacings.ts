@@ -132,18 +132,20 @@ export const layout = {
     lg: { size: 38, initials: 13 },
     // Header da 1b: miolo de 36 dentro do anel de 2.
     xl: { size: 40, initials: 13 },
-    // 2º e 3º do pódio (1f).
-    podium: { size: 52, initials: 16 },
-    // 1º do pódio, com anel lima de 2,5.
-    podiumFirst: { size: 62, initials: 19 },
+    // 2º e 3º do pódio (1f), com anel neutro de 2. Eram 52 no protótipo e
+    // cresceram com a coroa da fase 1 do ranking (08/12/2026).
+    podium: { size: 58, initials: 18 },
+    // 1º do pódio, com anel lima de 2,5 e a coroa (eram 62).
+    podiumFirst: { size: 72, initials: 22 },
     // 1e, dentro do ProgressRing de 96.
     hero: { size: 84, initials: 28 },
     // A foto grande da tela "Editar perfil" e do perfil público (seção 28).
     profile: { size: 104, initials: 34 },
   },
-  // Espessura do anel do avatar: 2 no gradiente da 1b e no rosa do próprio
-  // fã, 2,5 no lima do 1º do pódio (1f), que fica com miolo de 57.
-  avatarRing: { brand: 2, points: 2.5, self: 2 },
+  // Espessura do anel do avatar: 2 no gradiente da 1b, no rosa do próprio fã
+  // e no neutro do 2º e do 3º do pódio, 2,5 no lima do 1º (1f), que fica com
+  // miolo de 67.
+  avatarRing: { brand: 2, points: 2.5, self: 2, neutral: 2 },
   // Quanto cada avatar da pilha (1l) entra sobre o anterior.
   avatarStackOverlap: 9,
 } as const;

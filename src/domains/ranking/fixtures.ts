@@ -1,6 +1,14 @@
+import { levelForXp } from '@/domains/profile/fixtures';
 import { fixtureMembership, fixtureWallet, type FixtureWalletState } from '@/services/fixtures';
 
-import type { LeaderboardEntry, LeaderboardPage, MyRank, RankingScope, Season } from './types';
+import type {
+  LeaderboardEntry,
+  LeaderboardPage,
+  MyRank,
+  RankingPeriod,
+  RankingScope,
+  Season,
+} from './types';
 
 /**
  * Ranking de exemplo das builds sem API (a 1f, os top fãs e a aba Ranking da
@@ -20,6 +28,13 @@ import type { LeaderboardEntry, LeaderboardPage, MyRank, RankingScope, Season } 
  *   `followFixture` das centrais atualiza), ele sai do ranking dela.
  * - A seta compara a posição de agora com a do retrato da semana (os pontos
  *   da base do seed), como o servidor (23.5).
+ * - A semana (fase 3, 23.21) é o que cada conta subiu desde o retrato: o seed
+ *   lança a base antes da segunda e o resto nesta semana. O fã soma ao que
+ *   tinha subido (840) o que ganhar com o app aberto. Sem seta: a semana
+ *   começa junto com o retrato.
+ * - O nível (fase 2) sai do XP pela régua das fixtures do perfil: o seed lança
+ *   o XP junto com os pontos da temporada, então o XP de cada conta é o de
+ *   agora no geral; o do fã é o da carteira.
  *
  * As centrais da home e do perfil (`buildFanCentralsFixture`, em artists) leem
  * a posição e os pontos daqui, de `buildMyRankFixture`.
@@ -260,8 +275,21 @@ interface Row {
   userId: string;
   displayName: string | null;
   city: string | null;
+  level: number;
   points: number;
   isMe: boolean;
+}
+
+/** Os pontos de um momento do ranking: o retrato da semana, agora ou o que subiu na semana. */
+type Moment = (points: Points) => number;
+
+const AT_SNAPSHOT: Moment = (points) => points.base;
+const NOW: Moment = (points) => points.now;
+const THIS_WEEK: Moment = (points) => Math.max(0, points.now - points.base);
+
+/** O número do nível pelo XP, como o servidor (`levelForXp`, 23.21). */
+function levelOf(xp: number): number {
+  return levelForXp(xp).level.number;
 }
 
 /** As posições na ordem do ranking: mais pontos na frente; no empate, quem já estava. */
@@ -279,60 +307,83 @@ function myPoints(scope: RankingScope, wallet: FixtureWalletState): Points | nul
   return ME_CENTRALS[scope.artistId] ?? null;
 }
 
-/** As linhas de um momento (o retrato ou agora), só com quem tem pontos nele. */
-function rowsAt(scope: RankingScope, wallet: FixtureWalletState, moment: keyof Points): Row[] {
+/** As linhas de um momento (o retrato, agora ou a semana), só com quem tem pontos nele. */
+function rowsAt(scope: RankingScope, wallet: FixtureWalletState, moment: Moment): Row[] {
   const people = RANKING_SEED.flatMap((person): Row[] => {
-    const points =
-      scope.kind === 'global'
-        ? person[moment]
-        : (person.centrals[scope.artistId as SeedCentralId]?.[moment] ?? 0);
+    const own = scope.kind === 'global' ? person : person.centrals[scope.artistId as SeedCentralId];
+    const points = own ? moment(own) : 0;
     return points > 0
       ? [
           {
             userId: person.userId,
             displayName: person.displayName,
             city: person.city,
+            level: levelOf(person.now),
             points,
             isMe: false,
           },
         ]
       : [];
   });
-  const mine = myPoints(scope, wallet)?.[moment] ?? 0;
+  const own = myPoints(scope, wallet);
+  const mine = own ? moment(own) : 0;
   // O fã entra depois de quem já estava: no empate, chegou por último.
   if (mine > 0)
-    people.push({ userId: ME_ID, displayName: null, city: null, points: mine, isMe: true });
+    people.push({
+      userId: ME_ID,
+      displayName: null,
+      city: null,
+      level: levelOf(wallet.xp),
+      points: mine,
+      isMe: true,
+    });
   return ranked(people);
 }
 
-/** O ranking inteiro do recorte, em ordem de posição, com a seta da semana. */
-function buildBoard(scope: RankingScope, wallet: FixtureWalletState): LeaderboardEntry[] {
+function entryOf(row: Row, position: number, change: number): LeaderboardEntry {
+  return {
+    position,
+    userId: row.userId,
+    displayName: row.displayName,
+    photoURL: null,
+    city: row.city,
+    level: row.level,
+    points: row.points,
+    change,
+    isMe: row.isMe,
+  } satisfies LeaderboardEntry;
+}
+
+/**
+ * O ranking inteiro do recorte no período, em ordem de posição: na temporada,
+ * com a seta da semana; na semana, sem seta.
+ */
+function buildBoard(
+  scope: RankingScope,
+  wallet: FixtureWalletState,
+  period: RankingPeriod,
+): LeaderboardEntry[] {
+  if (period === 'week') {
+    return rowsAt(scope, wallet, THIS_WEEK).map((row, index) => entryOf(row, index + 1, 0));
+  }
   const before = new Map(
-    rowsAt(scope, wallet, 'base').map((row, index) => [row.userId, index + 1]),
+    rowsAt(scope, wallet, AT_SNAPSHOT).map((row, index) => [row.userId, index + 1]),
   );
-  return rowsAt(scope, wallet, 'now').map((row, index) => {
+  return rowsAt(scope, wallet, NOW).map((row, index) => {
     const position = index + 1;
     const was = before.get(row.userId);
-    return {
-      position,
-      userId: row.userId,
-      displayName: row.displayName,
-      photoURL: null,
-      city: row.city,
-      points: row.points,
-      change: was === undefined ? 0 : was - position,
-      isMe: row.isMe,
-    } satisfies LeaderboardEntry;
+    return entryOf(row, position, was === undefined ? 0 : was - position);
   });
 }
 
-/** Uma página do ranking do recorte; o cursor é a posição de onde ela começa. */
+/** Uma página do ranking do recorte no período; o cursor é a posição de onde ela começa. */
 export function buildLeaderboardPageFixture(
   scope: RankingScope,
   cursor: string | null,
+  period: RankingPeriod = 'season',
   wallet: FixtureWalletState = fixtureWallet.get(),
 ): LeaderboardPage {
-  const board = buildBoard(scope, wallet);
+  const board = buildBoard(scope, wallet, period);
   const start = cursor ? Number(cursor) : 0;
   const end = start + LEADERBOARD_PAGE_SIZE;
   return {
@@ -342,26 +393,29 @@ export function buildLeaderboardPageFixture(
 }
 
 /**
- * O fã no recorte: posição, pontos e a próxima meta, que é entrar no top 10 e,
- * dentro dele, passar a posição de cima, com a diferença mais 1 (o empate fica
- * com quem chegou primeiro, decisão 11 de 23.1). Na central, o `member`, como
- * o servidor: fora dela, sem posição e com os pontos que ele fez lá.
+ * O fã no recorte e no período: posição, pontos e a próxima meta, que é entrar
+ * no top 10 e, dentro dele, passar a posição de cima, com a diferença mais 1
+ * (o empate fica com quem chegou primeiro, decisão 11 de 23.1), na semana
+ * também. Na central, o `member`, como o servidor: fora dela, sem posição e
+ * com os pontos que ele fez lá no período.
  */
 export function buildMyRankFixture(
   scope: RankingScope,
+  period: RankingPeriod = 'season',
   wallet: FixtureWalletState = fixtureWallet.get(),
 ): MyRank {
   const member =
     scope.kind === 'artist' ? { member: fixtureMembership.isMember(scope.artistId) } : {};
   if (scope.kind === 'artist' && !member.member) {
+    const own = ME_CENTRALS[scope.artistId];
     return {
       position: null,
-      points: ME_CENTRALS[scope.artistId]?.now ?? 0,
+      points: own ? (period === 'week' ? THIS_WEEK : NOW)(own) : 0,
       target: null,
       member: false,
     } satisfies MyRank;
   }
-  const board = buildBoard(scope, wallet);
+  const board = buildBoard(scope, wallet, period);
   const index = board.findIndex((entry) => entry.isMe);
   const me = board[index];
   if (!me) return { position: null, points: 0, target: null, ...member } satisfies MyRank;

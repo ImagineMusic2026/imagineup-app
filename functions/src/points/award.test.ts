@@ -569,6 +569,78 @@ describe('leitura e gravação dos campos do bloco 8', () => {
   });
 });
 
+describe('leitura e gravação da semana (fase 3, 23.21)', () => {
+  const NOW = Date.parse('2026-10-05T15:00:00.000Z');
+  const AT = Timestamp.fromMillis(NOW - 60_000);
+
+  it('a carteira e a central leem a semana; sem os campos, fora de toda semana', () => {
+    const week = { weekId: '2026-W41', weekPoints: 120, weekPointsAt: AT };
+    expect(walletFromDoc(week)).toMatchObject({
+      weekId: '2026-W41',
+      weekPoints: 120,
+      weekPointsAt: NOW - 60_000,
+    });
+    expect(centralFromDoc('nenho', week)).toMatchObject({
+      weekId: '2026-W41',
+      weekPoints: 120,
+      weekPointsAt: NOW - 60_000,
+    });
+    const before = { weekId: null, weekPoints: 0, weekPointsAt: null };
+    expect(walletFromDoc({ balance: 10, seasonPoints: 10 })).toMatchObject(before);
+    expect(centralFromDoc('nenho', { seasonPoints: 10 })).toMatchObject(before);
+    expect(walletFromDoc({ weekId: 41, weekPoints: '10' })).toMatchObject(before);
+  });
+
+  it('a carteira e a central gravam a semana, com o instante como Timestamp', () => {
+    const writes: { path: string; data: Record<string, unknown> }[] = [];
+    const ref = (path: string): unknown => ({
+      path,
+      collection: (name: string) => ({ doc: (id: string) => ref(`${path}/${name}/${id}`) }),
+    });
+    const db = { collection: (name: string) => ({ doc: (id: string) => ref(`${name}/${id}`) }) };
+    const tx = {
+      create: (r: { path: string }, data: Record<string, unknown>) =>
+        writes.push({ path: r.path, data }),
+      update: (r: { path: string }, data: Record<string, unknown>) =>
+        writes.push({ path: r.path, data }),
+      set: () => undefined,
+    };
+    const week = { weekId: '2026-W41', weekPoints: 7, weekPointsAt: NOW };
+    const plan: AwardPlan = {
+      day: '2026-10-05',
+      results: [],
+      pointsAwarded: 0,
+      fans: [
+        {
+          uid: 'uid-a',
+          wallet: { create: false, state: { ...emptyWallet(), exists: true, ...week } },
+          ledger: [],
+          centrals: [{ create: true, state: { ...emptyCentral('nenho'), ...week } }],
+        },
+        { uid: 'uid-b', wallet: { create: true, state: emptyWallet() }, ledger: [], centrals: [] },
+      ],
+      shard: null,
+      now: NOW,
+      shardIndex: 0,
+      caller: null,
+      rewards: emptyRewards(),
+      activeSeasonId: null,
+      centralsRead: new Map(),
+    };
+    applyAwards(tx as unknown as Transaction, db as unknown as Firestore, plan);
+    const saved = { weekId: '2026-W41', weekPoints: 7, weekPointsAt: Timestamp.fromMillis(NOW) };
+    expect(writes.find((w) => w.path === 'wallets/uid-a')!.data).toMatchObject(saved);
+    expect(writes.find((w) => w.path === 'wallets/uid-a/centralPoints/nenho')!.data).toMatchObject(
+      saved,
+    );
+    expect(writes.find((w) => w.path === 'wallets/uid-b')!.data).toMatchObject({
+      weekId: null,
+      weekPoints: 0,
+      weekPointsAt: null,
+    });
+  });
+});
+
 // --- Bloco 10: o plano sem fã das transições do pedido (25.4, passo 6) -----------------
 
 describe('plano sem fã (aprovar e entregar um pedido)', () => {

@@ -448,9 +448,15 @@ export type LeaderboardEntry = {
   displayName: string | null;
   photoURL: string | null;
   city: string | null;
-  /** Os pontos da temporada no recorte. */
+  /**
+   * O nível atual do fã, pelo XP da carteira e a régua de `config/points`
+   * (fase 2, 23.21); null sem carteira. Também nas temporadas do arquivo (o
+   * nível de agora, não o do fim delas).
+   */
+  level: number | null;
+  /** Os pontos do período no recorte: os da temporada ou, com `period=week`, os da semana. */
   points: number;
-  /** Posições ganhas (positivo) ou perdidas desde o retrato da semana; 0 sem retrato. */
+  /** Posições ganhas (positivo) ou perdidas desde o retrato da semana; 0 sem retrato e no `period=week`. */
   change: number;
   isMe: boolean;
 };
@@ -463,8 +469,9 @@ export type RankTarget = { kind: 'top' | 'position'; position: number; pointsLef
 
 /** `MyRank` do app (`GET /me/rank`). */
 export type MyRank = {
-  /** null sem pontos no recorte (ou fora dos membros, na central). */
+  /** null sem pontos no recorte e no período (ou fora dos membros, na central). */
   position: number | null;
+  /** Os pontos do período: os da temporada ou, com `period=week`, os da semana atual. */
   points: number;
   /** null sem posição, no 1º lugar e na temporada encerrada. */
   target: RankTarget | null;

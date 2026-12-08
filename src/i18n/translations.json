@@ -411,23 +411,49 @@
     "moreLoaded": "Mais posições carregadas.",
     "empty": "Ninguém pontuou ainda nesta temporada.",
     "emptyEnded": "Ninguém pontuou nesta temporada.",
+    "emptyWeek": "Ninguém pontuou ainda nesta semana.",
     "emptyNoSeason": "O ranking volta com a próxima temporada.",
     "seeMissions": "Ver missões",
     "fallbackName": "Fã",
     "you": "Você",
     "position": "{{position}}º",
+    "level": "Nível {{level}}",
+    "levelSpoken": "nível {{level}}",
     "scopes": {
       "global": "Geral",
       "globalHint": "Mostra o ranking geral da temporada",
       "artistHint": "Mostra o ranking da central de {{name}}"
     },
+    "period": {
+      "season": "Temporada",
+      "week": "Semana",
+      "seasonHint": "Mostra os pontos da temporada inteira",
+      "weekHint": "Mostra só os pontos desta semana, desde segunda"
+    },
     "season": {
-      "active": "Temporada de {{name}} · {{countdown}}",
-      "ended": "Temporada de {{name}} encerrada",
+      "title": "Temporada de {{name}}",
+      "active": "{{title}} · {{countdown}}",
+      "ended": "{{title}} encerrada",
       "none": "Nenhuma temporada em andamento"
+    },
+    "week": {
+      "title": "Semana de {{range}}",
+      "range": "{{start}} a {{end}}"
+    },
+    "share": {
+      "label": "Compartilhar minha posição",
+      "hint": "Abre a folha de compartilhar com o seu link de convite",
+      "current": "Estou em {{position}}º no ranking {{where}} no ImagineUP. Vem disputar comigo!",
+      "finished": "Terminei em {{position}}º no ranking {{where}} no ImagineUP.",
+      "season": "da {{season}}",
+      "central": "da central de {{artist}}",
+      "week": "desta semana",
+      "weekCentral": "desta semana da central de {{artist}}",
+      "code": "Use o meu código de convite: {{code}}"
     },
     "podium": {
       "leaderTitle": "Líder da temporada",
+      "leaderTitleWeek": "Líder da semana",
       "vacant": "?"
     },
     "change": {
@@ -446,9 +472,12 @@
       "toPosition": "{{points}} pts para o {{position}}º lugar",
       "toPositionOne": "1 pt para o {{position}}º lugar",
       "podium": "No pódio da temporada",
+      "podiumWeek": "No pódio da semana",
       "unranked": "Ganhe pontos para entrar no ranking",
+      "unrankedWeek": "Ganhe pontos esta semana para entrar no ranking",
       "notMember": "Entre na central para aparecer no ranking",
       "ranked": "Sua posição nesta temporada",
+      "rankedWeek": "Sua posição nesta semana",
       "finished": "Terminou em {{position}}º",
       "finishedUnranked": "Não pontuou nesta temporada",
       "loading": "Carregando sua posição",
@@ -457,6 +486,7 @@
       "hint": "Mostra sua linha no ranking",
       "podiumHint": "Mostra o pódio",
       "label": "Você, {{position}}º lugar, {{points}}. {{status}}.",
+      "labelWeek": "Você, {{position}}º lugar na semana, {{points}}. {{status}}.",
       "labelUnranked": "Você. {{status}}.",
       "spoken": {
         "toTop": "Faltam {{points}} para entrar no top {{top}}",

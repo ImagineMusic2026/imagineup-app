@@ -5,16 +5,22 @@ import { useInfiniteQuery, useQuery } from '@/services/query/hooks';
 
 import { fetchLeaderboard, fetchMyRank, fetchSeason } from './api';
 import { scopeKey } from './scope';
-import type { LeaderboardPage, RankingScope } from './types';
+import type { LeaderboardPage, RankingPeriod, RankingScope } from './types';
 
-/** A chave inclui tudo que muda o resultado: o recorte entra por `scopeKey`. */
+/**
+ * A chave inclui tudo que muda o resultado: o recorte entra por `scopeKey`, e
+ * o período (temporada ou semana, fase 3) vem depois dele. Sem período, a
+ * temporada, como em todo lugar fora da 1f (a 1d, a home, as invalidações).
+ */
 export const rankingKeys = {
   all: ['ranking'] as const,
   season: () => [...rankingKeys.all, 'season'] as const,
   leaderboards: () => [...rankingKeys.all, 'leaderboard'] as const,
-  leaderboard: (scope: RankingScope) => [...rankingKeys.leaderboards(), scopeKey(scope)] as const,
+  leaderboard: (scope: RankingScope, period: RankingPeriod = 'season') =>
+    [...rankingKeys.leaderboards(), scopeKey(scope), period] as const,
   myRanks: () => [...rankingKeys.all, 'me'] as const,
-  myRank: (scope: RankingScope) => [...rankingKeys.myRanks(), scopeKey(scope)] as const,
+  myRank: (scope: RankingScope, period: RankingPeriod = 'season') =>
+    [...rankingKeys.myRanks(), scopeKey(scope), period] as const,
 };
 
 /** A temporada do ranking (1f); `null` sem temporada para mostrar. Do servidor desde o bloco 8. */
@@ -28,26 +34,26 @@ export function useSeasonQuery() {
 }
 
 /**
- * O ranking do recorte (geral ou de uma central), uma página por vez: a
- * primeira traz o pódio e o começo da lista, e as outras chegam ao rolar.
+ * O ranking do recorte (geral ou de uma central) no período, uma página por
+ * vez: a primeira traz o pódio e o começo da lista, e as outras chegam ao rolar.
  */
-export function useLeaderboardInfiniteQuery(scope: RankingScope) {
+export function useLeaderboardInfiniteQuery(scope: RankingScope, period: RankingPeriod = 'season') {
   return useInfiniteQuery({
     ...queryOptionsFor('ranking'),
-    queryKey: rankingKeys.leaderboard(scope),
-    queryFn: ({ pageParam }) => fetchLeaderboard(scope, pageParam),
+    queryKey: rankingKeys.leaderboard(scope, period),
+    queryFn: ({ pageParam }) => fetchLeaderboard(scope, pageParam, period),
     staleTime: STALE_TIME.slow,
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
   });
 }
 
-/** A posição do fã no recorte (card "Você"). */
-export function useMyRankQuery(scope: RankingScope) {
+/** A posição do fã no recorte e no período (card "Você"). */
+export function useMyRankQuery(scope: RankingScope, period: RankingPeriod = 'season') {
   return useQuery({
     ...queryOptionsFor('ranking'),
-    queryKey: rankingKeys.myRank(scope),
-    queryFn: () => fetchMyRank(scope),
+    queryKey: rankingKeys.myRank(scope, period),
+    queryFn: () => fetchMyRank(scope, period),
     staleTime: STALE_TIME.slow,
   });
 }

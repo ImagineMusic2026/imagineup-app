@@ -17,6 +17,7 @@ import Animated, {
 
 import { Avatar } from '@/components/avatar';
 import { PressableScale } from '@/components/pressable-scale';
+import { ProgressBar } from '@/components/progress-bar';
 import { MAX_FONT_SCALE, Text } from '@/components/text';
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
 import { t } from '@/i18n';
@@ -25,8 +26,8 @@ import { colors, motion, radii, shadows, spacing } from '@/theme';
 import { withAlpha } from '@/utils/color';
 import { formatNumber } from '@/utils/number';
 
-import { describeMyRank, describeMyRankStatus } from '../describe-rank';
-import type { MyRank } from '../types';
+import { describeMyRank, describeMyRankStatus, targetProgress } from '../describe-rank';
+import type { MyRank, RankingPeriod } from '../types';
 
 import type { RankingSelf } from './entry-avatar';
 
@@ -38,11 +39,15 @@ const HIDDEN_OFFSET = 16;
 const EMPTY_VALUE = '·';
 // A posição ocupa a mesma largura (26 no protótipo), até 3 dígitos.
 const POSITION_WIDTH = 26;
+// Trilho da barra da meta: branco a .25 sobre o rosa; o cheio é branco.
+const TRACK_ALPHA = 0.25;
 
 export interface MyRankCardProps {
   /** `undefined` enquanto carrega. */
   myRank: MyRank | undefined;
   seasonOver: boolean;
+  /** Na semana (fase 3), os pontos e o texto do card são os da semana. Sem ele, a temporada. */
+  period?: RankingPeriod;
   self: RankingSelf;
   /**
    * Some (descendo, com fade) quando a linha do fã está à vista, ou quando
@@ -64,7 +69,11 @@ export interface MyRankCardProps {
   screenFocused?: boolean;
   /** "Mostra sua linha no ranking" ou, no pódio, "Mostra o pódio". */
   accessibilityHint?: string;
-  /** Muda com o chip: subir de posição só conta dentro do mesmo recorte. */
+  /**
+   * Muda com o chip e com o período: subir de posição só conta dentro do
+   * mesmo recorte e do mesmo período (a troca de Temporada para Semana não é
+   * uma subida).
+   */
   scopeKey: string;
   onLayout?: (event: LayoutChangeEvent) => void;
   style?: StyleProp<ViewStyle>;
@@ -135,6 +144,7 @@ function useShowHide(visible: boolean) {
 export function MyRankCard({
   myRank,
   seasonOver,
+  period = 'season',
   self,
   visible,
   onPress,
@@ -150,9 +160,12 @@ export function MyRankCard({
   useRankUpFeedback(scopeKey, myRank?.position, screenFocused);
 
   const loading = myRank === undefined;
-  const status = loading ? t('ranking.me.loading') : describeMyRankStatus(myRank, seasonOver).text;
-  const label = loading ? t('ranking.me.loading') : describeMyRank(myRank, seasonOver);
+  const status = loading
+    ? t('ranking.me.loading')
+    : describeMyRankStatus(myRank, seasonOver, period).text;
+  const label = loading ? t('ranking.me.loading') : describeMyRank(myRank, seasonOver, period);
   const position = myRank?.position ?? null;
+  const progress = loading ? null : targetProgress(myRank, seasonOver);
 
   const content = (
     <>
@@ -173,6 +186,17 @@ export function MyRankCard({
         <Text variant="micro" maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.status}>
           {status}
         </Text>
+        {/* O caminho até a meta do texto de cima; o rótulo do card já diz quanto falta. */}
+        {progress === null ? null : (
+          <ProgressBar
+            value={progress}
+            size="xs"
+            track={withAlpha(colors.onAccent, TRACK_ALPHA)}
+            fill={colors.onAccent}
+            testID={testID ? `${testID}-progress` : undefined}
+            style={styles.progress}
+          />
+        )}
       </View>
       {busy ? (
         <ActivityIndicator color={colors.text} />
@@ -237,5 +261,8 @@ const styles = StyleSheet.create({
   },
   status: {
     marginTop: spacing.xs,
+  },
+  progress: {
+    marginTop: spacing.sm,
   },
 });

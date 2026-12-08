@@ -101,11 +101,17 @@ describe('Avatar', () => {
       <Avatar name="Thalita S." id="u-thalita" size="podiumFirst" ring="points" />,
     );
     expect(styleAbove('TS', 2).backgroundColor).toBe(colors.points);
-    // Anel lima de 2,5: miolo de 57 no avatar de 62 (1f).
-    expect(faceStyle('TS').width).toBe(57);
+    // Anel lima de 2,5: miolo de 67 no avatar de 72 (1f, com a coroa).
+    expect(faceStyle('TS').width).toBe(67);
 
     rerender(<Avatar name="Thalita S." id="u-thalita" size="podiumFirst" ring="self" />);
     expect(styleAbove('TS', 2).backgroundColor).toBe(colors.accent);
+  });
+
+  it('o anel do 2º e do 3º do pódio é neutro, sem cor da marca', () => {
+    render(<Avatar name="Davi Lima" id="u-davi" size="podium" ring="neutral" />);
+    expect(styleAbove('DL', 2).backgroundColor).toBe(colors.textMuted);
+    expect(faceStyle('DL').width).toBe(layout.avatar.podium.size - 2 * layout.avatarRing.neutral);
   });
 
   it('o fundo passado por prop vence a paleta (card "Você" sobre rosa)', () => {

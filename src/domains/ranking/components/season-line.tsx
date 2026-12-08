@@ -4,13 +4,18 @@ import { Skeleton } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import { colors, typography } from '@/theme';
 
-import { describeSeason } from '../describe-rank';
-import type { Season } from '../types';
+import { describeSeason, describeWeek, isSeasonOver } from '../describe-rank';
+import type { RankingPeriod, Season } from '../types';
 
 export interface SeasonLineProps {
   /** `undefined` enquanto carrega; `null` sem temporada em andamento. */
   season: Season | null | undefined;
   now: Date;
+  /**
+   * Na semana (fase 3), a linha fala da semana: "Semana de 7 a 13 dez ·
+   * encerra em 6 dias". Só com a temporada em andamento; sem ele, a temporada.
+   */
+  period?: RankingPeriod;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -23,7 +28,8 @@ const LOADING_WIDTH = 236;
  * congelado), e sem temporada, "Nenhuma temporada em andamento". Não é
  * tocável: as regras da temporada não têm desenho.
  */
-export function SeasonLine({ season, now, style }: SeasonLineProps) {
+export function SeasonLine({ season, now, period = 'season', style }: SeasonLineProps) {
+  const week = period === 'week' && season && !isSeasonOver(season, now);
   return (
     <View style={style}>
       {season === undefined ? (
@@ -32,7 +38,7 @@ export function SeasonLine({ season, now, style }: SeasonLineProps) {
         </View>
       ) : (
         <Text variant="labelSmall" color={colors.textMuted}>
-          {describeSeason(season, now)}
+          {week ? describeWeek(now) : describeSeason(season, now)}
         </Text>
       )}
     </View>

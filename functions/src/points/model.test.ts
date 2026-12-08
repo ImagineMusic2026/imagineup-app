@@ -207,6 +207,9 @@ describe('ganho', () => {
         seasonId: SEASON.id,
         seasonPoints: 2,
         seasonPointsAt: NOW,
+        weekId: '2026-W41',
+        weekPoints: 2,
+        weekPointsAt: NOW,
         days: { '2026-10-05': { earned: 2, count: { comment: 1 } } },
       },
     });
@@ -219,6 +222,9 @@ describe('ganho', () => {
           seasonId: SEASON.id,
           seasonPoints: 2,
           seasonPointsAt: NOW,
+          weekId: '2026-W41',
+          weekPoints: 2,
+          weekPointsAt: NOW,
           totalPoints: 2,
           member: false,
         },
@@ -397,6 +403,243 @@ describe('ganho', () => {
     expect(() =>
       compute([fan({ entries: [{ kind: 'earn', source: 'comment', eventId: 'c', points: 5 }] })]),
     ).toThrow(/missão/);
+  });
+});
+
+describe('ranking da semana (fase 3, 23.21)', () => {
+  const WEEK = '2026-W41';
+  const adjust = (extra: Partial<Extract<AwardEntry, { kind: 'adjust' }>>): AwardEntry => ({
+    kind: 'adjust',
+    source: 'adjustment',
+    eventId: 'ajuste-semana',
+    ...extra,
+  });
+  const centralOf = (extra: Partial<CentralState> = {}): CentralState => ({
+    ...emptyCentral('nenho'),
+    exists: true,
+    member: true,
+    ...extra,
+  });
+
+  it('o ganho soma na semana com a temporada, na carteira e na central', () => {
+    const read = wallet({
+      seasonId: SEASON.id,
+      seasonPoints: 40,
+      seasonPointsAt: NOW - DAY_MS,
+      weekId: WEEK,
+      weekPoints: 10,
+      weekPointsAt: NOW - DAY_MS,
+    });
+    const central = centralOf({
+      seasonId: SEASON.id,
+      seasonPoints: 30,
+      weekId: WEEK,
+      weekPoints: 6,
+      weekPointsAt: NOW - DAY_MS,
+      totalPoints: 30,
+    });
+    const out = compute([
+      fan({
+        wallet: read,
+        entries: [comment('c1', 'nenho')],
+        centrals: new Map([['nenho', central]]),
+      }),
+    ]);
+    expect(out.fans[0]!.wallet!.state).toMatchObject({
+      seasonPoints: 42,
+      weekId: WEEK,
+      weekPoints: 12,
+      weekPointsAt: NOW,
+    });
+    expect(out.fans[0]!.centrals[0]!.state).toMatchObject({
+      seasonPoints: 32,
+      weekId: WEEK,
+      weekPoints: 8,
+      weekPointsAt: NOW,
+    });
+  });
+
+  it('a semana nova zera só a semana, sem mexer na temporada nem nas missões dela', () => {
+    const read = wallet({
+      seasonId: SEASON.id,
+      seasonPoints: 400,
+      seasonPointsAt: NOW - 3 * DAY_MS,
+      seasonMissions: 4,
+      weekId: '2026-W40',
+      weekPoints: 120,
+      weekPointsAt: NOW - 3 * DAY_MS,
+    });
+    const central = centralOf({
+      seasonId: SEASON.id,
+      seasonPoints: 90,
+      weekId: '2026-W40',
+      weekPoints: 50,
+      weekPointsAt: NOW - 3 * DAY_MS,
+      totalPoints: 90,
+    });
+    const out = compute([
+      fan({
+        wallet: read,
+        entries: [comment('c1', 'nenho')],
+        centrals: new Map([['nenho', central]]),
+      }),
+    ]);
+    expect(out.fans[0]!.wallet!.state).toMatchObject({
+      seasonId: SEASON.id,
+      seasonPoints: 402,
+      seasonMissions: 4,
+      weekId: WEEK,
+      weekPoints: 2,
+      weekPointsAt: NOW,
+    });
+    expect(out.fans[0]!.centrals[0]!.state).toMatchObject({
+      seasonPoints: 92,
+      weekId: WEEK,
+      weekPoints: 2,
+      weekPointsAt: NOW,
+    });
+  });
+
+  it('a temporada nova zera a temporada e a semana, mesmo com a semana igual', () => {
+    const read = wallet({
+      seasonId: 'carnaval',
+      seasonPoints: 500,
+      seasonPointsAt: NOW - DAY_MS,
+      seasonMissions: 3,
+      weekId: WEEK,
+      weekPoints: 80,
+      weekPointsAt: NOW - DAY_MS,
+    });
+    const out = compute([fan({ wallet: read, entries: [comment('c1')] })]);
+    expect(out.fans[0]!.wallet!.state).toMatchObject({
+      seasonId: SEASON.id,
+      seasonPoints: 2,
+      seasonMissions: 0,
+      weekId: WEEK,
+      weekPoints: 2,
+      weekPointsAt: NOW,
+    });
+  });
+
+  it('a carteira de antes (sem os campos) entra na semana pelo primeiro ganho', () => {
+    const read = wallet({ seasonId: SEASON.id, seasonPoints: 70, seasonPointsAt: NOW - DAY_MS });
+    const out = compute([fan({ wallet: read, entries: [comment('c1')] })]);
+    expect(out.fans[0]!.wallet!.state).toMatchObject({
+      seasonPoints: 72,
+      weekId: WEEK,
+      weekPoints: 2,
+      weekPointsAt: NOW,
+    });
+  });
+
+  it('sem temporada ativa, a semana não é tocada', () => {
+    const read = wallet({
+      seasonId: 'carnaval',
+      seasonPoints: 500,
+      weekId: '2026-W30',
+      weekPoints: 60,
+      weekPointsAt: NOW - 70 * DAY_MS,
+    });
+    const out = compute([fan({ wallet: read, entries: [comment('c1')] })], { season: null });
+    expect(out.fans[0]!.wallet!.state).toMatchObject({
+      balance: 2,
+      seasonId: 'carnaval',
+      seasonPoints: 500,
+      weekId: '2026-W30',
+      weekPoints: 60,
+      weekPointsAt: NOW - 70 * DAY_MS,
+    });
+  });
+
+  it('o ajuste positivo de temporada soma na semana e marca o instante', () => {
+    const read = wallet({
+      seasonId: SEASON.id,
+      seasonPoints: 50,
+      weekId: WEEK,
+      weekPoints: 5,
+      weekPointsAt: NOW - DAY_MS,
+    });
+    const out = compute([
+      fan({
+        wallet: read,
+        entries: [adjust({ season: 30, central: { artistId: 'nenho', season: 20 } })],
+      }),
+    ]);
+    expect(out.fans[0]!.wallet!.state).toMatchObject({
+      seasonPoints: 80,
+      weekPoints: 35,
+      weekPointsAt: NOW,
+    });
+    expect(out.fans[0]!.centrals[0]!.state).toMatchObject({
+      seasonPoints: 20,
+      weekId: WEEK,
+      weekPoints: 20,
+      weekPointsAt: NOW,
+    });
+  });
+
+  it('o ajuste negativo tira da semana, preso em 0, sem recusar nem mexer no instante', () => {
+    const read = wallet({
+      seasonId: SEASON.id,
+      seasonPoints: 50,
+      seasonPointsAt: NOW - 2 * DAY_MS,
+      weekId: WEEK,
+      weekPoints: 5,
+      weekPointsAt: NOW - DAY_MS,
+    });
+    const central = centralOf({
+      seasonId: SEASON.id,
+      seasonPoints: 40,
+      weekId: WEEK,
+      weekPoints: 3,
+      weekPointsAt: NOW - DAY_MS,
+      totalPoints: 40,
+    });
+    const out = compute([
+      fan({
+        wallet: read,
+        entries: [adjust({ season: -20, central: { artistId: 'nenho', season: -10 } })],
+        centrals: new Map([['nenho', central]]),
+      }),
+    ]);
+    expect(out.fans[0]!.wallet!.state).toMatchObject({
+      seasonPoints: 30,
+      seasonPointsAt: NOW - 2 * DAY_MS,
+      weekPoints: 0,
+      weekPointsAt: NOW - DAY_MS,
+    });
+    expect(out.fans[0]!.centrals[0]!.state).toMatchObject({
+      seasonPoints: 30,
+      weekPoints: 0,
+      weekPointsAt: NOW - DAY_MS,
+    });
+    expect(out.fans[0]!.ledger[0]!.data).toMatchObject({
+      seasonDelta: -20,
+      centralSeasonDelta: -10,
+    });
+  });
+
+  it('o ajuste negativo menor que a semana desce o mesmo tanto', () => {
+    const read = wallet({ seasonId: SEASON.id, seasonPoints: 50, weekId: WEEK, weekPoints: 25 });
+    const out = compute([fan({ wallet: read, entries: [adjust({ season: -10 })] })]);
+    expect(out.fans[0]!.wallet!.state).toMatchObject({ seasonPoints: 40, weekPoints: 15 });
+  });
+
+  it('o ajuste só de saldo não mexe na semana', () => {
+    const read = wallet({
+      balance: 10,
+      seasonId: SEASON.id,
+      seasonPoints: 50,
+      weekId: WEEK,
+      weekPoints: 25,
+      weekPointsAt: NOW - DAY_MS,
+    });
+    const out = compute([fan({ wallet: read, entries: [adjust({ balance: 5 })] })]);
+    expect(out.fans[0]!.wallet!.state).toMatchObject({
+      balance: 15,
+      weekPoints: 25,
+      weekPointsAt: NOW - DAY_MS,
+    });
   });
 });
 
@@ -1621,9 +1864,10 @@ describe('check-in diário no cálculo (seção 40)', () => {
     expect(out.shard).toBeNull();
     const plan = out.fans[0]!;
     expect(plan.ledger).toEqual([]);
+    // A semana troca junto (fase 3, 23.21): a carteira é gravada pela sequência.
     expect(plan.wallet).toEqual({
       create: false,
-      state: { ...read, checkin: streak(3, TODAY) },
+      state: { ...read, weekId: '2026-W41', checkin: streak(3, TODAY) },
     });
     expect(out.checkin).toEqual({
       status: 'checked',

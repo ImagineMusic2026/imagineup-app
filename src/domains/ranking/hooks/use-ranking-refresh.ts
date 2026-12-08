@@ -5,22 +5,22 @@ import { artistKeys } from '@/domains/artists';
 import { haptics } from '@/services/haptics';
 
 import { useLeaderboardInfiniteQuery, useMyRankQuery, useSeasonQuery } from '../queries';
-import type { RankingScope } from '../types';
+import type { RankingPeriod, RankingScope } from '../types';
 
 /**
  * Puxar para atualizar do ranking (1f): a temporada, as posições do recorte e
- * a do fã, juntas. "Suas centrais" (o "você é #12" da 1b e o "#12 entre 30
+ * do período (temporada ou semana) e a do fã, juntas. "Suas centrais" (o "você é #12" da 1b e o "#12 entre 30
  * fãs" da 1e, montadas nas outras abas) busca de novo junto: a posição da
  * central sai da mesma conta do card, e as telas não podem discordar. O
  * indicador fica só durante o puxão do fã, e sai assim que alguma busca pausa
  * sem rede (o `OfflineBanner` já avisa, e ela segue sozinha quando a conexão
  * volta).
  */
-export function useRankingRefresh(scope: RankingScope) {
+export function useRankingRefresh(scope: RankingScope, period: RankingPeriod = 'season') {
   const queryClient = useQueryClient();
   const season = useSeasonQuery();
-  const board = useLeaderboardInfiniteQuery(scope);
-  const myRank = useMyRankQuery(scope);
+  const board = useLeaderboardInfiniteQuery(scope, period);
+  const myRank = useMyRankQuery(scope, period);
   // Puxão em andamento; cada um tem o seu número, para o fim de um antigo não
   // apagar o indicador de um novo.
   const [pull, setPull] = useState<number | null>(null);

@@ -23,9 +23,17 @@ import { initialsOf } from '@/utils/text';
 /**
  * - `brand`: gradiente rosa para lima (header da 1b);
  * - `points`: lima sólido (1º do pódio);
- * - `self`: rosa, o próprio fã no pódio.
+ * - `self`: rosa, o próprio fã no pódio;
+ * - `neutral`: branco apagado (2º e 3º do pódio), sem cor da marca: ouro,
+ *   prata e bronze esperam a decisão do dono sobre a exceção de cor.
  */
-export type AvatarRing = 'none' | 'brand' | 'points' | 'self';
+export type AvatarRing = 'none' | 'brand' | 'points' | 'self' | 'neutral';
+
+const RING_COLORS = {
+  points: colors.points,
+  self: colors.accent,
+  neutral: colors.textMuted,
+} as const;
 
 export interface AvatarProps {
   /** As iniciais saem daqui. Sem nome, fica o ícone de pessoa. */
@@ -61,8 +69,8 @@ function Ring({ ring, size, children }: { ring: AvatarRing; size: number; childr
       </LinearGradient>
     );
   }
-  const color = ring === 'points' ? colors.points : colors.accent;
-  return <View style={[frame, { backgroundColor: color }]}>{children}</View>;
+  if (ring === 'none') return children;
+  return <View style={[frame, { backgroundColor: RING_COLORS[ring] }]}>{children}</View>;
 }
 
 /**

@@ -11,6 +11,13 @@
 export type RankingScope = { kind: 'global' } | { kind: 'artist'; artistId: string };
 
 /**
+ * O período do ranking (fase 3 do ranking, decisão do dono de 08/12/2026):
+ * os pontos da temporada inteira ou só os da semana, de segunda 00:00 de
+ * Brasília até agora. A semana vale só na temporada em andamento.
+ */
+export type RankingPeriod = 'season' | 'week';
+
+/**
  * A temporada mostrada: a em andamento, a encerrada esperando a virada ou,
  * antes de a próxima começar, a última fechada, com o resultado congelado
  * (`ended`).
@@ -44,11 +51,18 @@ export interface LeaderboardEntry {
   photoURL: string | null;
   /** Opcional no perfil: sem ela, a linha mostra só o nome. */
   city: string | null;
-  /** Pontos da temporada no recorte. */
+  /**
+   * O número do nível do fã pelo XP (fase 2 do ranking), "Nível 7" embaixo
+   * do nome. `null` sem carteira; ausente na API de antes da fase 2, e a linha
+   * mostra só a cidade.
+   */
+  level?: number | null;
+  /** Pontos do período no recorte: os da temporada ou os da semana. */
   points: number;
   /**
    * Posições ganhas (positivo) ou perdidas (negativo) desde o retrato da
-   * semana; 0 quando não mudou, sem retrato e na temporada encerrada.
+   * semana; 0 quando não mudou, sem retrato, na temporada encerrada e no
+   * ranking da semana (que começou na segunda, junto com o retrato).
    */
   change: number;
   /** A linha do fã que pede, marcada pelo servidor. */
@@ -79,6 +93,7 @@ export interface MyRank {
    * central, fora dos membros.
    */
   position: number | null;
+  /** Pontos do período no recorte (na semana, os desde segunda). */
   points: number;
   /** `null` no 1º lugar, sem pontos e com a temporada encerrada. */
   target: RankTarget | null;
