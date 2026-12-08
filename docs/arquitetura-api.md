@@ -4151,7 +4151,7 @@ O ranking da temporada deixa de ser de exemplo. O geral, o de cada central, a po
 
 Origem: o levantamento de 05/10/2026 (bloco 8 e pergunta 6), a direção da seção 10, a decisão 8 e a pergunta 13 de 19.1, o `updateSeason` e a regra `rank` do bloco 7 (22.6 e 22.8) e o pedido do dono de 06/10/2026. A duração das temporadas, o título do 1º lugar e o tamanho do "top 10" do card "Você" vêm da cliente (UP-9 e UP-48), com padrão no código. As telas do painel (Ranking e temporadas) são do bloco 11. A build sem emulador continua nas fixtures, e o `EXPO_PUBLIC_API_URL` segue a regra da seção 13.
 
-Estado: desenho de 06/10/2026, revisado no mesmo dia contra o código dos blocos 1 a 7 (a revisão trouxe a temporada fechada lida do arquivo, as contagens numa transação só de leitura, a página de central que relê o `centralPoints`, as recusas novas do `config/season`, a callable `closeSeasonNow` e o nome guardado no arquivo); feito em 06/10/2026 no app e nas funções e publicado em 07/10/2026 (ordem planejada em 23.18; como foi, em 26.21). O que o código fez diferente do desenho, e por quê, está em 23.20.
+Estado: desenho de 06/10/2026, revisado no mesmo dia contra o código dos blocos 1 a 7 (a revisão trouxe a temporada fechada lida do arquivo, as contagens numa transação só de leitura, a página de central que relê o `centralPoints`, as recusas novas do `config/season`, a callable `closeSeasonNow` e o nome guardado no arquivo); feito em 06/10/2026 no app e nas funções e publicado em 07/10/2026 (ordem planejada em 23.18; como foi, em 26.21). O que o código fez diferente do desenho, e por quê, está em 23.20. O nível na linha e o ranking da semana (fases 2 e 3 do redesenho do Ranking) vieram em 08/12/2026, ainda sem publicar, em 23.21.
 
 Como era antes do bloco:
 
@@ -4185,8 +4185,8 @@ Cada item traz a recomendação e o motivo. As perguntas para a cliente e para o
 | Método e caminho                                            | Grava | Função do app                       | Resposta                                           |
 | ----------------------------------------------------------- | ----- | ----------------------------------- | -------------------------------------------------- |
 | `GET /ranking/season`                                       | não   | `ranking/api.ts` `fetchSeason`      | `{ season: Season \| null }`                       |
-| `GET /ranking` (`artistId` e `cursor` opcionais)            | não   | `ranking/api.ts` `fetchLeaderboard` | `LeaderboardPage`                                  |
-| `GET /me/rank` (`artistId` opcional)                        | não   | `ranking/api.ts` `fetchMyRank`      | `MyRank`                                           |
+| `GET /ranking` (`artistId`, `cursor` e `period` opcionais)  | não   | `ranking/api.ts` `fetchLeaderboard` | `LeaderboardPage`, com o `level` em cada linha     |
+| `GET /me/rank` (`artistId` e `period` opcionais)            | não   | `ranking/api.ts` `fetchMyRank`      | `MyRank`                                           |
 | `GET /me/centrals` (bloco 4)                                | não   | `artists/api.ts` `fetchFanCentrals` | `FanCentral[]`, agora com `fanRank`                |
 | `GET /me/wallet` e `GET /me/progress` (bloco 1)             | não   | `profile/api.ts`                    | como hoje, com a temporada mostrada e a conta nova |
 | `PUT` e `DELETE /me/centrals/:artistId`, `POST /me/artists` | sim   | `artists/api.ts`                    | como hoje; gravam `member` no `centralPoints`      |
@@ -4197,7 +4197,9 @@ Arquivos novos:
 - `functions/src/api/routes/ranking.ts` (`rankingRoutes`: `/ranking/season`, `/ranking` e `/me/rank`), somadas ao `API_ROUTES` depois das do bloco 7.
 - `functions/src/day.ts` ganha dois, puros, no molde do `nextWeekStart` (sem supor o deslocamento do fuso): `weekStart(now)`, a meia-noite de São Paulo da segunda-feira da semana de `now` (a segunda do calendário, `shiftDay(hoje, 1 - isoWeekday(hoje))`, e o começo dela pelo `dayStartAfter`); e `previousWeekKey(now)`, a semana ISO anterior (`weekKey(shiftDay(dayKey(now), -7))`). O `weekKey` recebe o dia em texto, não o instante: a semana de um instante é `weekKey(dayKey(now))`.
 
-Tipos no `api/contract.ts`, espelho de `src/domains/ranking/types.ts`: `Season`, `LeaderboardEntry`, `LeaderboardPage` (sem `example`), `RankTarget` e `MyRank` (sem `example`, com `member?`). Nenhum código de erro novo na API: central fora do formato, inexistente ou fora do ar é o `artist_not_found` (404) do bloco 4, e cursor fora do formato é `invalid_request` (400).
+Tipos no `api/contract.ts`, espelho de `src/domains/ranking/types.ts`: `Season`, `LeaderboardEntry` (com `level: number | null` depois do `city`, desde a fase 2, 23.21), `LeaderboardPage` (sem `example`), `RankTarget` e `MyRank` (sem `example`, com `member?`). Nenhum código de erro novo na API: central fora do formato, inexistente ou fora do ar é o `artist_not_found` (404) do bloco 4, e cursor ou `period` fora do formato é `invalid_request` (400).
+
+`period` (fase 3, 23.21), nas duas rotas: `season` (o padrão, igual a não mandar) ou `week`. Qualquer outro valor, o texto vazio também, é 400 `invalid_request` com `details: { field: 'period' }`, antes de ler qualquer coisa. Com `week`, a lista, a posição, os pontos e a meta são os da semana (segunda 00:00 de São Paulo até a próxima), só dos pontos da temporada; a semana só existe com a temporada mostrada ao vivo e em andamento (`rankPeriod`). Sem ela (encerrada esperando a virada, a `lastClosed` do arquivo ou nenhuma), `/ranking` devolve a página vazia e `/me/rank` devolve `position: null`, `points: 0` e `target: null` (passos abaixo).
 
 As três rotas novas só leem: sem `Idempotency-Key` e sem exigir o perfil. Fã sem carteira recebe o ranking normal, com `position: null`.
 
@@ -4226,17 +4228,17 @@ Lê só a configuração do cache (60 s), sem documento nenhum.
 
 #### `GET /ranking`
 
-Sem `artistId`, o geral; com ele, a central, só com membros. `cursor` opcional. Página de 20 (`RANKING_PAGE_SIZE`); o `limit` é ignorado.
+Sem `artistId`, o geral; com ele, a central, só com membros. `cursor` e `period` opcionais. Página de 20 (`RANKING_PAGE_SIZE`); o `limit` é ignorado.
 
-1. A temporada mostrada, pelo cache. Sem ela: `{ "items": [], "nextCursor": null }`.
+1. O `period` (400 fora do formato, sem ler nada) e a temporada mostrada, pelo cache. Sem ela, ou com `period=week` sem a semana (23.21): `{ "items": [], "nextCursor": null }`, ainda passando pelo 404 do passo 2.
 2. Com `artistId`: fora do `HANDLE_PATTERN` (ou um id `__.*__`), 404 `artist_not_found` sem ler nada. Senão, lê `artists/{id}` em paralelo com os passos 3 e 4, e central que não existe ou não está publicada é 404, como nas rotas do bloco 4.
-3. A página: a consulta de 23.4 com `startAfter` do cursor e `limit(21)`, na transação só de leitura. A 21ª linha só diz que há página seguinte.
-4. Na mesma transação, só na página que tem cursor: as três contagens de 23.4 com os valores do cursor e `<=` no id, que dizem quantos vêm até ele. A posição da primeira linha é esse número mais 1; na primeira página, 1. As outras seguem de 1 em 1.
-5. Um `getAll` com o `users/{uid}` de cada linha, fora da transação: `displayName`, `photoURL` e `city`. Perfil que não existe (conta sendo excluída, nos segundos antes de a carteira sumir) mantém a linha, com os três em `null` ("Fã" no app).
-6. `change` de cada linha pela regra de 23.5. `isMe`: o uid é o de quem chama.
+3. A página: a consulta de 23.4 do período (a da temporada, ou a da semana com o filtro do `weekId`) com `startAfter` do cursor e `limit(21)`, na transação só de leitura. A 21ª linha só diz que há página seguinte.
+4. Na mesma transação, só na página que tem cursor: as três contagens de 23.4 do período com os valores do cursor e `<=` no id, que dizem quantos vêm até ele. A posição da primeira linha é esse número mais 1; na primeira página, 1. As outras seguem de 1 em 1.
+5. Um `getAll` com o `users/{uid}` de cada linha, fora da transação: `displayName`, `photoURL` e `city`. Perfil que não existe (conta sendo excluída, nos segundos antes de a carteira sumir) mantém a linha, com os três em `null` ("Fã" no app). Na central, em paralelo, outro `getAll` com o `wallets/{uid}` de cada linha, para o nível; no geral, o XP já vem na carteira lida no passo 3.
+6. `level` de cada linha: `levelForXp(xp, levels).level.number`, com a régua do `config/points` (do mesmo cache de 60 s da temporada, sem leitura a mais); sem carteira, `null`. `change` pela regra de 23.5 na temporada e sempre 0 na semana (o retrato é da temporada). `isMe`: o uid é o de quem chama.
 7. `nextCursor`: o cursor da 20ª linha quando veio a 21ª; senão `null`.
 
-Temporada fechada (a `lastClosed`), do arquivo, no lugar dos passos 3 a 6: `seasons/{id}/standings` com `orderBy('position')` no geral ou `orderBy('centrals.<artistId>.position')` na central (só as linhas com posição naquele recorte entram), `startAfter` da posição do cursor e `limit(21)`. Cada linha sai como está no arquivo: a posição, os pontos (`points` ou `centrals.<id>.points`), o nome, a foto e a cidade da virada, `change: 0` e o `isMe`. Nenhuma contagem e nenhum perfil. A conta excluída deixa o buraco na posição (decisão 12). A central continua passando pelo 404 do passo 2.
+Temporada fechada (a `lastClosed`), do arquivo, no lugar dos passos 3 a 6: `seasons/{id}/standings` com `orderBy('position')` no geral ou `orderBy('centrals.<artistId>.position')` na central (só as linhas com posição naquele recorte entram), `startAfter` da posição do cursor e `limit(21)`. Cada linha sai como está no arquivo: a posição, os pontos (`points` ou `centrals.<id>.points`), o nome, a foto e a cidade da virada, `change: 0` e o `isMe`. O `level` sai de um `getAll` com as carteiras das 20 linhas: é o nível de agora, não o do fim da temporada (o arquivo não guarda o nível). Nenhuma contagem e nenhum perfil. A conta excluída deixa o buraco na posição (decisão 12) e, se a linha ainda aparecer sem a carteira, `level: null`. A central continua passando pelo 404 do passo 2. Com `period=week`, o arquivo não é lido: a página vem vazia (passo 1).
 
 ```json
 {
@@ -4247,6 +4249,7 @@ Temporada fechada (a `lastClosed`), do arquivo, no lugar dos passos 3 a 6: `seas
       "displayName": "Thalita Santos",
       "photoURL": null,
       "city": "Irará, BA",
+      "level": 7,
       "points": 9140,
       "change": 1,
       "isMe": false
@@ -4256,8 +4259,8 @@ Temporada fechada (a `lastClosed`), do arquivo, no lugar dos passos 3 a 6: `seas
 }
 ```
 
-- Cursor: o base64url de `[seasonPoints, seasonPointsAtEmMs, uid, position]` da última linha (`encodeRankCursor`). Ao vivo valem os três primeiros (a posição da página seguinte sai das contagens, que acompanham a ordem de agora); no arquivo, só a posição. Assim, a página seguinte pedida logo depois de a virada terminar continua do mesmo lugar. No recorte de central, o id do `startAfter` ao vivo é o caminho `wallets/{uid}/centralPoints/{artistId}`, que o servidor monta. Fora do formato (pontos inteiros de 1 em diante, instante entre 0 e o maior `Timestamp` do Firestore ou `null`, uid em `^[A-Za-z0-9]{1,128}$`, posição inteira de 1 em diante): 400 `invalid_request`. O cursor não leva a temporada nem o recorte: o app não mistura (o recorte está na chave do React Query), e um cursor de outro recorte ou de outra temporada só começa a lista num lugar estranho, sem erro.
-- Custo ao vivo: 21 documentos do ranking, 20 perfis, a central (1) e, nas páginas depois da primeira, as contagens (3 leituras, mais 1 a cada mil fãs à frente). Uns 45. No arquivo: 21 linhas e a central, uns 22.
+- Cursor: o base64url de `[seasonPoints, seasonPointsAtEmMs, uid, position]` da última linha (`encodeRankCursor`); na semana, `[weekPoints, weekPointsAtEmMs, uid, position]`, no mesmo formato. Ao vivo valem os três primeiros (a posição da página seguinte sai das contagens, que acompanham a ordem de agora); no arquivo, só a posição. Assim, a página seguinte pedida logo depois de a virada terminar continua do mesmo lugar. No recorte de central, o id do `startAfter` ao vivo é o caminho `wallets/{uid}/centralPoints/{artistId}`, que o servidor monta. Fora do formato (pontos inteiros de 1 em diante, instante entre 0 e o maior `Timestamp` do Firestore ou `null`, uid em `^[A-Za-z0-9]{1,128}$`, posição inteira de 1 em diante): 400 `invalid_request`. O cursor não leva a temporada, o recorte nem o período: o app não mistura (o recorte e o período estão na chave do React Query), e um cursor de outro recorte, de outra temporada ou do outro período só começa a lista num lugar estranho, sem erro.
+- Custo ao vivo: 21 documentos do ranking, 20 perfis, a central (1) e, nas páginas depois da primeira, as contagens (3 leituras, mais 1 a cada mil fãs à frente). Uns 45 no geral; na central, mais as 20 carteiras do nível, uns 65. A semana custa o mesmo. No arquivo: 21 linhas, as 20 carteiras do nível e a central, uns 42.
 
 #### `GET /me/rank`
 
@@ -4265,14 +4268,15 @@ Temporada fechada (a `lastClosed`), do arquivo, no lugar dos passos 3 a 6: `seas
 { "position": 12, "points": 4120, "target": { "kind": "top", "position": 10, "pointsLeft": 840 } }
 ```
 
-1. A temporada mostrada, pelo cache. Sem ela: `{ "position": null, "points": 0, "target": null }`.
-2. Geral: lê `wallets/{uid}`. Os pontos são os da temporada mostrada (`seasonId` igual), senão 0.
+1. O `period` (400 fora do formato, sem ler nada) e a temporada mostrada, pelo cache. Sem ela: `{ "position": null, "points": 0, "target": null }`.
+2. Geral: lê `wallets/{uid}`. Os pontos são os da temporada mostrada (`seasonId` igual), senão 0. Na semana, os `weekPoints`, só com o `seasonId` e o `weekId` iguais aos de agora (`periodPoints`; a troca da semana é preguiçosa, 23.21), senão 0.
 3. Central: lê `artists/{id}` (o 404 de `/ranking`) em paralelo com `wallets/{uid}/centralPoints/{id}`. Os pontos são os da temporada mostrada nesse documento. Ao vivo, a resposta leva `member`. Quem não é membro: `{ "position": null, "points": <os dele na central>, "target": null, "member": false }`, e o app diz "Entre na central para aparecer no ranking".
-4. Ao vivo, com pontos (e membro, na central): `position` é 1 mais as três contagens de 23.4 com os valores do próprio documento e `<` no id. Sem pontos: `position: null`.
-5. `target` (`rankTarget`, puro): `null` sem posição, na temporada encerrada e no 1º lugar. Fora do top (`position > topTarget`): lê a consulta do recorte com `limit(topTarget)` e devolve `{ kind: 'top', position: topTarget, pointsLeft }`, com os pontos do último dessa leitura. Dentro (de 2 a `topTarget`): lê o começo da lista até quem vem logo antes do fã (`limit(position - 1)`, no máximo `topTarget - 1` linhas, pelo índice da lista) e devolve `{ kind: 'position', position: position - 1, pointsLeft }`, com os pontos da última dessa leitura; sem essa linha, `target: null`. Não use `endBefore` com `limitToLast(1)`, que leria uma linha só: o SDK manda a consulta com todas as direções invertidas, que pediria outro índice composto (23.19). `pointsLeft` é a diferença mais 1, nunca abaixo de 1. No pódio, o app mostra "No pódio da temporada" e não usa o `target`.
+4. Ao vivo, com pontos no período (e membro, na central): `position` é 1 mais as três contagens de 23.4 do período com os valores do próprio documento e `<` no id. Sem pontos: `position: null`.
+5. `target` (`rankTarget`, puro): `null` sem posição, na temporada encerrada e no 1º lugar. Fora do top (`position > topTarget`): lê a consulta do recorte e do período com `limit(topTarget)` e devolve `{ kind: 'top', position: topTarget, pointsLeft }`, com os pontos do último dessa leitura. Dentro (de 2 a `topTarget`): lê o começo da lista até quem vem logo antes do fã (`limit(position - 1)`, no máximo `topTarget - 1` linhas, pelo índice da lista) e devolve `{ kind: 'position', position: position - 1, pointsLeft }`, com os pontos da última dessa leitura; sem essa linha, `target: null`. Não use `endBefore` com `limitToLast(1)`, que leria uma linha só: o SDK manda a consulta com todas as direções invertidas, que pediria outro índice composto (23.19). `pointsLeft` é a diferença mais 1, nunca abaixo de 1. No pódio, o app mostra "No pódio da temporada" e não usa o `target`.
 6. Os passos 2 a 5 ao vivo correm na mesma transação só de leitura: a posição, o alvo e a linha do fã na lista saem do mesmo instante.
 7. Temporada fechada: os pontos como nos passos 2 e 3 (os documentos não mudam depois do `endsAt`) e a posição da linha do fã no arquivo, `seasons/{id}/standings/{uid}` (`position` no geral, `centrals.<id>.position` na central; sem a linha ou sem o recorte, `null`), lida em paralelo. Sem `target` e sem `member`: o resultado é o da virada, e entrar na central agora não muda nada nele.
-8. Custo ao vivo: o documento do fã (1), as contagens (3 ou mais), o alvo (`position - 1` dentro do top, até 9 com o padrão; `topTarget` fora dele, 10 por padrão) e, na central, a central (1). De 5 a uns 15, dentro ou fora do top. Na temporada fechada: 2, mais a central.
+8. `period=week` sem a semana (23.21): `{ "position": null, "points": 0, "target": null }`. Com a temporada encerrada esperando a virada (ao vivo), a central lê o próprio `centralPoints` e leva o `member` dele, como na temporada; na temporada fechada, nada é lido além da central, e sem `member`.
+9. Custo ao vivo (a semana custa o mesmo): o documento do fã (1), as contagens (3 ou mais), o alvo (`position - 1` dentro do top, até 9 com o padrão; `topTarget` fora dele, 10 por padrão) e, na central, a central (1). De 5 a uns 15, dentro ou fora do top. Na temporada fechada: 2, mais a central.
 
 #### `GET /me/centrals` (bloco 4)
 
@@ -4319,12 +4323,18 @@ wallets/{uid} {
   }
   rankWeek: { seasonId: string, week: string, position: number } | null
                                 // novo: o retrato semanal no geral ("2026-W41"), gravado pela função
+  weekId: string | null         // fase 3 (23.21): a semana ISO dos weekPoints ("2026-W50"), a de São Paulo
+  weekPoints: number            // fase 3: os pontos da temporada ganhos nessa semana, de 0 em diante
+  weekPointsAt: Timestamp | null   // fase 3: o último ponto da semana (o desempate, como o seasonPointsAt)
 }
 
 wallets/{uid}/centralPoints/{artistId} {
   ...                           // seção 4
   member: boolean               // novo: o fã é membro da central (entrar grava true, sair false)
   rankWeek: { seasonId: string, week: string, position: number } | null   // novo: o retrato na central
+  weekId: string | null         // fase 3 (23.21): como na carteira, só com os pontos desta central
+  weekPoints: number
+  weekPointsAt: Timestamp | null
 }
 
 seasons/{seasonId} {            // novo: o resultado congelado de uma temporada
@@ -4369,6 +4379,7 @@ rankingJobs/{jobId} {           // novo: o andamento da virada e do retrato; só
 - `config/season`: as callables e a virada gravam o documento inteiro (o `runConfigChange` faz `tx.set` sem merge), então toda gravação leva `season`, `next` e `lastClosed` juntos. A leitura tolerante (`parseSeasonConfig`) lê os três: `next` ou `lastClosed` fora do formato viram `null`, com `logger.error`, sem derrubar a `season`; `topTarget` ausente ou inválido vale 10; `endedEarly` inválido vale `null`. O `SeasonInfo` do núcleo ganha `topTarget` e `endedEarly`. O lançamento continua usando só a `season` (seção 8).
 - Carteira: o `walletFromDoc` lê `stats.closedSeasonId` (`WalletState.closedSeasonId`). O `applyAwards` deixa de gravar `stats.pastSeasons` no `update` (a virada é a única que muda o campo); o `create` continua com `stats: { pastSeasons: 0 }`. O núcleo não lê nem grava o `rankWeek`, e o `update` dele, só com os campos dele, não o toca.
 - `centralPoints`: o `centralFromDoc` lê `member` (`true` só quando é `true`), e o `applyAwards` grava o `member` do estado no `create` e no `update`. O `rankWeek` também fica fora do núcleo.
+- `weekId`, `weekPoints` e `weekPointsAt` (fase 3, 23.21), na carteira e no `centralPoints`: são do núcleo, como os da temporada. O `walletFromDoc` e o `centralFromDoc` leem os três (ausentes: `null`, 0 e `null`, o documento de antes do deploy), o `computeAwards` troca a semana junto com a temporada (`switchPeriods`) e o `applyAwards` grava os três no `create` e no `update`. Ninguém mais grava, a não ser o seed (23.15). Sem índice simples no `weekPointsAt` (isenção em 23.12); o `weekId` e o `weekPoints` ficam com os automáticos.
 - `seasons/{id}` nasce no começo da virada (`closing`) e fecha no fim (`closed`). As `standings` nascem página a página. Depois da virada, nada disso muda, a não ser pela exclusão de conta (23.13).
 - `standings`: o geral grava a linha inteira (`tx.set` sem merge, com `centrals: {}`); cada central grava por cima, com `tx.set(ref, { uid, seasonId, displayName, photoURL, city, centrals: { [artistId]: { position, points } } }, { merge: true })`, o mapa aninhado. O merge junta só as folhas que vieram, então não toca no geral nem nas outras centrais. Nunca a chave `'centrals.<id>'` num `set`: o ponto só vira caminho no `update`, e no `set` com merge vira um campo com ponto no nome. Quem só tem pontos de central fica sem `position`, `points` e `pointsAt`, e o leitor trata a falta como 0 e sem posição no geral.
 - `rankingJobs`: o `cursor` vira `null` quando o trabalho termina, porque ele guarda um uid.
@@ -4380,6 +4391,8 @@ rankingJobs/{jobId} {           // novo: o andamento da virada e do retrato; só
 ```ts
 type RankScope = { kind: 'global' } | { kind: 'artist'; artistId: string };
 type RankKey = { points: number; atMs: number | null; uid: string };
+// Fase 3 (23.21): o período troca só os campos; sem ele, a temporada.
+type RankPeriod = { kind: 'season' } | { kind: 'week'; week: string };
 
 // A lista, na ordem do ranking.
 // geral:   db.collection('wallets')
@@ -4388,19 +4401,28 @@ type RankKey = { points: number; atMs: number | null; uid: string };
 // os dois: .where('seasonId', '==', seasonId).where('seasonPoints', '>', 0)
 //          .orderBy('seasonPoints', 'desc').orderBy('seasonPointsAt', 'asc')
 //          .orderBy(FieldPath.documentId(), 'asc')
-function rankingQuery(db: Firestore, seasonId: string, scope: RankScope): Query;
+// semana:  o mesmo, com .where('weekId', '==', week) depois do seasonId, e
+//          weekPoints e weekPointsAt no lugar de seasonPoints e seasonPointsAt
+function rankingQuery(
+  db: Firestore,
+  seasonId: string,
+  scope: RankScope,
+  period?: RankPeriod, // padrão: a temporada
+): Query;
 
 // Quantos vêm antes de `key` na mesma ordem (com `inclusive`, também ele): A + B + C.
 // A: seasonPoints > key.points
 // B: seasonPoints == key.points e seasonPointsAt < key.atMs
 // C: seasonPoints == key.points e seasonPointsAt == key.atMs e documentId < id (<= com inclusive)
-// Cada uma com os mesmos filtros de temporada (e de central e membro), em paralelo, por count().
+// Cada uma com os mesmos filtros de temporada (e de central e membro, e de semana), em paralelo,
+// por count(). Na semana, com os campos da semana (rankFields(period)).
 function countAhead(
   db: Firestore,
   seasonId: string,
   scope: RankScope,
   key: RankKey,
   inclusive: boolean,
+  period?: RankPeriod, // padrão: a temporada
 ): Promise<number>;
 ```
 
@@ -4410,18 +4432,20 @@ function countAhead(
 - Não use cursor dentro de `count()`: a doc do Firestore não promete cursor em agregação, e os filtros das três contagens fazem o papel dele.
 - `seasonPointsAt` nulo com pontos não acontece pelo núcleo (todo ganho e todo ajuste que sobe a temporada grava o instante). Se aparecer, ele vem antes dos instantes na ordem (o Firestore põe `null` primeiro) e o cursor o guarda como `null`. Com o instante nulo na chave, nada vem antes dela pela chegada: a contagem B sai, e a C compara os nulos (`seasonPointsAt == null` com o id antes). Com o instante na chave, a B conta só os instantes anteriores: um nulo de mesmos pontos ficaria fora dela (implementação, 23.20).
 - O `count()` cobra 1 leitura a cada mil entradas do índice, no mínimo 1 por contagem. Um fã em 12º gasta 3 leituras na posição; um em 50.000º, umas 52.
+- A semana (fase 3, 23.21) usa a mesma conta, com o filtro de igualdade do `weekId` antes dos campos da semana: a lista e as contagens só veem quem pontuou nesta semana, e o documento que ainda guarda a semana passada (a troca é preguiçosa) fica fora sem ninguém precisar zerá-lo. Os formatos da semana entram no `RANKING_QUERY_SHAPES` (seis a mais, doze no total), e os índices, em 23.12. Como a semana tem menos gente, as contagens tendem a custar menos.
+- O nível da linha (fase 2, 23.21) não muda as consultas: no geral, o XP vem na própria carteira da lista; na central e no arquivo, um `getAll` das carteiras da página, fora da transação.
 
 Custo por tela, com a temporada do cache:
 
-| Tela                                | Leituras                                   |
-| ----------------------------------- | ------------------------------------------ |
-| 1f, primeira abertura de um recorte | uns 60 (a primeira página e o card "Você") |
-| 1f, cada página seguinte            | uns 45                                     |
-| 1d, top fãs e aba Ranking           | uns 42 (a primeira página da central)      |
-| 1b e 1e, "Suas centrais"            | as de hoje, mais 3 por central com pontos  |
-| 1f, temporada fechada               | uns 25 (21 linhas do arquivo e o card)     |
-| 1b e 1e, temporada fechada          | as de hoje, mais 1 (a linha do arquivo)    |
-| Depois de uma ação que rende        | uns 60 com a 1f montada; uns 100 com a 1d  |
+| Tela                                | Leituras                                                                 |
+| ----------------------------------- | ------------------------------------------------------------------------ |
+| 1f, primeira abertura de um recorte | uns 60 no geral, uns 80 numa central (a primeira página e o card "Você") |
+| 1f, cada página seguinte            | uns 45                                                                   |
+| 1d, top fãs e aba Ranking           | uns 62 (a primeira página da central, com as 20 carteiras do nível)      |
+| 1b e 1e, "Suas centrais"            | as de hoje, mais 3 por central com pontos                                |
+| 1f, temporada fechada               | uns 45 (21 linhas do arquivo, 20 carteiras do nível e o card)            |
+| 1b e 1e, temporada fechada          | as de hoje, mais 1 (a linha do arquivo)                                  |
+| Depois de uma ação que rende        | uns 60 com a 1f montada; uns 100 com a 1d                                |
 
 Depois de uma ação que rende pontos (e de entrar ou sair de uma central, e do puxar para atualizar da 1b, da 1e e da 1f), o app busca de novo o card e só a primeira página de cada ranking montado (`refreshRanking`, 23.14). Sem o corte, o React Query buscaria de novo, uma depois da outra, todas as páginas já carregadas de cada consulta infinita: depois do toque no card "Você" (até 10 páginas), umas 450 leituras por comentário, e com o teto de 100 comentários por dia, umas 45 mil por fã. A volta do app ao primeiro plano ainda busca de novo as páginas carregadas de um ranking montado e vencido (o `staleTime` de 60 s), o padrão do React Query: é uma busca por volta, e não por ação.
 
@@ -4657,14 +4681,20 @@ Acréscimo ao `firestore.rules`, antes do `match /{document=**}` final. Nenhuma 
 ]
 ```
 
-| Índice                                                                                       | Serve a                                        |
-| -------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `wallets` (seasonId, seasonPoints decrescente, seasonPointsAt)                               | a lista do geral, o retrato, a virada, o top   |
-| `wallets` (seasonId, seasonPoints)                                                           | a contagem A do geral                          |
-| `wallets` (seasonId, seasonPoints, seasonPointsAt)                                           | as contagens B e C do geral                    |
-| grupo `centralPoints` (artistId, member, seasonId, seasonPoints decrescente, seasonPointsAt) | a lista da central, o retrato, a virada, o top |
-| grupo `centralPoints` (artistId, member, seasonId, seasonPoints)                             | a contagem A da central                        |
-| grupo `centralPoints` (artistId, member, seasonId, seasonPoints, seasonPointsAt)             | as contagens B e C da central                  |
+| Índice                                                                                           | Serve a                                        |
+| ------------------------------------------------------------------------------------------------ | ---------------------------------------------- |
+| `wallets` (seasonId, seasonPoints decrescente, seasonPointsAt)                                   | a lista do geral, o retrato, a virada, o top   |
+| `wallets` (seasonId, seasonPoints)                                                               | a contagem A do geral                          |
+| `wallets` (seasonId, seasonPoints, seasonPointsAt)                                               | as contagens B e C do geral                    |
+| grupo `centralPoints` (artistId, member, seasonId, seasonPoints decrescente, seasonPointsAt)     | a lista da central, o retrato, a virada, o top |
+| grupo `centralPoints` (artistId, member, seasonId, seasonPoints)                                 | a contagem A da central                        |
+| grupo `centralPoints` (artistId, member, seasonId, seasonPoints, seasonPointsAt)                 | as contagens B e C da central                  |
+| `wallets` (seasonId, weekId, weekPoints decrescente, weekPointsAt)                               | a lista da semana no geral e o alvo (fase 3)   |
+| `wallets` (seasonId, weekId, weekPoints)                                                         | a contagem A da semana no geral                |
+| `wallets` (seasonId, weekId, weekPoints, weekPointsAt)                                           | as contagens B e C da semana no geral          |
+| grupo `centralPoints` (artistId, member, seasonId, weekId, weekPoints decrescente, weekPointsAt) | a lista da semana na central e o alvo          |
+| grupo `centralPoints` (artistId, member, seasonId, weekId, weekPoints)                           | a contagem A da semana na central              |
+| grupo `centralPoints` (artistId, member, seasonId, weekId, weekPoints, weekPointsAt)             | as contagens B e C da semana na central        |
 
 O id do documento entra no fim de cada índice sozinho, na direção do último campo (crescente), que é a da ordem e a do filtro C. A isenção de hoje de `wallets.seasonPointsAt` (seção 4) tira só o índice simples, e os compostos valem. O `goalReached` e o índice do `season.id` nas versões ficam como estão.
 
@@ -4684,9 +4714,11 @@ Isenções novas no `fieldOverrides` (ninguém consulta esses campos; mapas com 
 ]
 ```
 
+A fase 3 (23.21) somou os seis índices da semana da tabela acima, no molde dos da temporada (o `weekId` é mais uma igualdade, logo depois do `seasonId`), e duas isenções: `wallets.weekPointsAt` e `centralPoints.weekPointsAt`, datas que só crescem e que só os compostos usam. O arquivo ficou com 82 índices e 80 isenções.
+
 O `standings.position` e o `standings.centrals` ficam com o índice automático: a API (a temporada fechada) e o painel ordenam por `position` e por `centrals.<id>.position`. A consulta da virada pelo retrato que ficou `running` (`rankingJobs` por `seasonId`, `kind` e `status`, só igualdades) também usa os automáticos.
 
-O emulador não exige índice nenhum: os testes de emulador provam que as consultas rodam e devolvem a ordem certa, mas não que o índice existe. Para isso, um teste puro, `ranking/indexes.test.ts`, lê o `firestore.indexes.json` e confere que cada formato de `RANKING_QUERY_SHAPES` (a lista e as três contagens, nos dois recortes) tem o índice composto com os mesmos campos e direções. Em produção, sem o índice, a consulta falha com o código 9 e a rota responde 500 (a 1f mostra "Tentar de novo"); o `/me/centrals` é a exceção, e responde com `fanRank: null` e o `logger.error` (23.2), para a 1b e a 1e não caírem pelo ranking. Por isso os índices sobem e terminam de montar antes da `api` (23.18). Se a produção pedir um índice diferente, ele entra pelo link do log, e o `RANKING_QUERY_SHAPES` muda junto.
+O emulador não exige índice nenhum: os testes de emulador provam que as consultas rodam e devolvem a ordem certa, mas não que o índice existe. Para isso, um teste puro, `ranking/indexes.test.ts`, lê o `firestore.indexes.json` e confere que cada formato de `RANKING_QUERY_SHAPES` (a lista e as três contagens, nos dois recortes e nos dois períodos) tem o índice composto com os mesmos campos e direções. Em produção, sem o índice, a consulta falha com o código 9 e a rota responde 500 (a 1f mostra "Tentar de novo"); o `/me/centrals` é a exceção, e responde com `fanRank: null` e o `logger.error` (23.2), para a 1b e a 1e não caírem pelo ranking. Por isso os índices sobem e terminam de montar antes da `api` (23.18). Se a produção pedir um índice diferente, ele entra pelo link do log, e o `RANKING_QUERY_SHAPES` muda junto.
 
 Testes de regras, `tests/ranking-rules.test.ts` (novo, no molde de `tests/points-rules.test.ts`, com os mesmos membros de exemplo mais um só com `ranking`):
 
@@ -4769,7 +4801,7 @@ Nada disso entra no fingerprint da EAS: só JavaScript, regras e funções. Nenh
 
 ### 23.15 Seed dos emuladores
 
-`functions/src/ranking/seed.ts` exporta `RANKING_SEED` (as 48 contas: e-mail, nome, cidade e números), `SEED_PAST_SEASONS`, `seedPastSeasons`, `seedRankingBase`, `seedRankingSnapshot` e `seedRankingWeek`. O `scripts/seed-emulators.mjs` carrega `functions/lib/ranking` como carrega os outros.
+`functions/src/ranking/seed.ts` exporta `RANKING_SEED` (as 48 contas: e-mail, nome, cidade e números), `SEED_PAST_SEASONS`, `seedPastSeasons`, `seedRankingBase`, `seedRankingSnapshot`, `seedRankingWeek` e, desde a fase 3, `CAMILA_WEEK` e `seedRankingWeekPoints` (o ranking da semana, abaixo). O `scripts/seed-emulators.mjs` carrega `functions/lib/ranking` como carrega os outros.
 
 **Contas.** 48 contas de ranking, `rank-01@teste.imagineup` a `rank-48@teste.imagineup`, senha `fa-do-ranking`, com o nome no cadastro (o `createUserProfile` não espera) e a cidade gravada como nas outras (`setCity`). As sem cidade (a Júlia e os genéricos com cidade `null`) também esperam o perfil (`waitForProfile`, novo no script: o laço do `setCity`, até 60 s, sem gravar nada). Nenhum lançamento sai antes de `users/{uid}` existir para todas: o `runAward` exige o perfil (`profile_not_ready`), e no emulador frio a função de cadastro leva segundos. Criadas em levas de 8 em paralelo. As 11 primeiras são as do protótipo; as 37 seguintes, os genéricos.
 
@@ -4817,6 +4849,28 @@ Resultado, agora:
 - `fanCount`, pela fila: Netto 30, Nenho 49, Juninho 7.
 - Top 20 no retrato: os 20 primeiros dele (os 13 acima da Camila, ela em 14º e os genéricos 3 a 8), com a data da segunda-feira.
 
+**Ranking da semana** (fase 3, 23.21; `seedRankingWeekPoints`). Os lançamentos acima caem em dias passados e, com a troca preguiçosa, deixariam a semana de cada um no dia em que caíram (8 dias atrás é a semana passada). Então o seed grava a semana direto, sem lançamento, na carteira e no `centralPoints` de cada conta: `weekId` da semana de agora, `weekPoints` da tabela e `weekPointsAt` na segunda 00:00 de São Paulo mais n minutos (n é a ordem da conta, de 1 a 48, e a Camila é 49; nunca depois de agora), ou `null` com 0. Uma transação por conta, em levas de 8; recusa a carteira fora do São João e a central com pontos de outra temporada; só grava o documento que muda. A semana não vem do extrato: são números próprios, que respeitam a semana menor ou igual à temporada, a soma das centrais menor ou igual ao total e nenhum valor repetido num recorte (o teste confere).
+
+Os 11 do protótipo (semana no total, no Netto e no Nenho; "-" é 0):
+
+| Conta   | Nome                 | Semana | Netto | Nenho |
+| ------- | -------------------- | ------ | ----- | ----- |
+| rank-01 | Thalita Santos       | 1.180  | 400   | 520   |
+| rank-02 | Davi Lima            | 0      | -     | -     |
+| rank-03 | Jean Pereira         | 640    | 210   | 300   |
+| rank-04 | Maria Clara Souza    | 1.720  | 1.450 | -     |
+| rank-05 | Aline Ferreira       | 930    | 780   | 60    |
+| rank-06 | Bruna Andrade        | 2.050  | 1.610 | 110   |
+| rank-07 | Igor Nascimento      | 1.310  | 990   | -     |
+| rank-08 | Leila Matos          | 1.560  | 1.240 | 40    |
+| rank-09 | Rafael Costa         | 0      | -     | -     |
+| rank-10 | Júlia Ramos          | 870    | 560   | -     |
+| rank-11 | Pedro Henrique Alves | 905    | 690   | 30    |
+
+A Camila (`CAMILA_WEEK`): 815 na semana, 500 no Netto, 315 no Nenho e 0 no Juninho. Os 37 genéricos (`genericWeek(i)`): 0 no 1 e nos múltiplos de 4; 61 no 2; nos outros, 40 mais `(37i² + 11i) mod 761`. Netto, 60 menos i, só do 1 ao 18, fora dos múltiplos de 3 e com a semana de 100 ou mais; Juninho, 85 menos 10 × (i - 19), do 19 ao 24, quando a semana tem pontos; Nenho, nos ímpares, a metade (para baixo) do que sobra da semana.
+
+Resultado da semana, agora: 37 fãs com pontos no geral, em duas páginas (20 e 17); pódio Bruna (2.050), Maria Clara (1.720) e Leila (1.560); a Camila em 9º com 815 e o `target` `{ kind: 'position', position: 8, pointsLeft: 56 }`; Netto com 15, a Camila em 8º; Nenho com 25, a Camila em 3º; Juninho com 4, a Camila sem posição (membro, `member: true`). Setas em 0. O resumo do seed imprime a linha "Ranking da semana".
+
 **Temporadas passadas** (`seedPastSeasons`, antes de qualquer lançamento do São João):
 
 | id                   | Nome     | Começo                     | Fim                       | Lançamentos               | Camila      |
@@ -4843,12 +4897,13 @@ Por que ajuste só de temporada: as temporadas passadas não mexem no saldo, no 
 6. **`seedRankingSnapshot`**: `runRankSnapshot(db, { now: weekStart(agora) })`, até `done`. O retrato sai com o estado de 8 dias atrás e a marca desta semana, e dá o Top 20 a quem está até o 20º nele.
 7. **A semana**: `seedCamilaWallet(db, uid, { steps: 'week' })` (de 6 a 1 dia atrás) e `seedRankingWeek`.
 8. O resto como hoje: claims da Duda e do Enzo, catálogo de missões, claim da Bia, visitas, curtidas da Camila e o engajamento.
+9. **O ranking da semana** (`seedRankingWeekPoints`, fase 3), depois do suporte e antes dos números de 60 dias: depois de tudo que grava carteira em dias passados (a loja da Camila, às 18:00 de dias passados, trocaria a semana dela de volta).
 
 O `seedCamilaWallet` ganha `steps: 'early' | 'week' | 'all'` (padrão `'all'`, para os testes que o chamam sozinho) e deixa de gravar `stats.pastSeasons` (sai o `CAMILA_SEED.pastSeasons`). O `ensureSeedSeason` fica para quem chama sem as temporadas passadas; com elas, o `config/season` já existe.
 
 Resultado na Camila: 1f com o pódio Thalita, Davi e Jean, ela em 12º com 4.120 e seta +2, e o card "840 pts para entrar no top 10"; chips Netto (12º), Nenho (41º) e Juninho ("Ganhe pontos para entrar no ranking"); 1b com "você é #12", "você é #41" e "novo"; 1e com "#12 entre 30 fãs", "#41 entre 49 fãs" e "Sem posição ainda · 7 fãs", "3 temporadas" (Verão e Carnaval fechados e o São João com pontos) e "6 de 10" conquistas, com os destaques Boca a boca, Top 20 e Purainha e a próxima, Backstage (o protótipo mostra Boca a boca, Top 20, Fã de show e Backstage).
 
-Rodar de novo não muda nada: as temporadas passadas não rodam (o `config/season` existe), os ajustes voltam `duplicate`, as entradas já existem e o retrato da semana está `done`. Numa semana nova, o retrato sai com o estado de agora e as setas ficam em 0: feche os emuladores e rode o seed outra vez, como o progresso do dia (22.13). As 48 contas e os lançamentos somam algumas dezenas de segundos ao seed.
+Rodar de novo não muda nada: as temporadas passadas não rodam (o `config/season` existe), os ajustes voltam `duplicate`, as entradas já existem, o retrato da semana está `done` e a semana só grava o documento que mudou. Numa semana nova, o retrato sai com o estado de agora e as setas ficam em 0 (a semana nova é gravada de novo, com os mesmos números): feche os emuladores e rode o seed outra vez, como o progresso do dia (22.13). As 48 contas e os lançamentos somam algumas dezenas de segundos ao seed.
 
 ### 23.16 Testes
 
@@ -4866,6 +4921,7 @@ Funções, testes puros (vitest, relógio fixo):
 - `api/router.test.ts`: `/ranking/season` e `/ranking` não se confundem; `POST /ranking` e `PUT /me/rank` são 405.
 - `api/index.test.ts`: cursor inválido é 400; `artistId` fora do formato é 404 sem ler nada; as conquistas do fã novo passam de "0 de 9" a "0 de 10" (o teste do bloco 7 muda).
 - `store.test.ts`: o passo novo na ordem da exclusão.
+- Fases 2 e 3 (23.21): `points/model.test.ts` (o ganho soma na semana; a troca da semana mantém a temporada e as missões; a troca de temporada zera as duas; a carteira antiga, sem os campos; sem temporada, nada; o ajuste positivo, o negativo preso em 0 e o que só mexe no saldo); `points/award.test.ts` (a leitura e a gravação dos três campos); `ranking/model.test.ts` (`rankPeriod`, a virada da segunda-feira, `rankFields`, `periodPoints` e os formatos da semana espelhando os da temporada); `ranking/indexes.test.ts` (12 formatos e as duas isenções); `fan-clubs/indexes.test.ts` (82 índices); `ranking/service.test.ts` (o nível pelo XP da linha no geral, com um `getAll` só dos perfis; o do arquivo pelas carteiras, `null` sem carteira; a página da semana com `change: 0`; a semana vazia sem leitura com a temporada encerrada ou sem temporada); `api/index.test.ts` (`period` inválido é 400 sem leitura; `period=week` sem a temporada em andamento ao vivo vem vazio; `period=season` igual a não mandar).
 
 Funções nos emuladores (a `api` de verdade por HTTP, tokens do emulador de Auth, relógio fixo no handler do processo do teste quando importa):
 
@@ -4876,7 +4932,8 @@ Funções nos emuladores (a `api` de verdade por HTTP, tokens do emulador de Aut
   - Retrato: o handler com o relógio na segunda-feira grava `rankWeek` em todo o geral e em cada central; a seta depois de mudanças; rodar de novo na mesma semana não grava nada; a primeira semana da temporada não tira retrato; o retrato de duas semanas atrás não vale; temporada encerrada sem seta; o Top 20 a quem está até o 20º, com a data da rodada, e não a quem já tinha; a rodada com `budgetMs` mínimo para entre páginas, e a seguinte termina igual; a exclusão de conta no meio (o `NOT_FOUND` e a página lida de novo).
   - Virada: antes do fim mais a folga, nada; depois, as `standings` com as posições do geral e de cada central (só membros), o cabeçalho `closed` com as contagens, `stats.pastSeasons` mais 1 e `closedSeasonId` só em quem pontuou no geral, o Top 20 com a data do `endsAt`, a próxima promovida, a `lastClosed` e a auditoria `season.closed`; duas rodadas em paralelo, e uma rodada repetida, somam 1 uma vez só; a rodada interrompida pelo prazo continua do cursor; o ranking e o `/me/rank` da temporada fechada antes de a próxima começar, lidos do arquivo (encerrada, sem seta, a posição para o "Terminou em 12º", os nomes da virada, sem `member`, o cursor de uma página ao vivo continuando no arquivo, e nada muda quando um fã entra ou sai de uma central depois da virada); as `standings` de quem só pontuou numa central, sem `position` e sem `points`, e o mapa `centrals` aninhado, sem campo com ponto no nome; a `next` vencida não promovida; o retrato que ficou `running` encerrado pela virada, com `cursor: null`; o `closeSeasonNow` fechando no lugar da função agendada; o ponto ganho entre o `endsAt` e o fim da virada entra no saldo e em nenhuma temporada, e depois da promoção entra na nova; a primeira ação na nova troca a carteira sem somar temporada, e o `/me/progress` conta certo antes da virada, entre ela e a ação e depois; o `endSeason` seguido do handler fecha com o fim de verdade e guarda o `endedEarly`.
   - Exclusão: depois do `deleteUserData`, o fã sai do ranking ao vivo e da linha de cada temporada fechada, e as posições dos outros no arquivo ficam (a lista da temporada fechada mostra o buraco). A exclusão no meio de uma página de central da virada (o `centralPoints` apagado entre a consulta e a transação) não deixa linha órfã. A exclusão no meio de uma página do geral da virada: a carteira não renasce (o `tx.update` cai com `NOT_FOUND` e leva a página inteira), nenhuma linha fica no arquivo e as posições dos outros seguem de 1 em 1, porque a página é lida de novo.
-  - Seed: o seed inteiro, com o relógio fixo numa quarta-feira, dá os números de 23.15 (Camila 12ª com 4.120, seta +2, 840 do top 10, Netto 12º, Nenho 41º, Juninho sem posição, o pódio, 3 temporadas, "6 de 10" com o Top 20 na segunda-feira, Verão e Carnaval fechados com a Camila em 25º e 36º, nenhum valor repetido num recorte), e rodar de novo não muda nada.
+  - Nível e semana (fases 2 e 3, 23.21): a lista da semana com o cursor, quem fica de fora (semana passada, 0, outra temporada), o `level` de cada linha, o alvo, a central na semana e a semana vazia depois do fim da temporada; o núcleo grava a semana (soma, o ajuste negativo preso em 0 com a temporada inteira, a troca para a semana seguinte).
+  - Seed: o seed inteiro, com o relógio fixo numa quarta-feira, dá os números de 23.15 (Camila 12ª com 4.120, seta +2, 840 do top 10, Netto 12º, Nenho 41º, Juninho sem posição, o pódio, 3 temporadas, "6 de 10" com o Top 20 na segunda-feira, Verão e Carnaval fechados com a Camila em 25º e 36º, nenhum valor repetido num recorte; desde as fases 2 e 3, o `level` das linhas e a semana de 23.15), e rodar de novo não muda nada.
 - `functions/test/season-panel.emulator.test.ts` (novo, com os membros de exemplo do `game-panel` mais um só com `ranking`): cada recusa de 23.10 nas quatro callables; o acesso (`no-section` sem `ranking`, `not-staff`); `config-changed`; o `updateSeason` com `has-next` e com o id da `next` (`season-id-used`); o `scheduleNextSeason` com `no-season`, `season-end-in-past`, `season-overlap` e `season-id-used` (o id da atual e o de uma temporada fechada), e o `next: null` sem temporada atual; o `endSeason` grava o fim e o `endedEarly`, e a virada fecha depois; o `closeSeasonNow` antes da folga (`season-not-due`), com `running` e depois `closed`; nada muda durante a virada (`season-closing`); uma auditoria por mudança e nenhuma quando nada mudou.
 - Testes de outros blocos que mudam:
   - `game-panel.emulator.test.ts`: o encerramento pelo `endSeason` e pela virada (23.10); o `setAchievementStatus` do `top-20` deixa de recusar com `rule-not-available` (perto da linha 548, e as versões esperadas depois dele sobem 1); o "de N" do fã com a `lenda` arquivada passa de 8 a 9 (perto da linha 588).
@@ -4980,6 +5037,49 @@ O desenho de 23.1 a 23.19 vale como está; estas são as diferenças do código,
 - **A meta do lugar de cima** (23.2, passo 5) lê o começo da lista até a linha logo acima do fã (`limit(position - 1)`, até `topTarget - 1` leituras), e não uma linha só com `endBefore` e `limitToLast(1)`, como o desenho dizia: a consulta invertida pediria dois índices compostos a mais (geral e central), cada um com o custo de gravação em toda carteira, para economizar no máximo 49 leituras numa rota que já lê o top N fora dele.
 - **O `ACHIEVEMENT_RANK_MAX` desce de 1.000 para 200** (23.9): a deriva do retrato entre páginas (23.5) é aceita para a seta, e a conquista, que não é revogada, sai sempre da primeira página do geral.
 - **O corte do ranking antes de invalidar** (`refreshRanking`, 23.14) e o puxar para atualizar que atravessa a 1f, a 1b e a 1e não estavam no desenho: o desenho dizia "como hoje" para a invalidação, e o "como hoje" buscava todas as páginas carregadas a cada ação.
+
+### 23.21 Nível na linha e ranking da semana (08/12/2026)
+
+Duas mudanças do redesenho do Ranking no servidor: o nível de cada fã na linha (fase 2) e o ranking da semana ao lado do da temporada (fase 3). O desenho de 23.1 a 23.20 continua valendo; 23.2, 23.3, 23.4, 23.12, 23.15 e 23.16 já trazem os detalhes.
+
+**Decisões.**
+
+1. **O nível na linha** (`LeaderboardEntry.level: number | null`, depois do `city`): `levelForXp(wallet.xp, config.points.levels).level.number`, a mesma régua do perfil e do `/me/progress`. Sem carteira, `null` ("sem nível" no app). Nas três fontes: a página ao vivo do geral tira o XP da carteira que já leu; a da central e a do arquivo leem as carteiras das 20 linhas num `getAll` (na central, em paralelo com os perfis). O `getPanelRanking` devolve o mesmo campo e lê o `config/points` junto com o `config/season`, num `getAll` só.
+2. **No arquivo, o nível é o de agora**, não o do fim da temporada: as `standings` não guardam o XP, e gravar o nível na virada mudaria o arquivo de todas as temporadas antigas para um número que ninguém pediu. Quem subiu de nível depois da virada aparece com o nível novo.
+3. **A semana vai da segunda 00:00 de São Paulo até a segunda seguinte**, a semana ISO do dia de São Paulo (`weekKey(dayKey(now))`, a mesma do retrato de 23.5). Nada de hoje, mês ou outros recortes: só `season` e `week`.
+4. **A semana conta só os pontos da temporada**: o que soma no `seasonPoints` soma no `weekPoints`, e o que soma no `seasonPoints` da central soma no `weekPoints` dela. Sem temporada ativa, nada muda na semana (nem a troca), como na temporada.
+5. **A semana só existe com a temporada mostrada ao vivo e em andamento** (`rankPeriod`): com a temporada encerrada esperando a virada, com a `lastClosed` do arquivo ou sem temporada, `period=week` devolve a página vazia e o `/me/rank` vazio (23.2), sem ler o ranking. O arquivo não tem semana.
+6. **Sem seta na semana**: `change` sempre 0. O retrato (`rankWeek`) é o da temporada, e um retrato da semana custaria mais uma passada por todas as carteiras por semana para uma seta que zera na segunda.
+7. **`period` fora de `season` e `week` é 400** (`invalid_request`, `field: 'period'`), o texto vazio também: o app só manda `week` ou nada, e um valor estranho é erro de quem chama, não um pedido da temporada.
+
+**A troca da semana é preguiçosa**, no molde da troca de temporada (`switchPeriods` no `computeAwards`, no lugar do `switchSeason`):
+
+- Antes de somar, a carteira e cada central lida passam pela troca: temporada diferente da ativa zera a temporada e a semana (e, na carteira, o `seasonMissions`, como antes); só a semana diferente (`weekId` não é a de agora) zera a semana, com `weekId` igual à de agora, `weekPoints` 0 e `weekPointsAt` `null`, e mantém a temporada.
+- O documento só é gravado quando o lançamento muda alguma coisa (como hoje). Quem não pontuou nesta semana continua com a semana passada gravada, e ninguém precisa zerar nada na segunda: a lista e as contagens filtram `weekId == semana de agora`, e o `/me/rank` confere a temporada e a semana do documento (`periodPoints`). Nenhuma função agendada nova.
+- O ganho com temporada soma na semana e grava `weekPointsAt` com o agora, na carteira e na central.
+
+**O ajuste negativo para em 0 na semana.** O ajuste com `seasonDelta` (ou `centralSeasonDelta`) mexe na semana pelo mesmo valor: o positivo soma e grava o `weekPointsAt`; o negativo tira até zerar (`Math.max(0, weekPoints + delta)`) e não mexe no instante. A semana nunca recusa o ajuste: as recusas continuam as de hoje (`season_required` sem temporada ativa, `negative_counter` com a temporada abaixo de 0), e a semana fica sempre menor ou igual à temporada. O extrato não diz de que semana eram os pontos tirados; tirar da semana atual até 0 é a regra simples, e a equipe que quiser tirar só de semanas passadas não tem como (aceito).
+
+**Leituras a mais:**
+
+| Onde                                            | Antes    | Agora                                   |
+| ----------------------------------------------- | -------- | --------------------------------------- |
+| `GET /ranking` ao vivo, geral                   | uns 45   | o mesmo (o XP vem na carteira da lista) |
+| `GET /ranking` ao vivo, central                 | uns 45   | mais 20 carteiras, uns 65               |
+| `GET /ranking` da temporada fechada             | uns 22   | mais 20 carteiras, uns 42               |
+| `GET /ranking` e `/me/rank` com `period=week`   | -        | o mesmo; sem a semana, nada do ranking  |
+| `getPanelRanking`                               | a página | a página e o `config/points` (1)        |
+| `/me/rank`, `/me/centrals`, o retrato, a virada | -        | o mesmo                                 |
+
+A régua do nível vem do cache da configuração (60 s) nas rotas do app, sem leitura a mais. As gravações não aumentam: os três campos da semana vão na mesma gravação da carteira e da central. Os seis índices novos (23.12) custam gravação de índice em toda carteira e em toda central que pontua.
+
+**A semana só conta a partir do deploy.** Os documentos de antes não têm `weekId`; quem pontuar depois do deploy entra com a semana começando ali. A primeira semana depois do deploy fica parcial: os pontos ganhos entre a segunda 00:00 e o deploy não entram. Uma carga a partir do extrato é possível, e **não foi escrita**: para a semana de agora, ler os lançamentos com `seasonId` da temporada ativa e `day` dentro da semana (de `weekStart(agora)` até agora), somar o `seasonDelta` por fã e o `centralSeasonDelta` por fã e central, e gravar em transação por fã `weekId`, `weekPoints` (nunca abaixo de 0) e `weekPointsAt` (o `at` do último lançamento que subiu), só onde o documento ainda não tem a semana de agora. Só vale a pena se o deploy cair longe da segunda e o dono pedir; senão, a semana seguinte já começa completa.
+
+**Seed** (23.15): a semana é gravada direto (`seedRankingWeekPoints`), no fim do script, sem lançamento, porque os lançamentos do seed caem em dias passados e a troca preguiçosa os deixaria na semana deles. Por isso também os números da semana são próprios, e não a diferença entre o retrato e agora.
+
+**Publicação**, na ordem de 23.18: os seis índices compostos novos e as duas isenções antes (`deploy --only firestore:indexes`), esperando os índices ficarem prontos no console; depois as funções. Sem os índices, `period=week` responde 500 (código 9); a temporada não depende deles. Todas as funções que lançam pontos levam o núcleo novo (não só a `api`): uma função com o código antigo continua gravando só os campos dela (o `update` lista os campos), então não quebra a semana, mas o ponto que ela der não entra na semana até ser publicada de novo.
+
+**App** (fora deste trabalho, só documentado): o tipo `LeaderboardEntry` do app já tem `level?: number | null`, e o `fetchLeaderboard` e o `fetchMyRank` mandam `period=week` só na semana, o que bate com o contrato acima. As fixtures (`src/domains/ranking/fixtures.ts`) tiram a semana da diferença entre agora e o retrato (`THIS_WEEK`), e não da tabela da semana do seed: no modo fixtures e no modo API com o emulador, os números da semana não são os mesmos. O servidor não mexeu nelas.
 
 ## 24. Bloco 9: perfil editável
 
@@ -6423,7 +6523,7 @@ Mensagens: `self` "Você não pode mudar a sua própria conta de fã pelo painel
 
 **`findFanByEmail`** (`fan-profile/panel.ts`): só quem edita a seção Fãs (admin, ou editor com `fans`). E-mail de até 254 caracteres com um `@` (senão `invalid-request`), em minúsculas e sem espaço. Antes do Auth, o membro e o orçamento do dia, fora de transação: com 50 buscas (`EMAIL_LOOKUPS_DAILY_MAX`), `lookup-daily-limit`, sem chamar o Auth. Depois, `auth.getUserByEmail` e, se a conta existe, o `users/{uid}`; sem conta, ou conta sem perfil (só da equipe), a resposta é `{ uid: null }`. Por fim, uma transação curta relê o membro e o orçamento (de novo o teto), soma 1 em `emailLookups` e grava a auditoria `fan.email.lookup`, com `details: { found }` e, quando achou, o `targetUid` (nunca o e-mail, nem o que foi digitado). Nunca devolve o e-mail nem diz se a conta é da equipe. Toda busca conta, ache ou não: o teto existe contra a enumeração de e-mails (pergunta 12).
 
-**`getPanelRanking`** (`ranking/panel.ts`): o `readLeaderboard` de `ranking/service.ts` com uma opção nova que não exige central publicada (a central precisa existir: `artist-not-found`), o uid de quem chama só para o `isMe` (sempre falso) e o `config/season` lido sem cache. Resposta: `season` (a `seasonView` da temporada mostrada, a mesma do `GET /ranking/season`, ou `null`), `items` (as linhas do `GET /ranking`, `LeaderboardEntry`, com `userId`, nome, foto, cidade, pontos e `change`) e `nextCursor` (o cursor opaco de 23.2). Páginas de 20, como o app. Sem auditoria.
+**`getPanelRanking`** (`ranking/panel.ts`): o `readLeaderboard` de `ranking/service.ts` com uma opção nova que não exige central publicada (a central precisa existir: `artist-not-found`), o uid de quem chama só para o `isMe` (sempre falso) e o `config/season` lido sem cache (desde 23.21, junto com o `config/points`, a régua do nível, num `getAll`). Resposta: `season` (a `seasonView` da temporada mostrada, a mesma do `GET /ranking/season`, ou `null`), `items` (as linhas do `GET /ranking`, `LeaderboardEntry`, com `userId`, nome, foto, cidade, nível (23.21), pontos e `change`; só a temporada, sem `period`) e `nextCursor` (o cursor opaco de 23.2). Páginas de 20, como o app. Sem auditoria.
 
 **`resetFanUsername`** (`fan-profile/panel.ts`): numa transação, o membro, o perfil (`fan-not-found`) e a conferência de que o @ pedido é o de agora do perfil (`username-changed`: a tela velha não troca o @ errado); depois, o núcleo do `releaseUsername` (24.4), que passa a receber a transação de quem chama (o script continua chamando a versão que abre a própria): reserva com `uid` (a de central é `username-of-central`), o primeiro automático livre entre os sorteados, a reserva antiga apagada e o perfil com o @ novo e `usernameChangeableAt: null` (o fã escolhe outro sem esperar). O gatilho do perfil regrava as cópias e o `searchKeys`. Auditoria `fan.username.reset`, `details: { uid, previous, username }`. O @ antigo fica livre na hora (pergunta 15). Limite em aberto: como o automático deixa a troca seguinte livre (24.1), o fã que não está suspenso pode pegar o @ antigo de volta na hora, pelo app; a decisão é do dono (pergunta 23), e até lá a equipe suspende quem faz isso (o suspenso não troca o @). (Respondida em 14/10/2026 com a opção (a), na seção 32: a entrada ganha o `reason`, `moderation` ou `central`, e o ausente vale `moderation`; o `moderation` grava o `usernameChangeableAt` daqui a 30 dias e o `usernameLockReason` `'moderation'`; o `central` fica sem prazo, como acima; a resposta ganha o `changeableAt`, e a auditoria, o `reason`. Contrato em 32.2, e o passo a passo em 32.4.)
 
@@ -14754,3 +14854,67 @@ Trava: muda os dois fingerprints (46.3). Depois do merge, os EAS Updates da `mai
 - **iPhone:** a Apple aprovou a 0.1.2 no mesmo dia (o e-mail "eligible for distribution"), e o Claude a liberou às 10:17Z, com o ok do dono ("Sim, libere"). O diálogo listou só o Brasil, e a página recarregada mostrou a 0.1.2 em "Pronto para distribuição". Às 10:44Z, a página da App Store já mostrava a 0.1.2, de 01/12/2026.
 - **Android:** o Google aprovou no mesmo dia, e a versão foi ao ar sozinha, em 100% (a publicação gerenciada está desligada). Às 10:18Z, a produção do Play Console mostrava "Última versão: 6 (0.1.2)", sem mudança pendente.
 - **Depois:** o `monitor` foi ao ar às 10:42:48Z (42.11.1), e o `config/app.minimumVersion` 0.1.2 foi gravado nos dois sistemas às 16:38:33Z, com o ok do dono, para quem ficou na 0.1.1 ver o aviso de atualizar (43.8). Fica, com o ok do dono, a conferência no iPhone: a folha do calendário sem pedido de acesso, no iOS 17 ou mais (45.4), e o token do App Attest (42.11.1).
+
+## 47. O redesenho do Ranking no app: a coroa, as setas, a meta, o compartilhar, o nível e a semana
+
+Origem: o pedido do dono de 08/12/2026 para "trabalhar mais" a tela de Ranking (1f), que o fã acompanha muito, com uma referência do Dribbble (#DailyUI 019, Leaderboard). A proposta veio em 4 fases: 1, só visual, que cabe em EAS Update; 2, o nível embaixo do nome; 3, o ranking da semana ao lado do da temporada; 4, compartilhar a posição como imagem, que pede build nativa. O dono aprovou a fase 1 ("Sim, fase 1") e, no mesmo dia, as fases 2 e 3. A 4 ficou para depois. O lado do servidor das fases 2 e 3 está em 23.21; esta seção é o lado do app.
+
+Estado: construído em 08/12/2026 na branch `ranking-fase-1` do app, a partir da `main` `4412c48`. Sem publicar.
+
+Trava: as fases 2 e 3 dependem do servidor novo (23.21). O app manda `period=week` só na Semana, e a `api` de hoje não conhece o parâmetro. Por isso o app só vai ao ar (EAS Update) depois dos índices e das funções (47.4).
+
+### 47.1 Decisões
+
+1. **A coroa 3D no 1º do pódio** (`PodiumCrown`), a imagem que o dono mandou em 08/12/2026 no lugar do ícone lima (`assets/images/coroa-ranking-3d.png`, 176 × 129, 44 pt de largura na tela), apoiada na cabeça do avatar. Ela cai com a mola depois de o pódio subir, só com a imagem carregada (para não surgir no meio da queda); com reduzir movimento, já aparece no lugar. É decorativa: o rótulo da coluna já diz "1º lugar". Os avatares do pódio cresceram para caber a coroa: 72 no 1º (eram 62) e 58 no 2º e no 3º (eram 52).
+2. **Anel neutro no 2º e no 3º** (`AvatarRing` `neutral`, o `textMuted`, de 2). O 1º continua com o lima de 2,5. Ouro, prata e bronze esperam a decisão do dono sobre a exceção de cor (lima só para pontos).
+3. **A variação embaixo da posição**, e não mais pequena embaixo dos pontos: a divisa para cima ou para baixo e quantas posições ("▲12"), ou um traço quando não mudou. Sem verde e vermelho (esperam a mesma decisão de cor): subida em branco cheio, queda e traço apagados (.5). A coluna da posição tem 26 de largura em toda linha, até 3 dígitos. Na temporada encerrada, nada. O leitor ouve "subiu 3 posições" no rótulo da linha; o traço não entra.
+4. **A barra até a próxima meta no card "Você"** (`targetProgress`): os pontos sobre os pontos mais o que falta (`target.pointsLeft`), em branco sobre o trilho branco a .25. Só com posição, fora do pódio, com meta e com a temporada em andamento. O rótulo do card já diz quanto falta, e a barra não entra no leitor.
+5. **Compartilhar a posição**, um botão de vidro no título (`GlassIconButton` `share`), só com a temporada e uma posição no recorte. A mensagem: "Estou em 12º no ranking da Temporada de São João no ImagineUP. Vem disputar comigo!", "da central de Netto Brito" no recorte dela, "desta semana" na Semana e "Terminei em 12º..." na temporada encerrada, com o código de convite escrito no fim. O link é o do Convidar (`/?ref=`) no geral e o da central (`/artista/<id>?ref=`) no recorte dela: o app não tem App Links, o `https` abre sempre o site, e o site só manda para a Baixar os caminhos que conhece (`site/vercel.json`); um `/ranking` dava 404 lá (conferido em 08/12/2026). Com a folha voltando compartilhada e com o código, o link conta nos "links criados" do fã (`rankLinkId`), como o compartilhar da central. Sem o código (offline na primeira abertura), sai o link puro.
+6. **O nome da temporada sem repetir** (`seasonTitle`): o nome cadastrado já com a palavra ("Temporada de lançamento") fica como veio, com a inicial maiúscula. A 1f dizia "Temporada de Temporada de lançamento"; o painel não barra esse nome.
+7. **O nível embaixo do nome** (fase 2), no pódio e nas linhas: "Nível 7 · Salvador, BA", com a cidade quando o fã informou. Sem nível (`null`, o fã sem carteira), a linha fica só com a cidade. O pódio e o esqueleto reservam a altura da linha do nível, para o pódio não saltar quando ela chega.
+8. **"Temporada | Semana" em cima dos chips** (fase 3, `RankingPeriodSwitch`): um trilho escuro com um marcador mais claro que desliza para o lado escolhido (parado com reduzir movimento), e não o branco dos chips, porque são duas escolhas diferentes, uma em cima da outra. No leitor, como os chips: uma lista de abas no Android e dois botões selecionáveis no iOS. A chave só aparece com a temporada em andamento; encerrada (ou sem temporada), ela some e volta a temporada.
+9. **A semana na tela:** a linha de cima vira "Semana de 7 a 13 dez · encerra em 6 dias" (`describeWeek`), o 1º do pódio vira "Líder da semana", a lista vazia diz "Ninguém pontuou ainda nesta semana.", o card "Você" fala da semana ("Sua posição nesta semana", "Ganhe pontos esta semana para entrar no ranking") e as linhas ficam sem seta (`change` 0, 23.21). Trocar o período é como trocar o chip: a lista some e volta, o pódio sobe de novo, e o card "Você" não festeja a troca como subida (a chave do recorte leva o período).
+
+### 47.2 App
+
+| Recurso                                       | Caminho                                                                                                     |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| A tela, o botão de compartilhar e o período   | `src/domains/ranking/views/ranking.tsx`                                                                     |
+| A coroa                                       | `src/domains/ranking/components/podium-crown.tsx` e `assets/images/coroa-ranking-3d.png`                    |
+| O pódio, o nível e a altura reservada         | `src/domains/ranking/components/podium.tsx` e `ranking-skeleton.tsx`                                        |
+| A variação e o nível nas linhas               | `src/domains/ranking/components/ranking-row.tsx`                                                            |
+| A barra da meta                               | `src/domains/ranking/components/my-rank-card.tsx` (`targetProgress` em `describe-rank.ts`)                  |
+| "Temporada \| Semana"                         | `src/domains/ranking/components/ranking-period-switch.tsx`                                                  |
+| A linha da temporada e a da semana            | `src/domains/ranking/components/season-line.tsx` (`seasonTitle`, `describeWeek` em `describe-rank.ts`)      |
+| A mensagem e o link do compartilhar           | `src/domains/ranking/share-rank.ts` e `hooks/use-share-rank.ts`                                             |
+| O `period` nos pedidos e no cache             | `src/domains/ranking/api.ts`, `queries.ts` e `hooks/use-ranking-refresh.ts`                                 |
+| O anel neutro e os tamanhos do pódio          | `src/components/avatar/index.tsx` e `src/theme/spacings.ts`                                                 |
+| Os textos                                     | `ranking.period`, `ranking.week`, `ranking.share`, `ranking.level` e os `*Week` no `translations.json`      |
+
+- O `period` entra na chave das consultas: a temporada e a semana ficam em caches separados. Depois de uma ação que rende pontos, o `refreshRanking` corta as duas à 1ª página e invalida as duas, como já fazia com os recortes.
+- As fixtures (`fixtures.ts`) tiram a semana da diferença entre agora e o retrato (`THIS_WEEK`), e não da tabela da semana do seed (23.21): no modo fixtures e no modo API com o emulador, os números da semana não são os mesmos.
+
+### 47.3 Testes
+
+- `src/domains/ranking/__tests__/share-rank.test.ts`: a mensagem (geral, central, semana e temporada encerrada), os caminhos que o site manda para a Baixar, o id do link de cada recorte e, no Android, o link com o código na mensagem.
+- `describe-rank.test.ts`: o nome da temporada sem repetir, a barra da meta, a semana e o nível na linha e no pódio (na tela e no leitor).
+- `ranking-cards.test.tsx`: a coroa só no 1º e fora do leitor, a escada dos degraus com o nível, o nível embaixo do nome (com e sem a cidade), a semana sem seta nem traço, o pódio e o card "Você" da semana, a linha da semana (de segunda a domingo, e de volta à temporada quando ela acaba) e o "Temporada | Semana" (as duas abas e o haptic de seleção).
+- `api.test.ts` e `queries.test.ts`: com a API, só a semana leva o `period`; a semana nas fixtures; a chave própria da semana e o refresh que a invalida também.
+- `src/navigation/__tests__/ranking.test.tsx`: a troca para a Semana (a linha da semana, o "Líder da semana", sem setas e o card da semana) e o `period=week` no ranking e na posição do fã, com a API.
+- O servidor, em 23.21: os unitários do `points` e do `ranking` e o `functions/test/ranking.emulator.test.ts`.
+- Em 08/12/2026: os tipos e o lint limpos no app e nas funções, os 156 testes das 8 suítes do Ranking no app, os 3.064 testes unitários das funções e os 632 testes do emulador (38 arquivos). A suíte completa do app ficou para o CI do PR. A conferência no aparelho não foi feita.
+
+### 47.4 Publicação
+
+1. **Merge** com o CI verde.
+2. **Os seis índices novos e as duas isenções** (`npm run rules:deploy`, que leva o `firestore.indexes.json`), esperando os índices ficarem prontos no console. Sem eles, `period=week` responde 500; a temporada não depende deles.
+3. **Todas as funções**, nos 5 lotes de sempre: todas as que lançam pontos levam o núcleo novo (23.21). A semana só conta a partir daqui, e a primeira fica parcial.
+4. **EAS Update do canal `production`** (nada nativo: a coroa é uma imagem do bundle), com o ok do dono.
+5. **Fora do app, só com o ok do dono:** o card no Notion e, se ele quiser, a Semana no FAQ do site.
+
+### 47.5 Limites aceitos e pendências
+
+- Ouro, prata e bronze no pódio e as setas verde e vermelha esperam a decisão do dono sobre a exceção de cor.
+- A semana não tem seta (23.21, decisão 6) nem arquivo: a semana passada some na segunda.
+- O link do compartilhar abre o site, e não o ranking, até o app ter App Links.
+- A fase 4 (compartilhar como imagem) pede build nativa e não começou. As linhas coloridas do top 3 da referência ficaram de fora, por recomendação.
