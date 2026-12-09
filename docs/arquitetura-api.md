@@ -14859,7 +14859,7 @@ Trava: muda os dois fingerprints (46.3). Depois do merge, os EAS Updates da `mai
 
 Origem: o pedido do dono de 08/12/2026 para "trabalhar mais" a tela de Ranking (1f), que o fã acompanha muito, com uma referência do Dribbble (#DailyUI 019, Leaderboard). A proposta veio em 4 fases: 1, só visual, que cabe em EAS Update; 2, o nível embaixo do nome; 3, o ranking da semana ao lado do da temporada; 4, compartilhar a posição como imagem, que pede build nativa. O dono aprovou a fase 1 ("Sim, fase 1") e, no mesmo dia, as fases 2 e 3. A 4 ficou para depois. O lado do servidor das fases 2 e 3 está em 23.21; esta seção é o lado do app.
 
-Estado: construído em 08/12/2026 na branch `ranking-fase-1` do app, a partir da `main` `4412c48`; mesclado no mesmo dia (PR #132, `main` `cd9f93c`) e no ar desde 08/12/2026, com os índices, as 70 funções e o EAS Update (47.6). O top 10 com o "Ver todos" e o cabeçalho que não pula vieram depois, no PR #134 (`main` `b9fcad8`), no ar desde 09/12/2026 (47.7).
+Estado: construído em 08/12/2026 na branch `ranking-fase-1` do app, a partir da `main` `4412c48`; mesclado no mesmo dia (PR #132, `main` `cd9f93c`) e no ar desde 08/12/2026, com os índices, as 70 funções e o EAS Update (47.6). O top 10 com o "Ver todos" e o cabeçalho que não pula vieram depois, no PR #134 (`main` `b9fcad8`), no ar desde 09/12/2026 (47.7). Ouro, prata e bronze no pódio vieram no PR #135 (`main` `99d4d50`), no ar desde 09/12/2026 (47.8 e 47.9).
 
 Trava (cumprida na ordem de 47.6): as fases 2 e 3 dependem do servidor novo (23.21). O app manda `period=week` só na Semana, e a `api` de hoje não conhece o parâmetro. Por isso o app só vai ao ar (EAS Update) depois dos índices e das funções (47.4).
 
@@ -14916,7 +14916,7 @@ Trava (cumprida na ordem de 47.6): as fases 2 e 3 dependem do servidor novo (23.
 
 ### 47.5 Limites aceitos e pendências
 
-- As setas verde e vermelha esperam a decisão do dono sobre a exceção de cor. Ouro, prata e bronze no pódio foram decididos em 09/12/2026 (47.8).
+- As setas verde e vermelha esperam a decisão do dono sobre a exceção de cor. Ouro, prata e bronze no pódio foram decididos em 09/12/2026 (47.8) e estão no ar (47.9).
 - A semana não tem seta (23.21, decisão 6) nem arquivo: a semana passada some na segunda.
 - O link do compartilhar abre o site, e não o ranking, até o app ter App Links.
 - A fase 4 (compartilhar como imagem) pede build nativa e não começou. As linhas coloridas do top 3 da referência ficaram de fora, por recomendação.
@@ -14970,3 +14970,17 @@ Decisão do dono de 09/12/2026, entre três opções desenhadas lado a lado com 
 6. **Fora do pódio, nada muda:** as linhas do 4º em diante e o card "Você" não ganham cor de lugar, e a coroa é a mesma.
 
 Testes: no `avatar.test.tsx`, os anéis de ouro (miolo de 67 no avatar de 72), prata e bronze; no `ranking-cards.test.tsx`, a cor do número de cada lugar, os pontos dos três em lima e os três degraus escuros. Os 160 testes das 8 suítes do Ranking e do avatar passaram em 09/12/2026, com o lint limpo e sem erro de tipo no código do app. Só o app: cabe em EAS Update.
+
+### 47.9 Ouro, prata e bronze no ar (09/12/2026)
+
+O PR #135 (47.8), com o ok do dono ("fiz o merge do #135, pode publicar"). Antes do merge, o pódio foi visto no emulador Android do PC com a conta de teste do seed, na Temporada (Thalita, Davi e Jean) e na Semana (Bruna, Maria e Leila). Só o app: nada no servidor e nada nativo.
+
+1. **Merge:** pelo dono, às 05:09:55Z, com o CI do PR verde (check, firestore-rules e functions); `main` `99d4d50`.
+2. **EAS Update do canal `production`**, às 05:14:56Z, pelo Claude, da worktree de deploy na `99d4d50`. Sem `npm ci` (nenhuma dependência mudou desde a `b9fcad8`), com o `EXPO_NO_DOTENV=1` e as duas variáveis de 42.7. Os fingerprints, conferidos antes de publicar, deram os da 0.1.2 (Android `df4527f4…` e iOS `bfb7b9f6…`):
+   - o grupo `6c982da0` no Android (runtime `df4527f4`);
+   - o grupo `4bb2a3c3` no iPhone (runtime `bfb7b9f6`);
+   - o `01a25939` no rodapé dos Ajustes.
+
+   A mensagem do update foi sem acento, como em 47.7.
+3. **Conferido no servidor de updates:** o `u.expo.dev` do projeto, pedido com os cabeçalhos do canal `production` e de cada runtime, já entrega o `01a25939` no Android e no iPhone. O fã recebe o pódio novo na segunda abertura a frio.
+4. **Não conferido no aparelho:** o Xiaomi do dono não estava no cabo na hora da publicação. Falta ver o rodapé com o `01a25939` e o pódio no app da Play.
