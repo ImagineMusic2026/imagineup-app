@@ -14859,7 +14859,7 @@ Trava: muda os dois fingerprints (46.3). Depois do merge, os EAS Updates da `mai
 
 Origem: o pedido do dono de 08/12/2026 para "trabalhar mais" a tela de Ranking (1f), que o fã acompanha muito, com uma referência do Dribbble (#DailyUI 019, Leaderboard). A proposta veio em 4 fases: 1, só visual, que cabe em EAS Update; 2, o nível embaixo do nome; 3, o ranking da semana ao lado do da temporada; 4, compartilhar a posição como imagem, que pede build nativa. O dono aprovou a fase 1 ("Sim, fase 1") e, no mesmo dia, as fases 2 e 3. A 4 ficou para depois. O lado do servidor das fases 2 e 3 está em 23.21; esta seção é o lado do app.
 
-Estado: construído em 08/12/2026 na branch `ranking-fase-1` do app, a partir da `main` `4412c48`; mesclado no mesmo dia (PR #132, `main` `cd9f93c`) e no ar desde 08/12/2026, com os índices, as 70 funções e o EAS Update (47.6).
+Estado: construído em 08/12/2026 na branch `ranking-fase-1` do app, a partir da `main` `4412c48`; mesclado no mesmo dia (PR #132, `main` `cd9f93c`) e no ar desde 08/12/2026, com os índices, as 70 funções e o EAS Update (47.6). O top 10 com o "Ver todos" e o cabeçalho que não pula vieram depois, no PR #134 (`main` `b9fcad8`), no ar desde 09/12/2026 (47.7).
 
 Trava (cumprida na ordem de 47.6): as fases 2 e 3 dependem do servidor novo (23.21). O app manda `period=week` só na Semana, e a `api` de hoje não conhece o parâmetro. Por isso o app só vai ao ar (EAS Update) depois dos índices e das funções (47.4).
 
@@ -14935,4 +14935,23 @@ Com o ok do dono ("Sim, publique"), tudo pelo Claude, no Git Bash, da worktree d
    - o grupo `4ca78b46` no Android (runtime `df4527f4`);
    - o grupo `75bb0277` no iPhone (runtime `bfb7b9f6`);
    - o `01a25784` no rodapé dos Ajustes.
-6. **Não conferido:** a Semana com um fã logado (a rota pede login; sem login, `/ranking?period=week` responde 401) e a tela nos aparelhos. Fica com o ok do dono: o card no Notion e a Semana no FAQ do site.
+6. **Conferido no Xiaomi do dono**, pelo cabo, às 23:20Z: a Temporada e a Semana abrem, com o update aplicado. Achado lá: o cabeçalho pulava quando o compartilhar sumia, corrigido no PR #134 (47.1, decisão 5, e 47.7).
+7. **Não conferido:** a Semana com um fã que pontuou na semana (às 00:50Z de 09/12, a de produção ainda dizia "Ninguém pontuou ainda nesta semana"). Fica com o ok do dono: o card no Notion e a Semana no FAQ do site.
+
+### 47.7 O top 10 e o cabeçalho no ar (09/12/2026)
+
+O PR #134 (47.1, decisões 5 e 10), com o ok do dono ("fiz o merge, pode publicar"). Antes do merge, a tela foi vista no emulador Android do PC com a conta de teste do seed (12ª no Geral), onde apareceu o Geral reabrindo inteiro depois do Netto, corrigido no mesmo PR. Só o app: nada no servidor e nada nativo.
+
+1. **Merge:** pelo dono, às 00:40:10Z, com o CI verde (check, firestore-rules e functions); `main` `b9fcad8`.
+2. **EAS Update do canal `production`**, às 00:44:36Z, pelo Claude, da worktree de deploy na `b9fcad8`. Sem `npm ci` (nenhuma dependência mudou desde a `cd9f93c`), com o `EXPO_NO_DOTENV=1` e as duas variáveis de 42.7. Os fingerprints deram os da 0.1.2 (Android `df4527f4…` e iOS `bfb7b9f6…`):
+   - o grupo `31f3060c` no Android (runtime `df4527f4`);
+   - o grupo `50edd2fb` no iPhone (runtime `bfb7b9f6`);
+   - o `01a25842` no rodapé dos Ajustes.
+
+   A mensagem do update foi sem acento: pelo `npm run` no Git Bash do Windows, o acento da mensagem de 47.6 saiu estragado.
+3. **Conferido no Xiaomi do dono**, pelo cabo, de 00:48Z a 00:50Z, no app da Play (0.1.2, build 6):
+   - o rodapé dos Ajustes com "Versão 0.1.2, atualização de 8 dez (01a25842)", depois da segunda abertura a frio;
+   - o dono em 2º no Geral de produção, no pódio, sem o card "Você";
+   - a lista até o 10º com o "Ver todos" no fim, e o 11º em diante depois do toque;
+   - na Semana, o compartilhar some e o título, a chave Temporada/Semana e os chips ficam no mesmo lugar (as mesmas posições na tela).
+4. **Não conferido no aparelho:** o toque no card "Você" fora do top 10, porque o dono está no pódio (visto no emulador, com o fã em 12º).
