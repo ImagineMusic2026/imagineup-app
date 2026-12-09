@@ -34,13 +34,14 @@ import { GlassIconButton } from '@/components/glass-icon-button';
 import { LargeTitleHeader } from '@/components/header';
 import { PageGlow } from '@/components/page-glow';
 import { Screen } from '@/components/screen';
+import { TextLink } from '@/components/text-link';
 import { fanProfileHref, useFanIdentity } from '@/domains/profile';
 import { useAnnounceWhen } from '@/hooks/use-announce-when';
 import { useNow } from '@/hooks/use-now';
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
 import { useTabBarInset } from '@/hooks/use-tab-bar-inset';
 import { t } from '@/i18n';
-import { colors, motion, spacing } from '@/theme';
+import { colors, layout, motion, spacing } from '@/theme';
 
 import type { RankingSelf } from '../components/entry-avatar';
 import { MyRankCard } from '../components/my-rank-card';
@@ -76,6 +77,12 @@ const CARD_HEIGHT_ESTIMATE = 60;
  * 250 páginas (bloco 8, 23.14).
  */
 export const RANK_SEEK_MAX = 200;
+/**
+ * A lista abre no top 10 (o pódio e as linhas até o 10º), como a referência
+ * do Dribbble (decisão do dono de 08/12/2026). O resto aparece no "Ver
+ * todos", na mesma tela, e daí em diante vem rolando, uma página por vez.
+ */
+export const RANK_TOP_SHOWN = 10;
 
 /** Onde fica a linha (ou o pódio) do fã, no conteúdo da lista. */
 interface Box {
@@ -159,10 +166,12 @@ function ListPlaceholder({
 
 /**
  * 1f. O ranking da temporada: o título, os chips (Geral e as centrais do
- * fã), a linha da temporada, o pódio e a lista do 4º em diante, numa
- * FlashList só, sob o brilho lima do topo. O card "Você" fica preso em cima
- * da tab bar (sólida nesta tela) enquanto a linha do fã não está à vista, e
- * tocar nele rola até ela, buscando as páginas que faltam.
+ * fã), a linha da temporada, o pódio e a lista do 4º ao 10º, numa FlashList
+ * só, sob o brilho lima do topo. O "Ver todos" no pé mostra o resto na mesma
+ * tela, que daí em diante vem rolando (`RANK_TOP_SHOWN`). O card "Você" fica
+ * preso em cima da tab bar (sólida nesta tela) enquanto a linha do fã não
+ * está à vista, e tocar nele rola até ela, abrindo o "Ver todos" e buscando
+ * as páginas que faltam.
  *
  * O recorte vem do parâmetro `?artista=<id>`, que o chip muda: o link a frio
  * `/ranking?artista=<id>` já abre com o chip da central escolhido (o "Ver
@@ -218,9 +227,23 @@ export function RankingScreen() {
   // A linha do fã à vista no recorte (a da lista ou, com ele lá, o pódio).
   const [meSeen, setMeSeen] = useState({ key, visible: false });
 
+  // O "Ver todos" vale para o recorte e o período em que foi tocado: trocar de
+  // chip ou de período volta ao top 10, mesmo de volta ao recorte de antes. A
+  // troca zera o toque na própria renderização, sem efeito.
+  const [allShownKey, setAllShownKey] = useState<string | null>(null);
+  const [shownListKey, setShownListKey] = useState(key);
+  if (shownListKey !== key) {
+    setShownListKey(key);
+    setAllShownKey(null);
+  }
+  const allShown = allShownKey === key;
+
   const entries = entriesOf(board.data);
   const podium = entries.filter((entry) => entry.position <= 3);
-  const rows = listRowsOf(entries);
+  const allRows = listRowsOf(entries);
+  const rows = allShown ? allRows : allRows.filter((entry) => entry.position <= RANK_TOP_SHOWN);
+  // Há o que mostrar depois do 10º: já carregado ou numa página seguinte.
+  const hiddenRows = !allShown && (allRows.length > rows.length || board.hasNextPage);
   const loaded = board.data !== undefined;
   const listState: ListState = board.isPending
     ? 'loading'
@@ -315,9 +338,10 @@ export function RankingScreen() {
   // por ela em vez de cancelá-la (o padrão do React Query cancela e pede de
   // novo): a página que o card já pediu não sai duas vezes, e a busca de fundo
   // (o "Eu vou" que invalida o ranking, a volta ao app) não perde as páginas
-  // novas. Se era a de fundo, a página seguinte sai logo depois dela.
+  // novas. Se era a de fundo, a página seguinte sai logo depois dela. No top
+  // 10, nada vem sozinho: o fim da lista é o "Ver todos".
   const loadMore = async (): Promise<void> => {
-    if (!board.hasNextPage || board.isFetchNextPageError) return;
+    if (!allShown || !board.hasNextPage || board.isFetchNextPageError) return;
     const pagesBefore = board.data?.pages.length ?? 0;
     const joined = await board.fetchNextPage({ cancelRefetch: false });
     const grew = (joined.data?.pages.length ?? 0) > pagesBefore;
@@ -356,6 +380,18 @@ export function RankingScreen() {
     const box = { y, height };
     setPodiumBox(box);
     updateMeInView(box);
+  };
+
+  // "Ver todos": as linhas depois do 10º aparecem (as da 1ª página já vieram)
+  // e o link some, como o "Ver agenda completa": o fã ouve que abriram.
+  // Sem nenhuma delas carregada ainda (página que acabou no 10º), a seguinte
+  // já sai daqui.
+  const showAll = (): void => {
+    setAllShownKey(key);
+    AccessibilityInfo.announceForAccessibilityWithOptions(t('ranking.allShown'), { queue: true });
+    if (allRows.length === rows.length && board.hasNextPage && !board.isFetchingNextPage) {
+      void board.fetchNextPage({ cancelRefetch: false });
+    }
   };
 
   // O perfil público de outro fã, por cima das abas; o voltar devolve à 1f.
@@ -417,7 +453,9 @@ export function RankingScreen() {
 
   // Tocar no card "Você": o pódio, se ele está lá; senão a linha dele, trazendo
   // as páginas que faltam (41º no Nenho, com 10 por página). Com uma página já
-  // a caminho, espera por ela em vez de pedir o mesmo cursor de novo.
+  // a caminho, espera por ela em vez de pedir o mesmo cursor de novo. Depois
+  // do 10º, o toque abre o "Ver todos": com a linha já carregada, o efeito de
+  // cima rola até ela quando ela monta.
   const goToMe = async (): Promise<void> => {
     if (meOnPodium) {
       listRef.current?.scrollToOffset({ offset: 0, animated: !reducedMotion });
@@ -430,6 +468,8 @@ export function RankingScreen() {
     }
     if (pendingSeek.current === key) return;
     pendingSeek.current = key;
+    setAllShownKey(key);
+    if (allRows.some((entry) => entry.isMe)) return;
     setSeeking(key);
     // O ocupado do card não é lido sozinho: o fã ouve que a busca começou.
     AccessibilityInfo.announceForAccessibilityWithOptions(t('ranking.me.seeking'), {
@@ -463,7 +503,13 @@ export function RankingScreen() {
                 accessibilityHint={t('ranking.share.hint')}
                 testID="ranking-share"
               />
-            ) : undefined
+            ) : (
+              // Sem o que compartilhar (carregando, a Semana sem pontos, a
+              // central sem posição), o lugar do botão fica guardado: sem ele,
+              // a linha do título encolhia de 44 para 29 e a tela pulava ao
+              // trocar de período ou de chip (Xiaomi do dono, 08/12/2026).
+              <View style={styles.shareSlot} testID="ranking-share-slot" />
+            )
           }
         />
       </View>
@@ -533,9 +579,20 @@ export function RankingScreen() {
     </Fade>
   );
 
-  // No pé, só o que acontece no pé: a página seguinte que não veio.
+  // No pé, só o que acontece no pé: o "Ver todos" no top 10 e, depois dele, a
+  // página seguinte que não veio.
   const footer =
-    listState !== 'none' ? null : board.isFetchNextPageError ? (
+    listState !== 'none' ? null : hiddenRows ? (
+      <TextLink
+        label={t('ranking.seeAll')}
+        textVariant="labelCompact"
+        accessibilityLabel={t('ranking.seeAllLabel')}
+        accessibilityHint={t('ranking.seeAllHint')}
+        onPress={showAll}
+        style={styles.seeAll}
+        testID="ranking-see-all"
+      />
+    ) : board.isFetchNextPageError ? (
       <EmptyState
         tone="error"
         message={t('ranking.moreError')}
@@ -616,6 +673,11 @@ const styles = StyleSheet.create({
   gutter: {
     paddingHorizontal: spacing.gutter,
   },
+  // O alvo do `GlassIconButton` (44 x 44), vazio e fora do leitor de tela.
+  shareSlot: {
+    width: layout.minTouchTarget,
+    height: layout.minTouchTarget,
+  },
   chips: {
     marginTop: -CHIPS_OVERLAP,
   },
@@ -636,6 +698,11 @@ const styles = StyleSheet.create({
   },
   nextPage: {
     paddingVertical: spacing.lg,
+  },
+  // No meio, embaixo do 10º, como o "Ver agenda completa".
+  seeAll: {
+    alignSelf: 'center',
+    marginTop: spacing.sm,
   },
   // Colado em cima da tab bar, com 12 dos lados (e não os 18 da margem).
   card: {

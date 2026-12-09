@@ -150,6 +150,11 @@ const selectedChip = () =>
 /** O card "Você", à vista ou não. */
 const meCard = () => screen.getByTestId('ranking-me', hidden);
 
+/** O "Ver todos" do pé do top 10, e o toque nele. */
+const seeAll = () => screen.queryByRole('button', { name: t('ranking.seeAllLabel') });
+const pressSeeAll = () =>
+  fireEvent.press(screen.getByRole('button', { name: t('ranking.seeAllLabel') }));
+
 /**
  * Rola a lista da 1f: o evento vai à rolagem de dentro da FlashList, que
  * desenha as linhas daquele trecho e repassa o evento à tela.
@@ -354,6 +359,42 @@ describe('ranking (1f)', () => {
     expect(await screen.findByRole('button', { name: ME_GLOBAL })).toBeTruthy();
   });
 
+  it('abre no top 10, com o "Ver todos" no pé, que mostra o resto; outro chip, e a volta ao Geral, voltam ao top 10', async () => {
+    renderRouter(appTree, { initialUrl: '/ranking' });
+    await screen.findByRole('button', { name: ME_GLOBAL });
+
+    expect(screen.getByTestId('ranking-row-10')).toBeTruthy();
+    expect(screen.queryByTestId('ranking-row-11')).toBeNull();
+
+    pressSeeAll();
+    expect(await screen.findByTestId('ranking-row-11')).toBeTruthy();
+    expect(seeAll()).toBeNull();
+    expect(announced()).toEqual([t('ranking.allShown')]);
+
+    fireEvent.press(screen.getByRole('button', { name: 'Nenho' }));
+    expect(await screen.findByRole('button', { name: ME_NENHO })).toBeTruthy();
+    expect(seeAll()).toBeTruthy();
+    expect(screen.queryByTestId('ranking-row-11')).toBeNull();
+
+    // De volta ao Geral, o toque de antes não vale mais.
+    fireEvent.press(screen.getByRole('button', { name: 'Geral' }));
+    expect(await screen.findByRole('button', { name: ME_GLOBAL })).toBeTruthy();
+    expect(seeAll()).toBeTruthy();
+    expect(screen.getByTestId('ranking-row-10')).toBeTruthy();
+    expect(screen.queryByTestId('ranking-row-11')).toBeNull();
+  });
+
+  it('o fã depois do 10º (12º): o card abre o "Ver todos" e rola até a linha, sem buscar página', async () => {
+    renderRouter(appTree, { initialUrl: '/ranking' });
+
+    fireEvent.press(await screen.findByRole('button', { name: ME_GLOBAL }));
+
+    await waitFor(() => expect(scrolledTo()).toHaveLength(1));
+    expect(seeAll()).toBeNull();
+    expect(announced()).not.toContain(t('ranking.me.seeking'));
+    expect(globalPages()).toBe(1);
+  });
+
   it('"Semana" (fase 3): a linha da semana, "Líder da semana", sem setas e o card da semana', async () => {
     renderRouter(appTree, { initialUrl: '/ranking' });
     await screen.findByRole('button', { name: ME_GLOBAL });
@@ -439,6 +480,14 @@ describe('ranking (1f)', () => {
 
     expect(await screen.findByLabelText(ME_UNRANKED)).toBeTruthy();
     expect(screen.queryByRole('button', { name: ME_UNRANKED })).toBeNull();
+    // Sem posição, nada a compartilhar: o lugar do botão fica guardado, com o
+    // alvo dele (44), e o título não pula ao trocar de chip.
+    expect(screen.queryByTestId('ranking-share')).toBeNull();
+    expect(screen.getByTestId('ranking-share-slot')).toHaveStyle({ width: 44, height: 44 });
+
+    fireEvent.press(screen.getByRole('button', { name: 'Geral' }));
+    expect(await screen.findByTestId('ranking-share')).toBeTruthy();
+    expect(screen.queryByTestId('ranking-share-slot')).toBeNull();
   });
 
   it('artista que não existe cai no Geral', async () => {
@@ -604,11 +653,18 @@ describe('ranking (1f) do servidor (bloco 8)', () => {
 describe('ranking (1f) com a resposta do servidor', () => {
   const season = buildSeasonFixture(NOW);
 
-  it('rolando até o fim, as páginas chegam uma por vez, cada cursor pedido uma vez, e param no fim', async () => {
+  it('no top 10, rolar não pede nada; depois do "Ver todos", as páginas chegam uma por vez, cada cursor pedido uma vez, e param no fim', async () => {
     mockApi({ season, items: THIRTY_FOUR, pageSize: 10 });
     renderRouter(appTree, { initialUrl: '/ranking' });
     expect(await screen.findByLabelText('4º, Duda Reis, 9.600 pontos')).toBeTruthy();
 
+    // O fim do top 10 é o "Ver todos": nada vem sozinho.
+    act(() => scrollListTo(5_000));
+    expect(boardCalls()).toEqual([null]);
+
+    // A 1ª página acabou no 10º: o "Ver todos" já pede a seguinte.
+    pressSeeAll();
+    expect(await screen.findByLabelText('11º, Fã, 8.900 pontos')).toBeTruthy();
     act(() => scrollListTo(5_000));
 
     await waitFor(() => expect(globalPages()).toBe(4));
@@ -642,8 +698,8 @@ describe('ranking (1f) com a resposta do servidor', () => {
     renderRouter(appTree, { initialUrl: '/ranking' });
     const card = await screen.findByRole('button', { name: /^Você, 31º lugar/ });
 
-    // O fim da primeira página pediu a segunda, que ainda não chegou.
-    act(() => scrollListTo(400));
+    // O "Ver todos" pediu a segunda página, que ainda não chegou.
+    pressSeeAll();
     await waitFor(() => expect(boardCalls()).toEqual([null, '10']));
     fireEvent.press(card);
     await act(async () => release());
@@ -663,8 +719,10 @@ describe('ranking (1f) com a resposta do servidor', () => {
     });
     renderRouter(appTree, { initialUrl: '/ranking' });
     expect(await screen.findByLabelText('4º, Duda Reis, 9.600 pontos')).toBeTruthy();
-    act(() => scrollListTo(400));
-    await waitFor(() => expect(globalPages()).toBe(2));
+    pressSeeAll();
+    // A tela já desenhou a 2ª página (e não só o cache a tem).
+    expect(await screen.findByLabelText('11º, Fã, 8.900 pontos')).toBeTruthy();
+    expect(globalPages()).toBe(2);
 
     // O "Eu vou" da agenda invalidou o ranking: a busca de fundo começa pela primeira página.
     hold = new Promise<void>((resolve) => {
@@ -697,15 +755,21 @@ describe('ranking (1f) com a resposta do servidor', () => {
     renderRouter(appTree, { initialUrl: '/ranking' });
     expect(await screen.findByLabelText('4º, Duda Reis, 9.600 pontos')).toBeTruthy();
 
-    act(() => scrollListTo(400));
+    pressSeeAll();
     expect(await screen.findByLabelText(t('ranking.moreError'))).toBeTruthy();
-    await waitFor(() => expect(announced()).toEqual([t('ranking.moreError')]));
+    await waitFor(() =>
+      expect(announced()).toEqual([t('ranking.allShown'), t('ranking.moreError')]),
+    );
 
     failing = false;
     fireEvent.press(screen.getByRole('button', { name: t('common.retry') }));
     expect(await screen.findByLabelText('11º, Fã, 8.900 pontos')).toBeTruthy();
     await waitFor(() =>
-      expect(announced()).toEqual([t('ranking.moreError'), t('ranking.moreLoaded')]),
+      expect(announced()).toEqual([
+        t('ranking.allShown'),
+        t('ranking.moreError'),
+        t('ranking.moreLoaded'),
+      ]),
     );
     expect(screen.queryByLabelText(t('ranking.moreError'))).toBeNull();
   });
