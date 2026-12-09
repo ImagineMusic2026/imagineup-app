@@ -14859,7 +14859,7 @@ Trava: muda os dois fingerprints (46.3). Depois do merge, os EAS Updates da `mai
 
 Origem: o pedido do dono de 08/12/2026 para "trabalhar mais" a tela de Ranking (1f), que o fã acompanha muito, com uma referência do Dribbble (#DailyUI 019, Leaderboard). A proposta veio em 4 fases: 1, só visual, que cabe em EAS Update; 2, o nível embaixo do nome; 3, o ranking da semana ao lado do da temporada; 4, compartilhar a posição como imagem, que pede build nativa. O dono aprovou a fase 1 ("Sim, fase 1") e, no mesmo dia, as fases 2 e 3. A 4 ficou para depois. O lado do servidor das fases 2 e 3 está em 23.21; esta seção é o lado do app.
 
-Estado: construído em 08/12/2026 na branch `ranking-fase-1` do app, a partir da `main` `4412c48`; mesclado no mesmo dia (PR #132, `main` `cd9f93c`) e no ar desde 08/12/2026, com os índices, as 70 funções e o EAS Update (47.6). O top 10 com o "Ver todos" e o cabeçalho que não pula vieram depois, no PR #134 (`main` `b9fcad8`), no ar desde 09/12/2026 (47.7). Ouro, prata e bronze no pódio vieram no PR #135 (`main` `99d4d50`), no ar desde 09/12/2026 (47.8 e 47.9).
+Estado: construído em 08/12/2026 na branch `ranking-fase-1` do app, a partir da `main` `4412c48`; mesclado no mesmo dia (PR #132, `main` `cd9f93c`) e no ar desde 08/12/2026, com os índices, as 70 funções e o EAS Update (47.6). O top 10 com o "Ver todos" e o cabeçalho que não pula vieram depois, no PR #134 (`main` `b9fcad8`), no ar desde 09/12/2026 (47.7). Ouro, prata e bronze no pódio vieram no PR #135 (`main` `99d4d50`), no ar desde 09/12/2026 (47.8 e 47.9). A seta de quem subiu em verde foi decidida em 09/12/2026 (47.10).
 
 Trava (cumprida na ordem de 47.6): as fases 2 e 3 dependem do servidor novo (23.21). O app manda `period=week` só na Semana, e a `api` de hoje não conhece o parâmetro. Por isso o app só vai ao ar (EAS Update) depois dos índices e das funções (47.4).
 
@@ -14867,7 +14867,7 @@ Trava (cumprida na ordem de 47.6): as fases 2 e 3 dependem do servidor novo (23.
 
 1. **A coroa 3D no 1º do pódio** (`PodiumCrown`), a imagem que o dono mandou em 08/12/2026 no lugar do ícone lima (`assets/images/coroa-ranking-3d.png`, 176 × 129, 44 pt de largura na tela), apoiada na cabeça do avatar. Ela cai com a mola depois de o pódio subir, só com a imagem carregada (para não surgir no meio da queda); com reduzir movimento, já aparece no lugar. É decorativa: o rótulo da coluna já diz "1º lugar". Os avatares do pódio cresceram para caber a coroa: 72 no 1º (eram 62) e 58 no 2º e no 3º (eram 52).
 2. **Anel neutro no 2º e no 3º** (`AvatarRing` `neutral`, o `textMuted`, de 2), com o lima de 2,5 no 1º. Trocado em 09/12/2026 por ouro, prata e bronze, a exceção de cor decidida pelo dono (47.8).
-3. **A variação embaixo da posição**, e não mais pequena embaixo dos pontos: a divisa para cima ou para baixo e quantas posições ("▲12"), ou um traço quando não mudou. Sem verde e vermelho (esperam a mesma decisão de cor): subida em branco cheio, queda e traço apagados (.5). A coluna da posição tem 26 de largura em toda linha, até 3 dígitos. Na temporada encerrada, nada. O leitor ouve "subiu 3 posições" no rótulo da linha; o traço não entra.
+3. **A variação embaixo da posição**, e não mais pequena embaixo dos pontos: a divisa para cima ou para baixo e quantas posições ("▲12"), ou um traço quando não mudou. Sem verde e vermelho (esperam a mesma decisão de cor): subida em branco cheio, queda e traço apagados (.5). Trocado em 09/12/2026: a subida em verde, com a queda e o traço como estão (47.10). A coluna da posição tem 26 de largura em toda linha, até 3 dígitos. Na temporada encerrada, nada. O leitor ouve "subiu 3 posições" no rótulo da linha; o traço não entra.
 4. **A barra até a próxima meta no card "Você"** (`targetProgress`): os pontos sobre os pontos mais o que falta (`target.pointsLeft`), em branco sobre o trilho branco a .25. Só com posição, fora do pódio, com meta e com a temporada em andamento. O rótulo do card já diz quanto falta, e a barra não entra no leitor.
 5. **Compartilhar a posição**, um botão de vidro no título (`GlassIconButton` `share`), só com a temporada e uma posição no recorte. A mensagem: "Estou em 12º no ranking da Temporada de São João no ImagineUP. Vem disputar comigo!", "da central de Netto Brito" no recorte dela, "desta semana" na Semana e "Terminei em 12º..." na temporada encerrada, com o código de convite escrito no fim. O link é o do Convidar (`/?ref=`) no geral e o da central (`/artista/<id>?ref=`) no recorte dela: o app não tem App Links, o `https` abre sempre o site, e o site só manda para a Baixar os caminhos que conhece (`site/vercel.json`); um `/ranking` dava 404 lá (conferido em 08/12/2026). Com a folha voltando compartilhada e com o código, o link conta nos "links criados" do fã (`rankLinkId`), como o compartilhar da central. Sem o código (offline na primeira abertura), sai o link puro. Sem o que compartilhar (carregando, a Semana sem pontos, a central sem posição), o lugar do botão fica guardado, vazio, com o alvo dele (44 x 44): sem isso, a linha do título encolhia de 44 para 29 e a tela pulava ao trocar de período ou de chip (visto no Xiaomi do dono em 08/12/2026, com o update `01a25784`).
 6. **O nome da temporada sem repetir** (`seasonTitle`): o nome cadastrado já com a palavra ("Temporada de lançamento") fica como veio, com a inicial maiúscula. A 1f dizia "Temporada de Temporada de lançamento"; o painel não barra esse nome.
@@ -14916,7 +14916,7 @@ Trava (cumprida na ordem de 47.6): as fases 2 e 3 dependem do servidor novo (23.
 
 ### 47.5 Limites aceitos e pendências
 
-- As setas verde e vermelha esperam a decisão do dono sobre a exceção de cor. Ouro, prata e bronze no pódio foram decididos em 09/12/2026 (47.8) e estão no ar (47.9).
+- Ouro, prata e bronze no pódio foram decididos em 09/12/2026 (47.8) e estão no ar (47.9). A cor das setas foi decidida no mesmo dia: só a subida em verde (47.10).
 - A semana não tem seta (23.21, decisão 6) nem arquivo: a semana passada some na segunda.
 - O link do compartilhar abre o site, e não o ranking, até o app ter App Links.
 - A fase 4 (compartilhar como imagem) pede build nativa e não começou. As linhas coloridas do top 3 da referência ficaram de fora, por recomendação.
@@ -14988,3 +14988,16 @@ O PR #135 (47.8), com o ok do dono ("fiz o merge do #135, pode publicar"). Antes
    - na Temporada, com o dono em 2º, as cores lidas nos pixels do print em tamanho cheio batem com 47.8: o número e o anel do 1º em `#FFC61A`, com o brilho em ouro; o número do 2º em `#C9D1DB`; o número e o anel do 3º em `#D9925A`; o título do líder no ouro a .75;
    - na Semana, o dono em 1º com 4 pontos, com o anel rosa (47.8, item 5), e o 2º e o 3º vagos, com o número na cor do lugar.
 5. **Não conferido no aparelho:** o anel de prata, porque o dono está em 2º e leva o anel rosa (o anel de prata foi visto no emulador, antes do merge).
+
+### 47.10 A subida em verde (09/12/2026)
+
+Decisão do dono de 09/12/2026, entre três opções desenhadas lado a lado com as cores do app (como estava; verde e vermelho; e só a subida em verde), pela recomendada: **só a subida em verde**. É a terceira exceção à regra "lima só para pontos", depois do modo gestor do fã-clube (34.24) e do pódio (47.8), e vale só para as linhas do ranking.
+
+1. **A seta e o número de quem subiu em verde** (`colors.rankUp`, o esmeralda `#34D399` da paleta), nas linhas do 4º em diante (`RankChange`, em `ranking-row.tsx`). O esmeralda fica longe do lima dos pontos (`#D6FF3F`), que é amarelado.
+2. **A queda e o traço seguem apagados** (`textMuted`, .5), sem vermelho: quem caiu não leva bronca, e um vermelho ficaria perto do rosa da marca, que é ação, e sumiria na linha rosa do próprio fã. A seta para baixo e o número já dizem a queda.
+3. **O contraste:** o verde dá 10,2:1 sobre o fundo (`#0B0B10`) e 9,5:1 na linha rosa do próprio fã (o rosa a .1 sobre o fundo), acima do AA para o texto pequeno. A cor não é o único sinal: a divisa para cima ou para baixo fica, e o leitor de tela segue ouvindo "subiu 3 posições".
+4. **Nada mais muda:** o pódio, o card "Você", a Semana (sem seta) e a temporada encerrada (sem seta) ficam como estão.
+
+Visto no emulador Android do PC com a conta de teste do seed (a Camila, 12ª no Geral), em 09/12/2026: nos pixels do print, a subida em `#34D399` e a queda e o traço no branco a .5; a linha rosa da Camila com a subida em verde. O anel de prata do 2º, que o Xiaomi do dono não mostrou (47.9), saiu em `#C9D1DB`.
+
+Testes: no `ranking-cards.test.tsx`, a subida em `rankUp` e a queda em `textMuted`. Os 35 testes da suíte passaram em 09/12/2026, com o lint limpo e sem erro de tipo no código do app. Só o app: cabe em EAS Update.

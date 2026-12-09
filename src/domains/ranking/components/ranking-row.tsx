@@ -57,10 +57,10 @@ export interface RankingRowProps {
 /**
  * Variação desde o retrato de segunda-feira, embaixo da posição (fase 1 do
  * ranking, 08/12/2026; antes ficava embaixo dos pontos, pequena): divisa para
- * cima ou para baixo e quantas posições, ou um traço quando não mudou. A cor
- * muda com o sentido sem sair do branco (lima é só dos pontos, rosa é ação, e
- * verde e vermelho esperam a decisão do dono sobre cor): subida em branco
- * cheio, queda e traço apagados (.5). Na temporada encerrada, nada: o
+ * cima ou para baixo e quantas posições, ou um traço quando não mudou. Subida
+ * em verde (`rankUp`, decisão do dono de 09/12/2026, 47.10); queda e traço
+ * apagados (.5), sem vermelho, porque quem caiu não leva bronca e o vermelho
+ * ficaria perto do rosa da marca. Na temporada encerrada, nada: o
  * resultado congelado não tem seta. O leitor ouve "subiu 3 posições" no rótulo
  * da linha; o traço não entra nele, porque o 0 também é a semana sem retrato.
  */
@@ -74,7 +74,7 @@ function RankChange({ change, hidden }: { change: number; hidden: boolean }) {
     );
   }
   const up = change > 0;
-  const color = up ? colors.text : colors.textMuted;
+  const color = up ? colors.rankUp : colors.textMuted;
   return (
     <View style={[styles.change, styles.changeRow]}>
       <Icon

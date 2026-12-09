@@ -50,6 +50,11 @@ export const palette = {
   gold: '#FFC61A',
   silver: '#C9D1DB',
   bronze: '#D9925A',
+
+  // Subida no ranking (1f): o verde da seta de quem subiu, a exceção de cor
+  // aprovada pelo dono em 09/12/2026 (seção 47.10 da nota). Esmeralda, longe do
+  // lima dos pontos.
+  emerald: '#34D399',
 } as const;
 
 export const colors = {
@@ -72,6 +77,11 @@ export const colors = {
   podiumGold: palette.gold,
   podiumSilver: palette.silver,
   podiumBronze: palette.bronze,
+
+  // A seta e o número de quem subiu, nas linhas do ranking (1f): 10,2:1 sobre o
+  // fundo e 9,5:1 na linha rosa do próprio fã. A queda e o traço seguem apagados
+  // (`textMuted`): sem vermelho.
+  rankUp: palette.emerald,
 
   // Fundo branco (chip selecionado, botão branco da 1k) e o texto que vai nele.
   // Mesmos valores de `text` e `onPoints`, papéis diferentes.
