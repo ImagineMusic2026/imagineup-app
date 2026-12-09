@@ -300,8 +300,8 @@ describe('linha do ranking', () => {
       screen.getByLabelText('4º, Maria Clara Souza, Salvador, BA, 6.844 pontos, subiu 3 posições'),
     ).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
-    // A seta e o número moram dentro do elemento da linha. Subida em branco cheio.
-    expect(textColor(screen.getByText('3', hidden))).toBe(colors.text);
+    // A seta e o número moram dentro do elemento da linha. Subida em verde.
+    expect(textColor(screen.getByText('3', hidden))).toBe(colors.rankUp);
   });
 
   it('com onPress, a linha de outro fã é um botão só, com a dica, e os pontos ficam dentro, ocultos', () => {
@@ -397,7 +397,7 @@ describe('linha do ranking', () => {
     );
     expect(screen.getByLabelText('41º, Você, 2.980 pontos, caiu 2 posições')).toBeTruthy();
     expect(screen.getByText('Você', hidden)).toBeTruthy();
-    // Queda apagada, sem lima (pontos) nem rosa (ação).
+    // Queda apagada, sem vermelho, lima (pontos) nem rosa (ação).
     expect(textColor(screen.getByText('2', hidden))).toBe(colors.textMuted);
   });
 });
