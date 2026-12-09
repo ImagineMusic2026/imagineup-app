@@ -446,14 +446,23 @@
     },
     "share": {
       "label": "Compartilhar minha posição",
-      "hint": "Abre a folha de compartilhar com o seu link de convite",
+      "hint": "Abre a folha de compartilhar com o cartão da sua posição e o seu código de convite",
       "current": "Estou em {{position}}º no ranking {{where}} no ImagineUP. Vem disputar comigo!",
       "finished": "Terminei em {{position}}º no ranking {{where}} no ImagineUP.",
       "season": "da {{season}}",
       "central": "da central de {{artist}}",
       "week": "desta semana",
       "weekCentral": "desta semana da central de {{artist}}",
-      "code": "Use o meu código de convite: {{code}}"
+      "code": "Use o meu código de convite: {{code}}",
+      "image": {
+        "current": "Estou em",
+        "finished": "Terminei em",
+        "where": "no ranking {{where}}",
+        "points": "{{points}} pts",
+        "invite": "Vem disputar comigo!",
+        "codeLabel": "Meu código de convite",
+        "download": "Baixe o ImagineUP na App Store ou no Google Play"
+      }
     },
     "podium": {
       "leaderTitle": "Líder da temporada",

@@ -11,6 +11,26 @@ const EXPO_SLUG = 'imagineup';
 const EAS_PROJECT_ID = '6984e734-3efc-40bc-8b9b-4d65bffbe085';
 
 const BUNDLE_ID = 'br.com.imaginegroup.imagineup';
+
+/**
+ * O domínio dos links compartilhados (o `SHARE_LINK_BASE` de
+ * `src/domains/invites/consts.ts` e o `INVITE_LINK_BASE` da API). Desde a
+ * 0.1.3 (decisão do dono de 09/12/2026, só o vercel.app), os links de
+ * conteúdo dele abrem direto no app: App Links no Android e Universal Links
+ * no iPhone, com os arquivos `site/.well-known/assetlinks.json` e
+ * `site/.well-known/apple-app-site-association` do `imagineup-LP`. Outro
+ * domínio (a UP-46, ou a saída da Vercel) pede build nova.
+ */
+const LINK_HOST = 'imagineup-painel.vercel.app';
+
+/**
+ * Os caminhos que o app abre: os de conteúdo que ele compartilha (o ranking,
+ * a central, o post, a agenda e o fã-clube). A página inicial fica com o
+ * site, até o link do Convidar (`/?ref=`), que leva à Baixar. O Android não
+ * olha a busca (`?ref=`), só o caminho.
+ */
+const APP_LINK_PATHS = ['/ranking', '/artista/', '/post/', '/agenda', '/fa-clube/'];
+
 const BACKGROUND_COLOR = '#0B0B10';
 
 const getAppConfig = ({ config }: ConfigContext): ExpoConfig => ({
@@ -18,7 +38,7 @@ const getAppConfig = ({ config }: ConfigContext): ExpoConfig => ({
   name: 'ImagineUP',
   slug: EXPO_SLUG,
   owner: EXPO_OWNER,
-  version: '0.1.2',
+  version: '0.1.3',
   platforms: ['ios', 'android'],
   orientation: 'portrait',
   icon: './assets/images/icon.png',
@@ -50,6 +70,9 @@ const getAppConfig = ({ config }: ConfigContext): ExpoConfig => ({
     entitlements: {
       'com.apple.developer.devicecheck.appattest-environment': 'production',
     },
+    // Universal Links (0.1.3): a capacidade Associated Domains entra no App ID
+    // pela sincronização do eas build, no primeiro build iOS interativo.
+    associatedDomains: [`applinks:${LINK_HOST}`],
     infoPlist: {
       CFBundleDevelopmentRegion: 'pt-BR',
       ITSAppUsesNonExemptEncryption: false,
@@ -85,6 +108,20 @@ const getAppConfig = ({ config }: ConfigContext): ExpoConfig => ({
       'android.permission.READ_MEDIA_VIDEO',
       'android.permission.READ_CALENDAR',
       'android.permission.WRITE_CALENDAR',
+    ],
+    // App Links (0.1.3): o Android confere o `assetlinks.json` do site na
+    // instalação, com os certificados da Play; sem ele no ar, o link abre o site.
+    intentFilters: [
+      {
+        action: 'VIEW',
+        autoVerify: true,
+        data: APP_LINK_PATHS.map((pathPrefix) => ({
+          scheme: 'https',
+          host: LINK_HOST,
+          pathPrefix,
+        })),
+        category: ['BROWSABLE', 'DEFAULT'],
+      },
     ],
   },
   plugins: [
