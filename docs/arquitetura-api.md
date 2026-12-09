@@ -15014,4 +15014,8 @@ O PR #138 (47.10), com o ok do dono ("Sim, publique", depois do merge). Antes do
 
    A mensagem do update foi sem acento, como em 47.7.
 3. **Conferido no servidor de updates:** o `u.expo.dev` do projeto, pedido com os cabeçalhos do canal `production` e de cada runtime, já entrega o `01a25b6d` no Android e no iPhone. O fã recebe a subida em verde na segunda abertura a frio.
-4. **Não conferido no aparelho:** o Xiaomi do dono não estava no cabo na hora da publicação.
+4. **Conferido no Xiaomi do dono**, pelo cabo, de 15:45Z a 15:50Z, no app da Play (0.1.2, build 6). Na hora da publicação ele não estava no cabo:
+   - o rodapé dos Ajustes com "Versão 0.1.2, atualização de 9 dez (01a25b6d)", depois da segunda abertura a frio;
+   - no Geral da Temporada (os 16 fãs, com o "Ver todos") e nos chips Netto Brito, Juninho Moraes e Rock Salles, ninguém mudou de posição desde o retrato de segunda: o rótulo de cada linha, lido pela árvore de acessibilidade, não tem "subiu" nem "caiu";
+   - por isso, só traços nas linhas do 4º em diante, lidos nos pixels do print em tamanho cheio em (133, 133, 136), o branco a .5 sobre o fundo (11, 11, 16), como em 47.10, item 2.
+5. **Não conferido no aparelho:** o verde da subida, porque ninguém subiu desde o retrato de segunda. Ele foi visto no emulador, antes do merge (47.10), e aparece no aparelho quando um fã subir em relação ao retrato.
