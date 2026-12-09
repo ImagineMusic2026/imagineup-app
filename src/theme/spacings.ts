@@ -143,9 +143,9 @@ export const layout = {
     profile: { size: 104, initials: 34 },
   },
   // Espessura do anel do avatar: 2 no gradiente da 1b, no rosa do próprio fã
-  // e no neutro do 2º e do 3º do pódio, 2,5 no lima do 1º (1f), que fica com
-  // miolo de 67.
-  avatarRing: { brand: 2, points: 2.5, self: 2, neutral: 2 },
+  // e na prata e no bronze do 2º e do 3º do pódio, 2,5 no ouro do 1º (1f),
+  // que fica com miolo de 67.
+  avatarRing: { brand: 2, self: 2, gold: 2.5, silver: 2, bronze: 2 },
   // Quanto cada avatar da pilha (1l) entra sobre o anterior.
   avatarStackOverlap: 9,
 } as const;

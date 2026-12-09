@@ -96,22 +96,25 @@ describe('Avatar', () => {
     expect(faceStyle('CR').width).toBe(layout.avatar.xl.size - 2 * layout.avatarRing.brand);
   });
 
-  it('o anel do 1º do pódio é lima e o do próprio fã é rosa', () => {
+  it('o anel do 1º do pódio é de ouro e o do próprio fã é rosa', () => {
     const { rerender } = render(
-      <Avatar name="Thalita S." id="u-thalita" size="podiumFirst" ring="points" />,
+      <Avatar name="Thalita S." id="u-thalita" size="podiumFirst" ring="gold" />,
     );
-    expect(styleAbove('TS', 2).backgroundColor).toBe(colors.points);
-    // Anel lima de 2,5: miolo de 67 no avatar de 72 (1f, com a coroa).
+    expect(styleAbove('TS', 2).backgroundColor).toBe(colors.podiumGold);
+    // Anel de ouro de 2,5: miolo de 67 no avatar de 72 (1f, com a coroa).
     expect(faceStyle('TS').width).toBe(67);
 
     rerender(<Avatar name="Thalita S." id="u-thalita" size="podiumFirst" ring="self" />);
     expect(styleAbove('TS', 2).backgroundColor).toBe(colors.accent);
   });
 
-  it('o anel do 2º e do 3º do pódio é neutro, sem cor da marca', () => {
-    render(<Avatar name="Davi Lima" id="u-davi" size="podium" ring="neutral" />);
-    expect(styleAbove('DL', 2).backgroundColor).toBe(colors.textMuted);
-    expect(faceStyle('DL').width).toBe(layout.avatar.podium.size - 2 * layout.avatarRing.neutral);
+  it.each([
+    ['silver', colors.podiumSilver],
+    ['bronze', colors.podiumBronze],
+  ] as const)('o anel %s do 2º ou do 3º do pódio tem 2 de espessura', (ring, color) => {
+    render(<Avatar name="Davi Lima" id="u-davi" size="podium" ring={ring} />);
+    expect(styleAbove('DL', 2).backgroundColor).toBe(color);
+    expect(faceStyle('DL').width).toBe(layout.avatar.podium.size - 2 * layout.avatarRing[ring]);
   });
 
   it('o fundo passado por prop vence a paleta (card "Você" sobre rosa)', () => {

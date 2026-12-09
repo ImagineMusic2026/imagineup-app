@@ -169,6 +169,22 @@ describe('pódio', () => {
     expect(screen.queryByTestId('podium-1-crown', hidden)).toBeNull();
   });
 
+  it('ouro, prata e bronze no número de cada lugar, e os pontos dos três em lima', () => {
+    render(<Podium entries={PODIUM} self={SELF} leaderTitle={null} testID="podium" />);
+
+    expect(textColor(screen.getByText('1', hidden))).toBe(colors.podiumGold);
+    expect(textColor(screen.getByText('2', hidden))).toBe(colors.podiumSilver);
+    expect(textColor(screen.getByText('3', hidden))).toBe(colors.podiumBronze);
+    for (const points of ['9.140', '7.902', '7.318']) {
+      expect(textColor(screen.getByText(points, hidden))).toBe(colors.points);
+    }
+    // Os três degraus escuros: nenhum fica com o lima por trás.
+    for (const place of [1, 2, 3]) {
+      const step = StyleSheet.flatten(screen.getByTestId(`podium-${place}-step`).props.style);
+      expect(step.backgroundColor).toBe(colors.surface);
+    }
+  });
+
   it('os degraus fazem escada pelo conteúdo: 132 / 115 / 101 na fonte padrão, com o nível', () => {
     expect(podiumStepHeights(1)).toEqual({ 1: 132, 2: 115, 3: 101 });
     // Sem o nível (a API de antes da fase 2), os degraus de antes.
