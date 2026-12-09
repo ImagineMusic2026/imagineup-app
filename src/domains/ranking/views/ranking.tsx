@@ -50,6 +50,7 @@ import { PERIOD_SWITCH_SLACK, RankingPeriodSwitch } from '../components/ranking-
 import { RankingRow } from '../components/ranking-row';
 import { RankingScopeChips } from '../components/ranking-scope-chips';
 import { RankingSkeleton } from '../components/ranking-skeleton';
+import { RankShareCapture } from '../components/rank-share-card';
 import { SeasonLine } from '../components/season-line';
 import { useRankingRefresh } from '../hooks/use-ranking-refresh';
 import { useRankingScope } from '../hooks/use-ranking-scope';
@@ -210,7 +211,7 @@ export function RankingScreen() {
   const board = useLeaderboardInfiniteQuery(scope, period);
   const myRank = useMyRankQuery(scope, period);
   const { refreshing, refresh } = useRankingRefresh(scope, period);
-  const shareMyRank = useShareRank();
+  const { shareMyRank, capture } = useShareRank();
   const listRef = useRef<FlashListRef<LeaderboardEntry>>(null);
   // A linha (ou a coluna do pódio) do próprio fã, para o foco do leitor de tela.
   const meNode = useRef<View | null>(null);
@@ -270,8 +271,9 @@ export function RankingScreen() {
   // Rola até a linha do fã só até a posição 200; abaixo, o card só informa.
   const canSeekMe = myPosition !== null && myPosition <= RANK_SEEK_MAX;
 
-  // Compartilhar a posição: só com a temporada e uma posição no recorte (sem
-  // pontos, ou fora dos membros da central, não há o que contar).
+  // Compartilhar a posição (o cartão da fase 4): só com a temporada e uma
+  // posição no recorte (sem pontos, ou fora dos membros da central, não há o
+  // que contar).
   const shownSeason = season.data ?? null;
   const artistName =
     scope.kind === 'artist'
@@ -281,12 +283,16 @@ export function RankingScreen() {
     shownSeason && myPosition !== null
       ? () =>
           shareMyRank({
-            position: myPosition,
-            scope,
-            period,
-            artistName,
-            seasonName: shownSeason.name,
-            seasonOver,
+            share: {
+              position: myPosition,
+              scope,
+              period,
+              artistName,
+              seasonName: shownSeason.name,
+              seasonOver,
+            },
+            points: myRank.data?.points ?? 0,
+            person: self,
           })
       : undefined;
 
@@ -660,6 +666,7 @@ export function RankingScreen() {
           style={[styles.card, { bottom: bottomInset }]}
         />
       ) : null}
+      {capture ? <RankShareCapture {...capture} /> : null}
     </Screen>
   );
 }

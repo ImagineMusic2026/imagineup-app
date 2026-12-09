@@ -45,6 +45,11 @@ export interface AvatarProps {
   ring?: AvatarRing;
   /** Fundo sem foto fora da paleta, como o do card "Você" sobre rosa (1f). */
   fallbackColor?: string;
+  /**
+   * Para fotografar o avatar (o cartão do compartilhar do ranking, fase 4): a
+   * foto entra sem fade, e isto avisa quando ela carrega ou falha.
+   */
+  onPhotoSettled?: () => void;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -85,6 +90,7 @@ export function Avatar({
   size = 'md',
   ring = 'none',
   fallbackColor,
+  onPhotoSettled,
   style,
 }: AvatarProps) {
   const fade = useImageFade();
@@ -127,7 +133,9 @@ export function Avatar({
           source={{ uri: photo }}
           recyclingKey={photo}
           contentFit="cover"
-          transition={fade}
+          transition={onPhotoSettled ? null : fade}
+          onLoad={onPhotoSettled}
+          onError={onPhotoSettled}
           accessible={false}
           style={StyleSheet.absoluteFill}
         />

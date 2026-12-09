@@ -61,10 +61,12 @@ describe('mensagem de compartilhar a posição', () => {
 });
 
 describe('link do ranking', () => {
-  it('usa os caminhos que o site manda para a Baixar: o do Convidar e o da central', () => {
-    // site/vercel.json: "/?ref=" e "/artista/(.*)"; "/ranking" daria 404.
-    expect(rankPath({ kind: 'global' })).toBe('/');
-    expect(rankPath({ kind: 'artist', artistId: 'netto brito' })).toBe('/artista/netto%20brito');
+  it('leva ao ranking, com o chip da central no recorte dela (0.1.3)', () => {
+    // O app abre /ranking pelos App Links; sem o app, o site/vercel.json manda à Baixar.
+    expect(rankPath({ kind: 'global' })).toBe('/ranking');
+    expect(rankPath({ kind: 'artist', artistId: 'netto brito' })).toBe(
+      '/ranking?artista=netto%20brito',
+    );
   });
 
   it('conta nos links criados como o Convidar ou como a central', () => {
@@ -80,7 +82,7 @@ describe('link do ranking', () => {
       await expect(shareRank(CENTRAL, 'CAMILA12', 'https://exemplo.app')).resolves.toBe(true);
       expect(spy).toHaveBeenCalledWith({
         message:
-          'Estou em 5º no ranking da central de Netto Brito no ImagineUP. Vem disputar comigo! Use o meu código de convite: CAMILA12\nhttps://exemplo.app/artista/nettobrito?ref=CAMILA12',
+          'Estou em 5º no ranking da central de Netto Brito no ImagineUP. Vem disputar comigo! Use o meu código de convite: CAMILA12\nhttps://exemplo.app/ranking?artista=nettobrito&ref=CAMILA12',
       });
     } finally {
       Object.defineProperty(Platform, 'OS', { value: original, configurable: true });
