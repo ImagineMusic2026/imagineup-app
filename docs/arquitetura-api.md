@@ -14866,7 +14866,7 @@ Trava (cumprida na ordem de 47.6): as fases 2 e 3 dependem do servidor novo (23.
 ### 47.1 Decisões
 
 1. **A coroa 3D no 1º do pódio** (`PodiumCrown`), a imagem que o dono mandou em 08/12/2026 no lugar do ícone lima (`assets/images/coroa-ranking-3d.png`, 176 × 129, 44 pt de largura na tela), apoiada na cabeça do avatar. Ela cai com a mola depois de o pódio subir, só com a imagem carregada (para não surgir no meio da queda); com reduzir movimento, já aparece no lugar. É decorativa: o rótulo da coluna já diz "1º lugar". Os avatares do pódio cresceram para caber a coroa: 72 no 1º (eram 62) e 58 no 2º e no 3º (eram 52).
-2. **Anel neutro no 2º e no 3º** (`AvatarRing` `neutral`, o `textMuted`, de 2). O 1º continua com o lima de 2,5. Ouro, prata e bronze esperam a decisão do dono sobre a exceção de cor (lima só para pontos).
+2. **Anel neutro no 2º e no 3º** (`AvatarRing` `neutral`, o `textMuted`, de 2), com o lima de 2,5 no 1º. Trocado em 09/12/2026 por ouro, prata e bronze, a exceção de cor decidida pelo dono (47.8).
 3. **A variação embaixo da posição**, e não mais pequena embaixo dos pontos: a divisa para cima ou para baixo e quantas posições ("▲12"), ou um traço quando não mudou. Sem verde e vermelho (esperam a mesma decisão de cor): subida em branco cheio, queda e traço apagados (.5). A coluna da posição tem 26 de largura em toda linha, até 3 dígitos. Na temporada encerrada, nada. O leitor ouve "subiu 3 posições" no rótulo da linha; o traço não entra.
 4. **A barra até a próxima meta no card "Você"** (`targetProgress`): os pontos sobre os pontos mais o que falta (`target.pointsLeft`), em branco sobre o trilho branco a .25. Só com posição, fora do pódio, com meta e com a temporada em andamento. O rótulo do card já diz quanto falta, e a barra não entra no leitor.
 5. **Compartilhar a posição**, um botão de vidro no título (`GlassIconButton` `share`), só com a temporada e uma posição no recorte. A mensagem: "Estou em 12º no ranking da Temporada de São João no ImagineUP. Vem disputar comigo!", "da central de Netto Brito" no recorte dela, "desta semana" na Semana e "Terminei em 12º..." na temporada encerrada, com o código de convite escrito no fim. O link é o do Convidar (`/?ref=`) no geral e o da central (`/artista/<id>?ref=`) no recorte dela: o app não tem App Links, o `https` abre sempre o site, e o site só manda para a Baixar os caminhos que conhece (`site/vercel.json`); um `/ranking` dava 404 lá (conferido em 08/12/2026). Com a folha voltando compartilhada e com o código, o link conta nos "links criados" do fã (`rankLinkId`), como o compartilhar da central. Sem o código (offline na primeira abertura), sai o link puro. Sem o que compartilhar (carregando, a Semana sem pontos, a central sem posição), o lugar do botão fica guardado, vazio, com o alvo dele (44 x 44): sem isso, a linha do título encolhia de 44 para 29 e a tela pulava ao trocar de período ou de chip (visto no Xiaomi do dono em 08/12/2026, com o update `01a25784`).
@@ -14889,7 +14889,8 @@ Trava (cumprida na ordem de 47.6): as fases 2 e 3 dependem do servidor novo (23.
 | A linha da temporada e a da semana            | `src/domains/ranking/components/season-line.tsx` (`seasonTitle`, `describeWeek` em `describe-rank.ts`)      |
 | A mensagem e o link do compartilhar           | `src/domains/ranking/share-rank.ts` e `hooks/use-share-rank.ts`                                             |
 | O `period` nos pedidos e no cache             | `src/domains/ranking/api.ts`, `queries.ts` e `hooks/use-ranking-refresh.ts`                                 |
-| O anel neutro e os tamanhos do pódio          | `src/components/avatar/index.tsx` e `src/theme/spacings.ts`                                                 |
+| Os anéis do pódio e os tamanhos               | `src/components/avatar/index.tsx` e `src/theme/spacings.ts`                                                 |
+| Ouro, prata e bronze (47.8)                   | `src/theme/colors.ts` (`podiumGold`, `podiumSilver` e `podiumBronze`) e `src/theme/shadow.ts` (`glowGold`)  |
 | Os textos                                     | `ranking.period`, `ranking.week`, `ranking.share`, `ranking.level` e os `*Week` no `translations.json`      |
 
 - O `period` entra na chave das consultas: a temporada e a semana ficam em caches separados. Depois de uma ação que rende pontos, o `refreshRanking` corta as duas à 1ª página e invalida as duas, como já fazia com os recortes.
@@ -14915,7 +14916,7 @@ Trava (cumprida na ordem de 47.6): as fases 2 e 3 dependem do servidor novo (23.
 
 ### 47.5 Limites aceitos e pendências
 
-- Ouro, prata e bronze no pódio e as setas verde e vermelha esperam a decisão do dono sobre a exceção de cor.
+- As setas verde e vermelha esperam a decisão do dono sobre a exceção de cor. Ouro, prata e bronze no pódio foram decididos em 09/12/2026 (47.8).
 - A semana não tem seta (23.21, decisão 6) nem arquivo: a semana passada some na segunda.
 - O link do compartilhar abre o site, e não o ranking, até o app ter App Links.
 - A fase 4 (compartilhar como imagem) pede build nativa e não começou. As linhas coloridas do top 3 da referência ficaram de fora, por recomendação.
@@ -14956,3 +14957,16 @@ O PR #134 (47.1, decisões 5 e 10), com o ok do dono ("fiz o merge, pode publica
    - a lista até o 10º com o "Ver todos" no fim, e o 11º em diante depois do toque;
    - na Semana, o compartilhar some e o título, a chave Temporada/Semana e os chips ficam no mesmo lugar (as mesmas posições na tela).
 4. **Não conferido no aparelho:** o toque no card "Você" fora do top 10, porque o dono está no pódio (visto no emulador, com o fã em 12º).
+
+### 47.8 Ouro, prata e bronze no pódio (09/12/2026)
+
+Decisão do dono de 09/12/2026, entre três opções desenhadas lado a lado com as cores do app (como estava, com o lima no 1º; ouro, prata e bronze; e só o 1º em ouro), pela recomendada: **ouro, prata e bronze**. É a segunda exceção à regra "lima só para pontos", depois do modo gestor do fã-clube (34.24), e vale só para o pódio.
+
+1. **Onde entra a cor do lugar:** no anel do avatar (`AvatarRing` `gold`, de 2,5, no 1º; `silver` e `bronze`, de 2, no 2º e no 3º) e no número do lugar. O brilho por trás do anel do 1º passa do lima para o ouro (`shadows.glowGold`), e o título do líder ("Líder da temporada") fica em ouro a .75. Os anéis `points` e `neutral` saíram: só o pódio os usava.
+2. **Os pontos dos três em lima**, a cor dos pontos (antes, só os do 1º; os do 2º e do 3º eram cinza). Com isso, o lima do pódio volta a ser só dos pontos.
+3. **Os três degraus escuros** (`surface`, borda `track`): o degrau do 1º perdeu o fundo e a borda em lima. A altura e a escada não mudam.
+4. **Os tons:** o ouro `#FFC61A`, tirado da coroa 3D, para os dois combinarem; a prata `#C9D1DB`; o bronze `#D9925A`. Sobre o degrau (`#14141B`), o contraste é de 11,65:1 no ouro, 11,89:1 na prata, 7,17:1 no bronze e 6,97:1 no título em ouro a .75, todos acima do AA.
+5. **O próprio fã no pódio continua com o anel rosa** (`self`), com o número na cor do lugar. O lugar vago também leva o número na cor do lugar.
+6. **Fora do pódio, nada muda:** as linhas do 4º em diante e o card "Você" não ganham cor de lugar, e a coroa é a mesma.
+
+Testes: no `avatar.test.tsx`, os anéis de ouro (miolo de 67 no avatar de 72), prata e bronze; no `ranking-cards.test.tsx`, a cor do número de cada lugar, os pontos dos três em lima e os três degraus escuros. Os 160 testes das 8 suítes do Ranking e do avatar passaram em 09/12/2026, com o lint limpo e sem erro de tipo no código do app. Só o app: cabe em EAS Update.

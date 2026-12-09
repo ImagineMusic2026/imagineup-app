@@ -44,6 +44,12 @@ export const palette = {
   // Ponta do degradê do ícone de iniciais do modo gestor do fã-clube (o rosa
   // para este roxo, o do Claude Design aprovado em 26/10/2026).
   electric: '#7A2BFF',
+
+  // Pódio do ranking (1f): ouro, prata e bronze, a exceção de cor aprovada
+  // pelo dono em 09/12/2026 (seção 47.8 da nota). O ouro é o da coroa 3D.
+  gold: '#FFC61A',
+  silver: '#C9D1DB',
+  bronze: '#D9925A',
 } as const;
 
 export const colors = {
@@ -60,6 +66,12 @@ export const colors = {
   onPoints: palette.ink,
 
   events: palette.cyan,
+
+  // Anel e número do 1º, do 2º e do 3º do pódio, e o título do líder (1f).
+  // Só no pódio: fora dele, os lugares não têm cor própria.
+  podiumGold: palette.gold,
+  podiumSilver: palette.silver,
+  podiumBronze: palette.bronze,
 
   // Fundo branco (chip selecionado, botão branco da 1k) e o texto que vai nele.
   // Mesmos valores de `text` e `onPoints`, papéis diferentes.

@@ -229,7 +229,7 @@ docs/                     # a nota do servidor (arquitetura-api.md, LF e sem o p
 ## Estilo
 
 - `StyleSheet.create` no fim do arquivo, com tokens de `@/theme`. Nada de cor, fonte ou espaçamento solto no componente.
-- Regra de cor do protótipo: fundo escuro, **rosa para ação, lima só para pontos**. Ciano é a cor de shows e agenda. A exceção aprovada pelo dono em 26/10/2026 é o modo gestor do fã-clube (34.24), que copia o Claude Design: o selo "Gestor" e os números grandes dos cards em lima.
+- Regra de cor do protótipo: fundo escuro, **rosa para ação, lima só para pontos**. Ciano é a cor de shows e agenda. As exceções aprovadas pelo dono são duas: o modo gestor do fã-clube (26/10/2026, 34.24), que copia o Claude Design, com o selo "Gestor" e os números grandes dos cards em lima; e o pódio do ranking (09/12/2026, 47.8), com ouro, prata e bronze no anel e no número do 1º, do 2º e do 3º (`colors.podiumGold`, `podiumSilver` e `podiumBronze`, só no pódio) e os pontos dos três em lima.
 - Tons por opacidade com `withAlpha(cor, alpha)` de `@/utils/color`.
 - Brilho colorido com `boxShadow` (tokens em `shadows`); `elevation` não tinge.
 - Cada peso da fonte é uma família (`Sora_800ExtraBold`, `Manrope_600SemiBold`...). Nunca `fontWeight` com elas. O texto sai pelo `<Text variant>`.

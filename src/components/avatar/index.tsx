@@ -22,17 +22,17 @@ import { initialsOf } from '@/utils/text';
 
 /**
  * - `brand`: gradiente rosa para lima (header da 1b);
- * - `points`: lima sólido (1º do pódio);
  * - `self`: rosa, o próprio fã no pódio;
- * - `neutral`: branco apagado (2º e 3º do pódio), sem cor da marca: ouro,
- *   prata e bronze esperam a decisão do dono sobre a exceção de cor.
+ * - `gold`, `silver` e `bronze`: o 1º, o 2º e o 3º do pódio (1f), a exceção
+ *   de cor aprovada pelo dono em 09/12/2026.
  */
-export type AvatarRing = 'none' | 'brand' | 'points' | 'self' | 'neutral';
+export type AvatarRing = 'none' | 'brand' | 'self' | 'gold' | 'silver' | 'bronze';
 
 const RING_COLORS = {
-  points: colors.points,
   self: colors.accent,
-  neutral: colors.textMuted,
+  gold: colors.podiumGold,
+  silver: colors.podiumSilver,
+  bronze: colors.podiumBronze,
 } as const;
 
 export interface AvatarProps {

@@ -14,6 +14,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 
+import type { AvatarRing } from '@/components/avatar';
 import { PressableScale } from '@/components/pressable-scale';
 import { maxFontScaleOf, Text } from '@/components/text';
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
@@ -26,7 +27,6 @@ import {
   radii,
   shadows,
   spacing,
-  tints,
   typography,
   type TypographyVariant,
 } from '@/theme';
@@ -47,6 +47,21 @@ type Place = PodiumPlace;
 
 const PLACES: readonly Place[] = [1, 2, 3];
 
+/**
+ * Ouro, prata e bronze no anel e no número de cada lugar (a exceção de cor
+ * aprovada pelo dono em 09/12/2026, 47.8 da nota). Os pontos dos três ficam em
+ * lima, a cor dos pontos, e os degraus, escuros.
+ */
+const PLACE_RING = { 1: 'gold', 2: 'silver', 3: 'bronze' } as const satisfies Record<
+  Place,
+  AvatarRing
+>;
+const PLACE_COLOR: Record<Place, string> = {
+  1: colors.podiumGold,
+  2: colors.podiumSilver,
+  3: colors.podiumBronze,
+};
+
 // Colunas de 111,5 / 124,9 / 111,5 em 366 no protótipo: o 1º é 12% mais largo.
 export const COLUMN_FLEX: Record<Place, number> = { 1: 1.12, 2: 1, 3: 1 };
 const TOTAL_FLEX = COLUMN_FLEX[1] + COLUMN_FLEX[2] + COLUMN_FLEX[3];
@@ -59,7 +74,7 @@ const STEP_CHROME = borderWidths.default * 2 + spacing.md + spacing.cardPadding;
  * do 3º, e o 3º quase alcançava o 2º.
  */
 const STAIR_GAP = { second: 14, first: 16 } as const;
-// Título do 1º em lima a .75, como no protótipo (contraste de sobra sobre o degrau).
+// Título do 1º em ouro a .75 (6,97:1 sobre o degrau), na opacidade do protótipo.
 const TITLE_ALPHA = 0.75;
 
 // Diferença de medida que não muda o degrau (arredondamento do Android).
@@ -214,13 +229,13 @@ function PodiumColumn({
     <>
       <View style={[styles.avatarSlot, first && styles.avatarSlotFirst]}>
         {entry ? (
-          // O 1º ganha o brilho lima por trás do anel; os outros, só o anel.
+          // O 1º ganha o brilho de ouro por trás do anel; os outros, só o anel.
           <View style={first ? styles.leaderGlow : undefined}>
             <EntryAvatar
               entry={entry}
               self={self}
               size={avatarSize}
-              ring={entry.isMe ? 'self' : first ? 'points' : 'neutral'}
+              ring={entry.isMe ? 'self' : PLACE_RING[place]}
             />
           </View>
         ) : (
@@ -234,18 +249,14 @@ function PodiumColumn({
       </View>
       <View
         testID={testID ? `${testID}-step` : undefined}
-        style={[
-          styles.step,
-          first ? styles.stepFirst : styles.stepOther,
-          { minHeight: stepHeight },
-        ]}
+        style={[styles.step, { minHeight: stepHeight }]}
       >
         <View
           onLayout={(event) => onContentHeight(place, event.nativeEvent.layout.height)}
           testID={testID ? `${testID}-content` : undefined}
           style={styles.stepContent}
         >
-          <Text variant={text.number} color={first ? colors.points : colors.textSubtle} tabular>
+          <Text variant={text.number} color={PLACE_COLOR[place]} tabular>
             {place}
           </Text>
           {entry ? (
@@ -270,7 +281,7 @@ function PodiumColumn({
               ) : null}
               <Text
                 variant={text.points}
-                color={first ? colors.points : colors.textTertiary}
+                color={colors.points}
                 tabular
                 style={first ? styles.pointsFirst : styles.points}
               >
@@ -279,7 +290,7 @@ function PodiumColumn({
               {first ? (
                 <Text
                   variant={FIRST_TEXT.title}
-                  color={withAlpha(colors.points, TITLE_ALPHA)}
+                  color={withAlpha(colors.podiumGold, TITLE_ALPHA)}
                   numberOfLines={largeText ? 3 : 2}
                   style={[styles.centered, styles.title]}
                 >
@@ -321,8 +332,8 @@ function vacantSize(size: number): ViewStyle {
 }
 
 /**
- * Pódio do ranking (1f): o 1º no meio, mais alto e em lima, o 2º à esquerda
- * e o 3º à direita, todos com o primeiro nome e a inicial do último. Os
+ * Pódio do ranking (1f): o 1º no meio, mais alto e em ouro, o 2º à esquerda,
+ * em prata, e o 3º à direita, em bronze, todos com o primeiro nome e a inicial do último. Os
  * degraus sobem da base ao aparecer (parados com reduzir movimento).
  *
  * A escada sai do conteúdo medido de cada degrau, com a conta da fonte do
@@ -412,7 +423,7 @@ const styles = StyleSheet.create({
   },
   leaderGlow: {
     borderRadius: layout.avatar.podiumFirst.size / 2,
-    ...shadows.glowPoints,
+    ...shadows.glowGold,
   },
   vacant: {
     alignItems: 'center',
@@ -429,19 +440,13 @@ const styles = StyleSheet.create({
     borderWidth: borderWidths.default,
     borderTopLeftRadius: radii.sm,
     borderTopRightRadius: radii.sm,
+    // Os três degraus escuros: a cor de cada lugar fica no anel e no número.
+    backgroundColor: colors.surface,
+    borderColor: colors.track,
   },
   stepContent: {
     alignSelf: 'stretch',
     alignItems: 'center',
-  },
-  // O protótipo usa lima a .12 / .45; as tintas `soft` (.14 / .4) são as mais próximas.
-  stepFirst: {
-    backgroundColor: withAlpha(colors.points, tints.soft.fill),
-    borderColor: withAlpha(colors.points, tints.soft.border),
-  },
-  stepOther: {
-    backgroundColor: colors.surface,
-    borderColor: colors.track,
   },
   centered: {
     alignSelf: 'stretch',
