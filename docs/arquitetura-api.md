@@ -14983,4 +14983,8 @@ O PR #135 (47.8), com o ok do dono ("fiz o merge do #135, pode publicar"). Antes
 
    A mensagem do update foi sem acento, como em 47.7.
 3. **Conferido no servidor de updates:** o `u.expo.dev` do projeto, pedido com os cabeçalhos do canal `production` e de cada runtime, já entrega o `01a25939` no Android e no iPhone. O fã recebe o pódio novo na segunda abertura a frio.
-4. **Não conferido no aparelho:** o Xiaomi do dono não estava no cabo na hora da publicação. Falta ver o rodapé com o `01a25939` e o pódio no app da Play.
+4. **Conferido no Xiaomi do dono**, pelo cabo, de 09:18Z a 09:20Z, no app da Play (0.1.2, build 6). Na hora da publicação ele não estava no cabo:
+   - o rodapé dos Ajustes com "Versão 0.1.2, atualização de 9 dez (01a25939)", depois da segunda abertura a frio;
+   - na Temporada, com o dono em 2º, as cores lidas nos pixels do print em tamanho cheio batem com 47.8: o número e o anel do 1º em `#FFC61A`, com o brilho em ouro; o número do 2º em `#C9D1DB`; o número e o anel do 3º em `#D9925A`; o título do líder no ouro a .75;
+   - na Semana, o dono em 1º com 4 pontos, com o anel rosa (47.8, item 5), e o 2º e o 3º vagos, com o número na cor do lugar.
+5. **Não conferido no aparelho:** o anel de prata, porque o dono está em 2º e leva o anel rosa (o anel de prata foi visto no emulador, antes do merge).
