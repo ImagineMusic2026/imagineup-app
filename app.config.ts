@@ -84,6 +84,11 @@ const getAppConfig = ({ config }: ConfigContext): ExpoConfig => ({
       // Apple a poria como true, e essa interface passaria ao idioma do aparelho
       // num iPhone fora do pt-BR. Vale para o app inteiro, e não só para a Apple.
       CFBundleAllowMixedLocalizations: false,
+      // O cartão da posição (47.12 da nota) vai à folha do sistema como
+      // imagem, e a folha oferece "Salvar imagem". Sem esta chave, o iOS fecha
+      // o app nesse toque. Só pede acesso para gravar, e só quando o fã toca.
+      NSPhotoLibraryAddUsageDescription:
+        'O ImagineUP salva na sua galeria as imagens que você escolhe guardar, como o cartão da sua posição no ranking.',
     },
   },
   android: {
