@@ -14859,7 +14859,7 @@ Trava: muda os dois fingerprints (46.3). Depois do merge, os EAS Updates da `mai
 
 Origem: o pedido do dono de 08/12/2026 para "trabalhar mais" a tela de Ranking (1f), que o fã acompanha muito, com uma referência do Dribbble (#DailyUI 019, Leaderboard). A proposta veio em 4 fases: 1, só visual, que cabe em EAS Update; 2, o nível embaixo do nome; 3, o ranking da semana ao lado do da temporada; 4, compartilhar a posição como imagem, que pede build nativa. O dono aprovou a fase 1 ("Sim, fase 1") e, no mesmo dia, as fases 2 e 3. A 4 ficou para depois. O lado do servidor das fases 2 e 3 está em 23.21; esta seção é o lado do app.
 
-Estado: construído em 08/12/2026 na branch `ranking-fase-1` do app, a partir da `main` `4412c48`; mesclado no mesmo dia (PR #132, `main` `cd9f93c`) e no ar desde 08/12/2026, com os índices, as 70 funções e o EAS Update (47.6). O top 10 com o "Ver todos" e o cabeçalho que não pula vieram depois, no PR #134 (`main` `b9fcad8`), no ar desde 09/12/2026 (47.7). Ouro, prata e bronze no pódio vieram no PR #135 (`main` `99d4d50`), no ar desde 09/12/2026 (47.8 e 47.9). A seta de quem subiu em verde veio no PR #138 (`main` `e0f0796`), no ar desde 09/12/2026 (47.10 e 47.11). A fase 4, o cartão da posição como imagem, e os App Links estão na branch `versao-0-1-3`, para a versão 0.1.3 (47.12).
+Estado: construído em 08/12/2026 na branch `ranking-fase-1` do app, a partir da `main` `4412c48`; mesclado no mesmo dia (PR #132, `main` `cd9f93c`) e no ar desde 08/12/2026, com os índices, as 70 funções e o EAS Update (47.6). O top 10 com o "Ver todos" e o cabeçalho que não pula vieram depois, no PR #134 (`main` `b9fcad8`), no ar desde 09/12/2026 (47.7). Ouro, prata e bronze no pódio vieram no PR #135 (`main` `99d4d50`), no ar desde 09/12/2026 (47.8 e 47.9). A seta de quem subiu em verde veio no PR #138 (`main` `e0f0796`), no ar desde 09/12/2026 (47.10 e 47.11). A fase 4, o cartão da posição como imagem, e os App Links estão na branch `versao-0-1-3`, para a versão 0.1.3 (47.12); o lado do site (PR #17 do `imagineup-LP`) está no ar desde 09/12/2026.
 
 Trava (cumprida na ordem de 47.6): as fases 2 e 3 dependem do servidor novo (23.21). O app manda `period=week` só na Semana, e a `api` de hoje não conhece o parâmetro. Por isso o app só vai ao ar (EAS Update) depois dos índices e das funções (47.4).
 
@@ -15048,8 +15048,8 @@ Pedido do dono de 09/12/2026 ("vamos para a fase 4 do ranking"). Das quatro perg
 Os App Links, no app e no site:
 
 - **App:** `ios.associatedDomains` com `applinks:imagineup-painel.vercel.app`, e um `intentFilters` do Android com `autoVerify`, o `https`, o host e os cinco prefixos. O caminho chega ao Expo Router como `/ranking?ref=...`, e o `+native-intent` (20.11) já leva o `?ref=` ao convite pendente antes de abrir a tela.
-- **Site** (`imagineup-LP`, PR #17, branch `app-links-ranking`): `site/.well-known/assetlinks.json`, com o pacote e só a impressão SHA-256 da assinatura da Play (`53:F6:71:68:...:C8:5A`, a do Play App Signing; não a chave de upload nem as duas "Chave clássica" do Firebase); `site/.well-known/apple-app-site-association`, com o `7ZZK67PB7L.br.com.imaginegroup.imagineup` e os mesmos caminhos; o `Content-Type: application/json` do arquivo da Apple no `vercel.json` (o `trailingSlash` não redireciona o `/.well-known`); o `/ranking/(.*)` para `/baixar/?abrir=ranking`; e o `ranking` entre as páginas do "Abrir no app" da Baixar.
-- **A ordem:** o site no ar antes de a 0.1.3 chegar às lojas. O Android 12 ou mais novo verifica o `assetlinks.json` na instalação: sem ele, o link abre o navegador até a próxima verificação. O iOS baixa o arquivo da Apple pela CDN dela, que pode levar horas para ver a mudança.
+- **Site** (`imagineup-LP`, PR #17, branch `app-links-ranking`): `site/.well-known/assetlinks.json`, com o pacote e só a impressão SHA-256 da assinatura da Play (`53:F6:71:68:...:C8:5A`, a do Play App Signing; não a chave de upload nem as duas "Chave clássica" do Firebase); `site/.well-known/apple-app-site-association`, com o `7ZZK67PB7L.br.com.imaginegroup.imagineup` e os mesmos caminhos; um `Content-Type: application/json` para o arquivo da Apple no `vercel.json`, que a Vercel não aplica (o site no ar, abaixo; o `trailingSlash` não redireciona o `/.well-known`); o `/ranking/(.*)` para `/baixar/?abrir=ranking`; e o `ranking` entre as páginas do "Abrir no app" da Baixar.
+- **A ordem:** o site no ar antes de a 0.1.3 chegar às lojas (feito em 09/12/2026, abaixo). O Android 12 ou mais novo verifica o `assetlinks.json` na instalação: sem ele, o link abre o navegador até a próxima verificação. O iOS baixa o arquivo da Apple pela CDN dela, que pode levar horas para ver a mudança.
 
 **Os fingerprints da 0.1.3**, calculados na branch com as duas variáveis de 42.7: Android `33f6af926fc8d2080effb7e2367ffa8ff1e49374` e iOS `af7bbe962295afd7174a691c47597d94ced5f179` (o `expo-sharing` e os links mudam os dois). Depois do merge, os updates da `main` chegam só aos binários 0.1.3; um conserto para a 0.1.2 sai de uma branch a partir da `main` de antes do merge, com os fingerprints da 0.1.2 conferidos.
 
@@ -15061,12 +15061,18 @@ Os App Links, no app e no site:
 - a foto redonda depois do corte, com os cantos transparentes no PNG;
 - sem o módulo, a folha de texto de antes, com o `https://imagineup-painel.vercel.app/ranking?ref=CAMILA12` e o `.../ranking?artista=nenho&ref=CAMILA12`.
 
-Não visto: a folha da imagem (pede um dev client novo, com o `expo-sharing`), o iPhone e os App Links (pedem a build e o site no ar).
+Não visto: a folha da imagem (pede um dev client novo, com o `expo-sharing`), o iPhone e os App Links (pedem a build; o site já está no ar).
 
 **Publicação**, cada passo com o ok do dono:
 
-1. O PR #17 do site (`app-links-ranking`), mesclado e no ar antes das lojas. Conferir que os dois arquivos de `/.well-known/` respondem 200, em JSON, sem redirecionar.
+1. **Feito em 09/12/2026:** o PR #17 do site (`app-links-ranking`), mesclado às 20:44:21Z (`main` `74066dd` do `imagineup-LP`) e conferido no ar no mesmo minuto (abaixo).
 2. O PR do app, com o CI verde.
 3. As builds 0.1.3 de um clone normal (42.8), com as duas variáveis: o Android pelo Claude; o iOS no terminal do dono, interativo, que sincroniza o Associated Domains no App ID (se a sincronização não guardar, como o App Attest, marcar à mão no portal da Apple).
 4. Antes de enviar, a folha da imagem e os App Links no aparelho, com o binário da loja interna ou um dev client novo.
 5. O envio às lojas e a liberação; depois, o `minimumVersion` e as notas no Notion (UP-23 e UP-46).
+
+**O site no ar** (09/12/2026, das 20:44 às 20:46Z, de fora, com o `curl` e o navegador do PC):
+
+- `/.well-known/assetlinks.json`: 200, `application/json`, sem redirecionar, com o pacote e a SHA-256 da Play.
+- `/.well-known/apple-app-site-association`: 200, sem redirecionar, mas como `application/octet-stream`. O cabeçalho de `Content-Type` do `vercel.json` não pega nesse arquivo (o de `Cache-Control` de `/assets/fontes/`, no mesmo deploy, pega). Não atrapalha: desde o iOS 14, o iPhone lê o arquivo pela CDN da Apple, e ela já o tinha às 20:45Z, lido como JSON (`Apple-Origin-Format: json`, servido como `application/json`). Para conferir: `https://app-site-association.cdn-apple.com/a/v1/imagineup-painel.vercel.app`. A regra ficou no `vercel.json`, sem efeito, e o README do site explica isso desde o PR #18 do `imagineup-LP`.
+- `/ranking?ref=CAMILA12` e `/ranking?artista=nenho&ref=CAMILA12`: 308 para `/ranking/`, 307 para a Baixar com `abrir=ranking` e 200, com o código de convite. No navegador com o tamanho e o agente de um Android, o "Abrir no app" aponta para `intent://ranking?ref=CAMILA12`, com a Play de reserva. O `?artista=` não passa por esse caminho: quem abre o app pela Baixar cai no Geral. Quem tem a 0.1.3 abre o link direto no app, com a central.
