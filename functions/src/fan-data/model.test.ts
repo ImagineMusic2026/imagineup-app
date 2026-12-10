@@ -580,6 +580,34 @@ describe('parseAfter', () => {
   });
 });
 
+describe('a recusa das entradas das páginas nas rotas do fã (32.20)', () => {
+  // A `api` passa a recusa dela (o 400 `invalid_request`); o campo é o mesmo.
+  const apiRefusal = (field: 'part' | 'after') =>
+    Object.assign(new Error('invalid_request'), { code: 'invalid_request', field });
+
+  it('a parte e o after fora do formato usam a recusa de quem chama, com o campo', () => {
+    expect(errorOf(() => parsePart('conta', apiRefusal))).toMatchObject({
+      code: 'invalid_request',
+      field: 'part',
+    });
+    expect(errorOf(() => parseAfter('comentarios', 'c1', apiRefusal))).toMatchObject({
+      code: 'invalid_request',
+      field: 'after',
+    });
+    expect(errorOf(() => parseAfter('extrato', null, apiRefusal))).toMatchObject({
+      field: 'after',
+    });
+  });
+
+  it('o que vale passa igual, com qualquer recusa', () => {
+    expect(parsePart('extrato', apiRefusal)).toBe('extrato');
+    expect(parseAfter('extrato', undefined, apiRefusal)).toBeNull();
+    expect(parseAfter('comentarios', 'posts/p-clipe/postComments/c1', apiRefusal)).toBe(
+      'posts/p-clipe/postComments/c1',
+    );
+  });
+});
+
 describe('isRecentLogin', () => {
   const AUTH_TIME = 1_792_000_000;
   const at = (seconds: number) => (AUTH_TIME + seconds) * 1000;

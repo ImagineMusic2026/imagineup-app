@@ -246,7 +246,8 @@ export type AwardResult = { uid: string; entryId: string; status: AwardStatus; p
  * fã-clube (seção 34, decisão 34); `fanclub_reaction_set` e
  * `fanclub_comment_sent`, as trocas de reação e os comentários nas publicações
  * de fã-clube (seção 37, 37.5); `support_message`, as mensagens do Suporte dos
- * Ajustes (seção 38, 38.1).
+ * Ajustes (seção 38, 38.1); `data_export`, as cópias dos dados pedidas pelo
+ * próprio fã no app (32.20, UP-64).
  */
 export type DailyActionKey =
   | 'central_entry'
@@ -268,7 +269,8 @@ export type DailyActionKey =
   | 'fanclub_follow'
   | 'fanclub_reaction_set'
   | 'fanclub_comment_sent'
-  | 'support_message';
+  | 'support_message'
+  | 'data_export';
 
 export type DayStats = {
   earned: number;

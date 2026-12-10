@@ -1228,3 +1228,21 @@ export type CheckinState = {
  * `pointsAwarded` 0 e o mesmo estado.
  */
 export type CheckinResult = PointsAward & ActionRewards & { checkin: CheckinState };
+
+// --- A cópia dos dados pelo próprio fã (seção 32, 32.20; UP-64) -----------------------
+// O espelho no app é src/domains/my-data/types.ts: mudou um, mude o outro. O
+// arquivo tem o formato do painel (`exportFanData`, 32.2 e 32.3): o começo e as
+// partes longas em páginas.
+
+/**
+ * Resposta de `POST /me/data-export`: o começo contou no teto do dia e foi
+ * auditado. `expiresAt` é o ISO até quando o começo e as páginas valem, com a
+ * mesma chave de idempotência no `key` das leituras.
+ */
+export type DataExportStart = { status: 'started'; expiresAt: string };
+
+/**
+ * Resposta de `GET /me/data-export/:part`: uma página de até 500 itens de uma
+ * parte longa, e o `after` da próxima (null na última).
+ */
+export type DataExportPage = { part: string; items: unknown[]; after: string | null };

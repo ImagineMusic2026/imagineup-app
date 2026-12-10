@@ -1,3 +1,4 @@
+import type { Auth } from 'firebase-admin/auth';
 import type { DocumentSnapshot, Firestore, Transaction } from 'firebase-admin/firestore';
 
 import type { FanPhotoFiles, StorageWork } from '../fan-profile/files';
@@ -35,6 +36,12 @@ export interface ApiResponse {
 export type ApiDeps = {
   db: Firestore;
   auth: TokenVerifier;
+  /**
+   * As contas do Authentication, para a conta do fã no arquivo dos dados dele
+   * (`GET /me/data-export`, 32.20): a função api recebe o `getAuth()`; os
+   * testes de emulador, o do emulador. Sem elas, só essa rota falha.
+   */
+  accounts?: Pick<Auth, 'getUser'>;
   /** Relógio em ms; os testes fixam. */
   now?: () => number;
   /** Sorteio do shard, a cada tentativa da transação; os testes fixam. */
@@ -136,9 +143,10 @@ export type WriteRoute = RouteBase & {
    * true nas rotas que desfazem ou protegem o fã (sair da central, descurtir,
    * desfazer o "Eu vou", tirar a própria foto, bloquear e desbloquear): o fã
    * suspenso continua podendo (bloco 11, 26.5). As outras recusam o suspenso
-   * com 403 `account_suspended`. Rota nova que cria ou soma não leva, com uma
-   * exceção: a mensagem do Suporte (`POST /me/support`, seção 38, decisão 6),
-   * um caminho do suspenso até a equipe.
+   * com 403 `account_suspended`. Rota nova que cria ou soma não leva, com duas
+   * exceções: a mensagem do Suporte (`POST /me/support`, seção 38, decisão 6),
+   * um caminho do suspenso até a equipe, e o começo da cópia dos dados
+   * (`POST /me/data-export`, 32.20), um direito do titular pela LGPD.
    */
   allowSuspended?: boolean;
   handle: (ctx: WriteContext) => Promise<WorkResult>;

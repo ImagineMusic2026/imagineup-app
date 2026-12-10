@@ -179,6 +179,7 @@ const appTree = {
   '(tabs)/(perfil)/perfil': label('profile'),
   '(tabs)/(perfil)/ajustes': SettingsRoute,
   '(tabs)/(perfil)/fas-bloqueados': label('fas bloqueados'),
+  '(tabs)/(perfil)/meus-dados': label('meus dados'),
   'editar-perfil': label('editar perfil'),
   'trocar-senha': label('trocar senha'),
   'trocar-email': label('trocar email'),
@@ -263,7 +264,7 @@ afterEach(() => {
 
 /** As linhas dos Ajustes, as divisórias e os avisos, pelo testID (o rodapé da versão é o último). */
 const MENU_ROW =
-  /^settings-(menu-divider|edit-profile|change-email|change-password|invite-code|fan-club|fan-club-follows|blocked-fans|terms|privacy|report-problem|suggest-feature|general-feedback|rules|contact|contact-error|sign-out|delete-account|version)$/;
+  /^settings-(menu-divider|edit-profile|change-email|change-password|invite-code|fan-club|fan-club-follows|blocked-fans|my-data|terms|privacy|report-problem|suggest-feature|general-feedback|rules|contact|contact-error|sign-out|delete-account|version)$/;
 
 /** Os cabeçalhos e as linhas na ordem da tela: prende cada linha à seção dela. */
 function menuOrder(): string[] {
@@ -294,6 +295,7 @@ describe('Ajustes', () => {
       'settings-menu-divider',
       'Privacidade e segurança',
       'settings-blocked-fans',
+      'settings-my-data',
       'settings-terms',
       'settings-privacy',
       'settings-menu-divider',
@@ -324,6 +326,7 @@ describe('Ajustes', () => {
       'settings-menu-divider',
       'Privacidade e segurança',
       'settings-blocked-fans',
+      'settings-my-data',
       'settings-terms',
       'settings-privacy',
       'settings-menu-divider',
@@ -361,6 +364,7 @@ describe('Ajustes', () => {
       'Trocar e-mail',
       'Trocar senha',
       'Fãs bloqueados',
+      'Baixar meus dados',
       'Sair da conta',
     ]) {
       expect(screen.getByRole('button', { name })).toBeTruthy();
@@ -411,6 +415,19 @@ describe('Ajustes', () => {
     await waitFor(() => expect(view.getPathname()).toBe('/fas-bloqueados'));
     expect(view.getSegments()).toEqual(['(tabs)', '(perfil)', 'fas-bloqueados']);
     expect(screen.getByText('fas bloqueados')).toBeTruthy();
+  });
+
+  it('"Baixar meus dados" abre a tela na pilha do Perfil (32.20, UP-64)', async () => {
+    const view = renderRouter(appTree, { initialUrl: '/ajustes' });
+
+    const row = screen.getByRole('button', { name: 'Baixar meus dados' });
+    expect(row).toHaveProp('accessibilityHint', 'Abre a tela para gerar uma cópia dos seus dados');
+    expect(screen.getByTestId('settings-my-data-trailing', hidden)).toBeTruthy();
+
+    fireEvent.press(row);
+    await waitFor(() => expect(view.getPathname()).toBe('/meus-dados'));
+    expect(view.getSegments()).toEqual(['(tabs)', '(perfil)', 'meus-dados']);
+    expect(screen.getByText('meus dados')).toBeTruthy();
   });
 
   it('a conta suspensa: o aviso fixo no topo, com o motivo e "Escrever para a equipe" (seção 29)', () => {

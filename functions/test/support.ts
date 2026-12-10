@@ -323,6 +323,8 @@ export function localApi(
     {
       db: env.db,
       auth: env.auth,
+      // As contas do emulador: a conta do fã no arquivo dos dados dele (32.20).
+      accounts: env.auth,
       now: options.now ?? (() => startedAt),
       config: options.config ?? staticConfigSource(),
       inviteKey: () => EMULATOR_INVITE_KEY,

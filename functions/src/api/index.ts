@@ -1,3 +1,4 @@
+import type { Auth } from 'firebase-admin/auth';
 import * as logger from 'firebase-functions/logger';
 
 import { clientIp, logAccess } from '../access-log';
@@ -12,6 +13,7 @@ import { matchRoute, normalizePath } from './router';
 import { agendaRoutes } from './routes/agenda';
 import { centralRoutes } from './routes/centrals';
 import { checkinRoutes } from './routes/checkin';
+import { dataExportRoutes } from './routes/data-export';
 import { fanClubRoutes } from './routes/fan-clubs';
 import { fanRoutes } from './routes/fans';
 import { inviteRoutes } from './routes/invites';
@@ -82,12 +84,19 @@ export const API_ROUTES: readonly ApiRoute[] = [
   ...fanClubRoutes,
   ...supportRoutes,
   ...checkinRoutes,
+  ...dataExportRoutes,
 ];
 
 /** Sem o segredo do convite nas dependências, só as rotas do convite falham (500). */
 function missingInviteKey(): string {
   throw new Error('Falta o segredo do convite (inviteKey) nas dependências da API.');
 }
+
+/** Sem as contas do Auth nas dependências, só o começo do arquivo dos dados do fã falha (500). */
+const MISSING_ACCOUNTS: Pick<Auth, 'getUser'> = {
+  getUser: () =>
+    Promise.reject(new Error('Faltam as contas do Auth (accounts) nas dependências da API.')),
+};
 
 /** Sem App Check nas dependências: desligado, sem ler o cabeçalho. */
 const APP_CHECK_OFF: AppCheckConfig = {
@@ -176,6 +185,7 @@ export function createApiHandler(deps: ApiDeps, routes: readonly ApiRoute[] = AP
   const resolved: ResolvedDeps = {
     db: deps.db,
     auth: deps.auth,
+    accounts: deps.accounts ?? MISSING_ACCOUNTS,
     now: deps.now ?? Date.now,
     random: deps.random ?? Math.random,
     config: deps.config ?? createConfigSource(deps.db),

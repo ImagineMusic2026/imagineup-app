@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import {
   Ban,
   CircleAlert,
+  FileDown,
   FileText,
   KeyRound,
   Lightbulb,
@@ -63,7 +64,8 @@ function versionTexts({ version, update }: AppVersionInfo): { meta?: string; lab
  * (só nos 7 primeiros dias da conta e enquanto ela não resolveu o convite
  * neste aparelho, 20.18); o fã-clube, só com a resposta do
  * servidor novo (seção 34); a privacidade e a segurança, juntas, com "Fãs
- * bloqueados" (frente B) e as páginas dos termos e da privacidade; o Suporte
+ * bloqueados" (frente B), "Baixar meus dados" (a cópia dos dados pelo próprio
+ * fã, 32.20) e as páginas dos termos e da privacidade; o Suporte
  * (seção 38), com "Reportar problema", "Sugerir funcionalidade" e "Feedback
  * geral", que abrem a tela de cada um; o "Sobre" (frente C), com o
  * regulamento (só com o endereço no cache da loja) e o contato; a zona de perigo, com o Sair na cor de perigo; e, no rodapé, o
@@ -160,6 +162,14 @@ export function SettingsScreen() {
           onPress={() => router.push('/fas-bloqueados')}
           accessibilityHint={t('settings.blockedFansHint')}
           testID="settings-blocked-fans"
+        />
+        <MenuRow
+          icon={FileDown}
+          title={t('settings.myData')}
+          trailing="chevron"
+          onPress={() => router.push('/meus-dados')}
+          accessibilityHint={t('settings.myDataHint')}
+          testID="settings-my-data"
         />
         <MenuRow
           icon={FileText}

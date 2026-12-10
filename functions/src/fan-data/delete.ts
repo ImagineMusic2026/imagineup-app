@@ -14,13 +14,12 @@ import type { CallerAuth } from '../staff/service';
 import {
   auditFanData,
   clock,
-  fanAccount,
-  isUserNotFound,
   requireRecentLogin,
   staffLimitError,
   type FanDataDeps,
 } from './export';
 import { sameEmail } from './model';
+import { fanAccount, isUserNotFound } from './read';
 
 // A exclusão da conta de um fã pela LGPD (seção 32, decisões 11, 12, 13, 14
 // e 15, 32.2 e 32.4 de docs/arquitetura-api.md): a callable

@@ -1579,6 +1579,9 @@ describe('suspensão do fã (bloco 11)', () => {
         // O Suporte (seção 38, decisão 6): a exceção que cria, o caminho do
         // suspenso até a equipe.
         'POST /me/support',
+        // A cópia dos dados pelo próprio fã (32.20): o direito do titular
+        // (LGPD) vale também para o suspenso.
+        'POST /me/data-export',
       ].sort(),
     );
     // Toda rota que lê ignora a trava (ela mora no runIdempotent).

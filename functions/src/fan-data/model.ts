@@ -7,7 +7,8 @@ import { FAN_DATA_PARTS, partSource, type FanDataPart, type FanDataSource } from
 // os valores do Firestore em JSON, o filtro de campos de cada fonte (o `omit`
 // e a máscara do extrato), a conta do Authentication, as entradas das páginas
 // (`part` e `after`) e o login recente. Nada aqui lê ou grava: as callables
-// (`exportFanData` e `deleteFanAccount`) leem e chamam daqui.
+// (`exportFanData` e `deleteFanAccount`) e as rotas do fã na `api` (32.20)
+// leem e chamam daqui.
 
 /** O `formato` do arquivo. */
 export const EXPORT_FORMAT = 'imagineup-dados-do-fa';
@@ -235,10 +236,19 @@ export function sameEmail(accountEmail: string | null | undefined, typed: string
   return typeof accountEmail === 'string' && accountEmail.trim().toLowerCase() === typed;
 }
 
-/** O `part` de uma página: uma das 8 partes; outro valor é `invalid-request` com o campo. */
-export function parsePart(value: unknown): FanDataPart {
+/**
+ * A recusa de uma entrada das páginas, com o campo: na callable do painel, o
+ * `invalid-request` (o padrão); nas rotas do fã na `api`, o 400
+ * `invalid_request` com o mesmo `details.field` (32.20).
+ */
+export type InvalidExportField = (field: 'part' | 'after') => Error;
+
+const panelInvalid: InvalidExportField = (field) => panelError('invalid-request', { field });
+
+/** O `part` de uma página: uma das partes de `FAN_DATA_PARTS`; outro valor é a recusa com o campo. */
+export function parsePart(value: unknown, invalid: InvalidExportField = panelInvalid): FanDataPart {
   if ((FAN_DATA_PARTS as readonly unknown[]).includes(value)) return value as FanDataPart;
-  throw panelError('invalid-request', { field: 'part' });
+  throw invalid('part');
 }
 
 /** Um id de documento que o Firestore aceita: sem `/`, nem `.` e `..`, nem `__x__`. */
@@ -253,13 +263,17 @@ const isDocumentId = (value: string): boolean =>
  * O `after` de uma página (32.4): ausente é a primeira página; senão, um
  * texto de até 1.500 caracteres: nas partes de coleção, um id; nos
  * comentários (o grupo), o caminho `posts/<id>/postComments/<id>`. Fora disso,
- * `invalid-request` com o campo `after`. O null é recusado: é o `after` da
- * página que fecha a parte, e o painel que o devolvesse recomeçaria a parte
- * sem fim.
+ * a recusa com o campo `after` (no painel, `invalid-request`). O null é
+ * recusado: é o `after` da página que fecha a parte, e o painel que o
+ * devolvesse recomeçaria a parte sem fim.
  */
-export function parseAfter(part: FanDataPart, value: unknown): string | null {
+export function parseAfter(
+  part: FanDataPart,
+  value: unknown,
+  invalidField: InvalidExportField = panelInvalid,
+): string | null {
   if (value === undefined) return null;
-  const invalid = () => panelError('invalid-request', { field: 'after' });
+  const invalid = () => invalidField('after');
   if (typeof value !== 'string' || value.length > AFTER_MAX_LENGTH) throw invalid();
   const { read } = partSource(part);
   if (read.kind === 'group') {

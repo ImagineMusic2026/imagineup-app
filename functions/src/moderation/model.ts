@@ -53,6 +53,13 @@ export const BLOCKS_PER_DAY = 30;
  * pequenas num dia. Conta só o resgate que gravou.
  */
 export const REDEEMS_PER_DAY = 10;
+/**
+ * Cópias dos próprios dados por dia, pelo app (32.20, UP-64; decisão do dono
+ * de 10/12/2026): conta o começo da cópia (`POST /me/data-export`), e não as
+ * páginas. Cada cópia lê todas as fontes do fã; três por dia cobrem a nova
+ * tentativa depois de uma falha e seguram quem martelaria a leitura.
+ */
+export const DATA_EXPORTS_PER_DAY = 3;
 
 /**
  * A ação que o teto conta, como vai no `details.action` do 429. `photo` é a
@@ -66,7 +73,8 @@ export const REDEEMS_PER_DAY = 10;
  * `club_react` e `club_comment`, dar ou trocar a reação e comentar numa
  * publicação de fã-clube (seção 37, 37.5). A denúncia de comentário de
  * fã-clube e o pedido de revisão contam no `report` de sempre. `support`, a
- * mensagem do Suporte dos Ajustes (seção 38, 38.1).
+ * mensagem do Suporte dos Ajustes (seção 38, 38.1). `data_export`, a cópia
+ * dos próprios dados pedida pelo fã no app (32.20).
  */
 export type CapAction =
   | 'like'
@@ -85,7 +93,8 @@ export type CapAction =
   | 'club_follow'
   | 'club_react'
   | 'club_comment'
-  | 'support';
+  | 'support'
+  | 'data_export';
 
 export const DAILY_CAPS: Record<CapAction, { key: DailyActionKey; limit: number }> = {
   like: { key: 'like_set', limit: LIKES_PER_DAY },
@@ -105,6 +114,7 @@ export const DAILY_CAPS: Record<CapAction, { key: DailyActionKey; limit: number 
   club_react: { key: 'fanclub_reaction_set', limit: FAN_CLUB_REACTIONS_PER_DAY },
   club_comment: { key: 'fanclub_comment_sent', limit: FAN_CLUB_COMMENTS_PER_DAY },
   support: { key: 'support_message', limit: SUPPORT_MESSAGES_PER_DAY },
+  data_export: { key: 'data_export', limit: DATA_EXPORTS_PER_DAY },
 };
 
 /**

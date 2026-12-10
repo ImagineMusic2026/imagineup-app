@@ -914,6 +914,8 @@
     "dangerZone": "Zona de perigo",
     "blockedFans": "Fãs bloqueados",
     "blockedFansHint": "Abre a lista de fãs bloqueados",
+    "myData": "Baixar meus dados",
+    "myDataHint": "Abre a tela para gerar uma cópia dos seus dados",
     "changeEmail": "Trocar e-mail",
     "changeEmailHint": "Abre a troca de e-mail",
     "changePassword": "Trocar senha",
@@ -940,6 +942,34 @@
     "suggestFeatureHint": "Abre a tela para mandar uma sugestão à equipe",
     "generalFeedback": "Feedback geral",
     "generalFeedbackHint": "Abre a tela para mandar a sua opinião sobre o app"
+  },
+  "myData": {
+    "title": "Baixar meus dados",
+    "lead": "Gere um arquivo com uma cópia dos dados da sua conta no ImagineUP. Ele traz:",
+    "contents": {
+      "account": "Sua conta e seu perfil: nome, e-mail, @, foto, bio, cidade e redes.",
+      "points": "Seus pontos: o extrato, o saldo, o nível, as conquistas e as temporadas.",
+      "activity": "O que você fez no app: centrais, curtidas, comentários, presenças, convites e resgates.",
+      "fanClub": "Fã-clubes e Suporte: publicações, comentários, reações e as mensagens à equipe."
+    },
+    "keep": "O arquivo é seu: guarde onde quiser, como no e-mail ou na nuvem. Ele tem dados pessoais, então cuidado ao mandar para alguém.",
+    "format": "O arquivo vem em JSON, um texto que qualquer computador abre.",
+    "generate": "Gerar arquivo",
+    "generateLabel": "Gerar o arquivo com os seus dados",
+    "offline": "Sem conexão. Conecte-se para gerar o arquivo.",
+    "shareTitle": "Guardar meus dados",
+    "ready": {
+      "title": "Arquivo pronto",
+      "body": "Se a janela de compartilhar fechou antes de você guardar, abra de novo.",
+      "announce": "Arquivo pronto. Escolha onde guardar.",
+      "share": "Compartilhar de novo",
+      "shareLabel": "Abrir de novo a janela de compartilhar o arquivo"
+    },
+    "errors": {
+      "dailyLimit": "Você chegou ao limite de arquivos de hoje. Tente amanhã.",
+      "generic": "Não deu para gerar o arquivo. Tente de novo.",
+      "share": "Não deu para abrir a janela de compartilhar. Tente de novo."
+    }
   },
   "support": {
     "problem": {
