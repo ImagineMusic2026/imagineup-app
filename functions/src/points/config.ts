@@ -39,6 +39,7 @@ import {
 import {
   BLOCKS_PER_DAY,
   COMMENTS_PER_DAY,
+  DATA_EXPORTS_PER_DAY,
   LIKES_PER_DAY,
   REDEEMS_PER_DAY,
   REPORTS_PER_DAY,
@@ -90,6 +91,7 @@ export const ACTION_CAP_KEYS = [
   'fanclub_reaction_set',
   'fanclub_comment_sent',
   'support_message',
+  'data_export',
 ] as const satisfies readonly DailyActionKey[];
 
 /**
@@ -99,9 +101,9 @@ export const ACTION_CAP_KEYS = [
  * desde a seção 34, as candidaturas a fã-clube, as publicações, as vagas de
  * envio da foto delas e os seguimentos; desde a seção 37, as trocas de reação
  * e os comentários nas publicações de fã-clube; desde a seção 38, as
- * mensagens do Suporte) como padrão do código (22.1, decisão 13; 24.1,
- * decisão 11; 25.1, decisão 15; 28.1, decisão 9; 34.1, decisões 11 e 34;
- * 37.5; 38.1).
+ * mensagens do Suporte; desde 32.20, as cópias dos dados pedidas pelo fã)
+ * como padrão do código (22.1, decisão 13; 24.1, decisão 11; 25.1, decisão
+ * 15; 28.1, decisão 9; 34.1, decisões 11 e 34; 37.5; 38.1; 32.20).
  */
 export const DEFAULT_ACTION_CAPS: Record<DailyActionKey, number> = {
   central_entry: CENTRAL_ENTRIES_PER_DAY,
@@ -124,6 +126,7 @@ export const DEFAULT_ACTION_CAPS: Record<DailyActionKey, number> = {
   fanclub_reaction_set: FAN_CLUB_REACTIONS_PER_DAY,
   fanclub_comment_sent: FAN_CLUB_COMMENTS_PER_DAY,
   support_message: SUPPORT_MESSAGES_PER_DAY,
+  data_export: DATA_EXPORTS_PER_DAY,
 };
 
 /** Teto do dia: de 1 a 10.000. */

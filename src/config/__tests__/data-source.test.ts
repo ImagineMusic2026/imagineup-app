@@ -20,6 +20,7 @@ const DOMAINS: DataDomain[] = [
   'fanClub',
   'support',
   'checkin',
+  'myData',
 ];
 
 /** O data-source com o env dado, carregado de novo. */
@@ -42,7 +43,7 @@ describe('fonte de cada domínio', () => {
     expect(usesFixtures()).toBe(true);
   });
 
-  it('com a API, a carteira (bloco 1), as centrais (bloco 4), o convite (bloco 5), o mural e a agenda (bloco 6), as missões e conquistas (bloco 7), o ranking (bloco 8), o @ e a foto (bloco 9), a loja (bloco 10), o fã-clube (seção 34), o Suporte (seção 38) e o check-in diário vão para o servidor: nada fica nas fixtures', () => {
+  it('com a API, a carteira (bloco 1), as centrais (bloco 4), o convite (bloco 5), o mural e a agenda (bloco 6), as missões e conquistas (bloco 7), o ranking (bloco 8), o @ e a foto (bloco 9), a loja (bloco 10), o fã-clube (seção 34), o Suporte (seção 38), o check-in diário e a cópia dos dados (32.20) vão para o servidor: nada fica nas fixtures', () => {
     const { sourceOf, usesFixtures, SERVER_DOMAINS } = load({
       apiUrl: 'https://southamerica-east1-imagine-up-app.cloudfunctions.net/api',
     });
@@ -60,6 +61,7 @@ describe('fonte de cada domínio', () => {
       'fanClub',
       'support',
       'checkin',
+      'myData',
     ]);
     expect(DOMAINS.filter((domain) => sourceOf(domain) === 'api')).toEqual([...DOMAINS]);
     // Com o bloco 10, nenhum domínio fica nas fixtures: o cache todo vai para o
@@ -81,6 +83,7 @@ describe('fonte de cada domínio', () => {
     expect(sourceOf('rewards')).toBe('api');
     expect(sourceOf('fanClub')).toBe('api');
     expect(sourceOf('checkin')).toBe('api');
+    expect(sourceOf('myData')).toBe('api');
   });
 });
 

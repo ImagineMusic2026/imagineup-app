@@ -180,6 +180,7 @@ function deps(db: Firestore, random: () => number): ResolvedDeps {
   return {
     db,
     auth: { verifyIdToken: vi.fn() },
+    accounts: { getUser: vi.fn() },
     now: () => NOW,
     random,
     config: staticConfigSource(),

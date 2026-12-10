@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { dayKey } from '../src/day';
 import { FAN_CLUB_RULES_VERSION } from '../src/fan-clubs';
+import { idempotencyDocId } from '../src/api';
 import {
   deleteFanAccount,
   exportFanData,
@@ -14,6 +15,7 @@ import {
   FAN_DATA_PARTS,
   FAN_DATA_SOURCES,
   knownSubcollections,
+  SELF_EXPORT_ACTOR_NAME,
   type ExportPage,
   type FanDataSource,
 } from '../src/fan-data';
@@ -159,6 +161,42 @@ async function exportAll(admin: Member, fan: Pick<Fan, 'uid' | 'email'>) {
     file[part] = items;
   }
   return { start, file, pages };
+}
+
+type LocalCall = ReturnType<typeof localApi>;
+
+/**
+ * A cópia pelo próprio fã no app (32.20), como o app faz: o `POST
+ * /me/data-export` com a chave, o começo com a mesma chave no `key` e, para
+ * cada parte de `partes`, as páginas até o `after` null. O arquivo é montado
+ * como o do painel (`exportAll`). O corpo do POST é o que o teste mandar.
+ */
+async function selfExportAll(call: LocalCall, fan: Fan, key: string, body?: unknown) {
+  const started = await call('POST', '/me/data-export', { token: fan.token, key, body });
+  expect(started.status, JSON.stringify(started.body)).toBe(200);
+  const read = async (path: string, query: Record<string, string>) => {
+    const result = await call('GET', path, { token: fan.token, query: { key, ...query } });
+    expect(result.status, `${path} ${JSON.stringify(result.body)}`).toBe(200);
+    return result.body;
+  };
+  const start = (await read('/me/data-export', {})) as ExportStart;
+  const file: Record<string, unknown> = { ...start };
+  delete file.partes;
+  for (const part of start.partes) {
+    const items: unknown[] = [];
+    let after: string | null = null;
+    do {
+      const page = (await read(
+        `/me/data-export/${part}`,
+        after === null ? {} : { after },
+      )) as unknown as ExportPage;
+      expect(page.part).toBe(part);
+      items.push(...page.items);
+      after = page.after;
+    } while (after !== null);
+    file[part] = items;
+  }
+  return { started: started.body, start, file };
 }
 
 /** Um membro da equipe que também é fã, na mesma conta, no status dado. */
@@ -1367,6 +1405,132 @@ describe('o arquivo de um fã com dado em toda fonte, e a exclusão', () => {
     expect(reports).toHaveLength(1_001);
     expect(reports.map((item) => item.id)).toEqual(ids);
     expect(new Set(reports.map((item) => item.day)).size).toBe(1_001);
+  });
+});
+
+describe('a cópia dos dados pelo próprio fã no app (32.20, UP-64)', () => {
+  /** As mensagens do Suporte de cada fã: um dado em uma parte longa, com o texto de cada um. */
+  const sendSupport = (call: LocalCall, fan: Fan, text: string) =>
+    call('POST', '/me/support', {
+      token: fan.token,
+      key: unique('chave-suporte-'),
+      body: { kind: 'idea', text },
+    });
+
+  it('o fã baixa só os próprios dados, no formato do painel; o uid e o e-mail do pedido são ignorados', async () => {
+    const admin = await seedMember(env, 'Admin', 'admin');
+    const call = localApi(env, { now: () => Date.now() });
+    const camila = await signUpFan(db, 'Camila Ribeiro');
+    const bia = await signUpFan(db, 'Bia Santos');
+    expect((await sendSupport(call, camila, 'Ideia da Camila para o mural.')).status).toBe(200);
+    expect((await sendSupport(call, bia, 'Ideia da Bia para a agenda.')).status).toBe(200);
+
+    // O corpo aponta para a Bia, com o uid e o e-mail dela: nada disso é lido.
+    const self = await selfExportAll(call, camila, unique('chave-dados-'), {
+      uid: bia.uid,
+      email: bia.email,
+    });
+    expect(self.started).toEqual({ status: 'started', expiresAt: expect.any(String) });
+    expect(Date.parse(self.started.expiresAt as string) - Date.now()).toBeGreaterThan(
+      59 * 60 * 1000,
+    );
+    expect(self.start.uid).toBe(camila.uid);
+    expect(self.start.partes).toEqual([...FAN_DATA_PARTS]);
+    expect((self.file.conta as Item).email).toBe(camila.email);
+    expect((self.file.mensagensDeSuporte as Item[]).map((item) => item.text)).toEqual([
+      'Ideia da Camila para o mural.',
+    ]);
+    const text = JSON.stringify(self.file);
+    expect(text).not.toContain(bia.uid);
+    expect(text).not.toContain(bia.email);
+    expect(text).not.toContain('Ideia da Bia');
+
+    // O mesmo arquivo que o painel monta para a Camila, salvo a hora de geração.
+    const panel = await exportAll(admin, camila);
+    expect(Object.keys(self.file)).toEqual(Object.keys(panel.file));
+    expect({ ...self.file, geradoEm: null }).toEqual({ ...panel.file, geradoEm: null });
+  });
+
+  it('o teto de 3 por dia: o 4º começo é 429; a repetição não conta; a auditoria só com o uid; a chave não guarda o arquivo', async () => {
+    const call = localApi(env, { now: () => Date.now(), withHeaders: true });
+    const camila = await signUpFan(db, 'Camila Ribeiro');
+    const bia = await signUpFan(db, 'Bia Santos');
+    const keys = [1, 2, 3].map(() => unique('chave-dados-'));
+    const start = (fan: Fan, key: string) =>
+      call('POST', '/me/data-export', { token: fan.token, key });
+
+    for (const key of keys) {
+      expect((await start(camila, key)).status).toBe(200);
+    }
+    const counted = async () =>
+      ((await read(`wallets/${camila.uid}`))?.days?.[dayKey(Date.now())]?.count?.data_export as
+        number | undefined) ?? 0;
+    expect(await counted()).toBe(3);
+
+    // A repetição com a mesma chave (o app depois de uma falha de rede) não conta.
+    const replay = await start(camila, keys[0]!);
+    expect(replay.status).toBe(200);
+    expect(replay.headers?.['Idempotency-Replayed']).toBe('true');
+    expect(await counted()).toBe(3);
+
+    const refused = await start(camila, unique('chave-dados-'));
+    expect(refused.status).toBe(429);
+    expect(refused.body).toEqual({
+      code: 'too_many_requests',
+      message: 'Tentativas demais por hoje. Tente amanhã.',
+      details: { limit: 3, action: 'data_export' },
+    });
+    expect(Number(refused.headers?.['Retry-After'])).toBeGreaterThan(0);
+    expect(await counted()).toBe(3);
+    // A Bia tem o teto dela.
+    expect((await start(bia, unique('chave-dados-'))).status).toBe(200);
+
+    // As leituras pedem a chave do começo de quem chama: a da Camila não abre
+    // nada para a Bia, e a recusada não abre nada para ninguém.
+    expect(
+      (await call('GET', '/me/data-export', { token: bia.token, query: { key: keys[0]! } })).body,
+    ).toMatchObject({ code: 'data_export_expired' });
+    expect(
+      (
+        await call('GET', '/me/data-export/extrato', {
+          token: bia.token,
+          query: { key: keys[0]! },
+        })
+      ).status,
+    ).toBe(409);
+
+    // A auditoria: uma por começo, com o próprio fã como autor e só o uid.
+    const entries = (await audits('fan.data.exported')).filter(
+      (entry) => entry.targetUid === camila.uid,
+    );
+    expect(entries).toHaveLength(3);
+    for (const entry of entries) {
+      expect(entry).toMatchObject({
+        actorUid: camila.uid,
+        actorName: SELF_EXPORT_ACTOR_NAME,
+        targetEmail: '',
+        targetUid: camila.uid,
+        details: { uid: camila.uid },
+        section: 'fans',
+        targets: [`fan:${camila.uid}`],
+      });
+      expect(Object.keys(entry.details as Item)).toEqual(['uid']);
+    }
+    expect(JSON.stringify(entries)).not.toContain(camila.email);
+
+    // A chave guardada por 30 dias leva só a hora do fim da janela, nada do arquivo.
+    const saved = await read(`idempotency/${idempotencyDocId(camila.uid, keys[0]!)}`);
+    expect(saved).toMatchObject({ uid: camila.uid, route: 'POST /me/data-export', status: 200 });
+    expect(saved?.body).toEqual({ status: 'started', expiresAt: expect.any(String) });
+  });
+
+  it('o fã suspenso também baixa (o direito do titular)', async () => {
+    const call = localApi(env, { now: () => Date.now() });
+    const suspended = await signUpFan(db, 'Duda Lima');
+    await db.doc(`users/${suspended.uid}`).update({ suspendedAt: Timestamp.now() });
+    const self = await selfExportAll(call, suspended, unique('chave-dados-'));
+    expect(self.start.uid).toBe(suspended.uid);
+    expect((self.file.conta as Item).email).toBe(suspended.email);
   });
 });
 

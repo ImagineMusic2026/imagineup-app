@@ -46,7 +46,12 @@ export type DataDomain =
    * desligada): com ela desligada, ou com a `api` de antes (o 404), o app não
    * mostra nada.
    */
-  | 'checkin';
+  | 'checkin'
+  /**
+   * Baixar meus dados (seção 32, 32.20; UP-64): /me/data-export, o começo
+   * contado e as leituras do arquivo.
+   */
+  | 'myData';
 
 /**
  * Domínios com rota no servidor. Cada bloco acrescenta o seu no commit que
@@ -66,6 +71,7 @@ export const SERVER_DOMAINS: ReadonlySet<DataDomain> = new Set<DataDomain>([
   'fanClub',
   'support',
   'checkin',
+  'myData',
 ]);
 
 /**

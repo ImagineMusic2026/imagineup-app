@@ -973,6 +973,7 @@ export const api = onRequest(
     apiHandler ??= createApiHandler({
       db: getFirestore(),
       auth: getAuth(),
+      accounts: getAuth(),
       inviteKey: () => INVITE_KEY_SECRET.value(),
       files: fanFiles(),
       // No emulador, sem teto de ritmo: os testes e o seed fazem centenas de

@@ -310,3 +310,27 @@ describe('actionRefusal: o check-in diário', () => {
     expect(phrase(suspended, 'checkin')).toEqual({ type: 'suspended', text: SHORT });
   });
 });
+
+// Baixar meus dados (32.20, UP-64): o teto `data_export` tem a frase dele; o
+// suspenso também baixa, então o 403 nunca vem, e a leitura vencida (409
+// `data_export_expired`) fica com a genérica.
+describe('actionRefusal: Baixar meus dados', () => {
+  const GENERIC = 'Não deu para gerar o arquivo. Tente de novo.';
+
+  it('o teto do dia tem a frase dele; o ritmo, a de sempre', () => {
+    expect(phrase(dailyLimit, 'myData')).toEqual({
+      type: 'dailyLimit',
+      text: 'Você chegou ao limite de arquivos de hoje. Tente amanhã.',
+    });
+    expect(phrase(rateLimited, 'myData')).toEqual({ type: 'rateLimited', text: RATE });
+  });
+
+  it('a falha incerta, o 404 e a leitura vencida ficam com a genérica', () => {
+    expect(phrase(network, 'myData')).toEqual({ type: null, text: GENERIC });
+    expect(phrase(new Error('x'), 'myData')).toEqual({ type: null, text: GENERIC });
+    expect(phrase(notFound, 'myData')).toEqual({ type: null, text: GENERIC });
+    expect(
+      phrase(new ApiError('validation', 'venceu', 409, 'data_export_expired'), 'myData'),
+    ).toEqual({ type: null, text: GENERIC });
+  });
+});

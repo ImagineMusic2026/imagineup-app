@@ -32,7 +32,10 @@ import { ApiError, isAccountSuspended, isContentRefusal } from './errors';
  * - `checkin`: o toque em "Fazer check-in" do check-in diário, sem teto do
  *   dia (o servidor só aceita um por dia e responde o segundo sem erro). A
  *   chave desligada (409 `checkin_disabled`) tem a frase dela no domínio
- *   (`checkin/describe-checkin.ts`).
+ *   (`checkin/describe-checkin.ts`);
+ * - `myData`: o "Gerar arquivo" do Baixar meus dados (32.20, o teto
+ *   `data_export`; livre para o suspenso). A leitura vencida (409
+ *   `data_export_expired`) fica com a genérica: o toque seguinte pede de novo.
  */
 export type RefusalAction =
   | 'like'
@@ -64,7 +67,8 @@ export type RefusalAction =
   | 'clubCommentReview'
   | 'clubCommentHide'
   | 'support'
-  | 'checkin';
+  | 'checkin'
+  | 'myData';
 
 /**
  * - `suspended`: 403 `account_suspended` (26.6);
@@ -192,6 +196,7 @@ const PHRASES: Record<RefusalAction, ActionPhrases> = {
   },
   support: { dailyLimit: 'support.errors.dailyLimit', generic: 'support.errors.generic' },
   checkin: { generic: 'checkin.error' },
+  myData: { dailyLimit: 'myData.errors.dailyLimit', generic: 'myData.errors.generic' },
 };
 
 /** A frase do teto do dia da ação (o `Alert` "Limite de hoje" e os avisos). */

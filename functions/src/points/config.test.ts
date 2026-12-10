@@ -413,6 +413,8 @@ describe('tetos do dia e o limite da missão (bloco 7)', () => {
       fanclub_comment_sent: 100,
       // O Suporte dos Ajustes (seção 38, 38.1).
       support_message: 5,
+      // A cópia dos dados pelo próprio fã no app (32.20, UP-64).
+      data_export: 3,
     });
   });
 

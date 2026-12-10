@@ -734,8 +734,8 @@ describe('as rotas da moderação dos comentários (seção 37, etapa 3 de 37.13
     expect(matchRoute(API_ROUTES, 'GET', '/me/fan-club/hidden-comments').kind).toBe('not_found');
   });
 
-  it('a API tem 77 rotas: as 64 de antes, as 10 da Fase 2 (5 da etapa 1, 1 da etapa 2 e 4 da etapa 3), a do Suporte (seção 38) e as 2 do check-in diário (seção 40)', () => {
-    expect(API_ROUTES).toHaveLength(77);
+  it('a API tem 80 rotas: as 64 de antes, as 10 da Fase 2 (5 da etapa 1, 1 da etapa 2 e 4 da etapa 3), a do Suporte (seção 38), as 2 do check-in diário (seção 40) e as 3 da cópia dos dados (32.20)', () => {
+    expect(API_ROUTES).toHaveLength(80);
   });
 });
 
@@ -771,11 +771,51 @@ describe('rotas do check-in diário (seção 40)', () => {
     expect(matchRoute(API_ROUTES, 'POST', '/checkin').kind).toBe('not_found');
   });
 
-  it('as duas vêm no fim da tabela, depois da do Suporte', () => {
-    expect(API_ROUTES.slice(-3).map((route) => `${route.method} ${route.pattern}`)).toEqual([
+  it('as duas vêm depois da do Suporte, antes das da cópia dos dados (32.20)', () => {
+    expect(API_ROUTES.slice(-6, -3).map((route) => `${route.method} ${route.pattern}`)).toEqual([
       'POST /me/support',
       'GET /me/checkin',
       'POST /me/checkin',
+    ]);
+  });
+});
+
+describe('rotas da cópia dos dados pelo próprio fã (32.20, UP-64)', () => {
+  it('o POST grava; o começo e as páginas só leem; os outros métodos são 405', () => {
+    expect(matchRoute(API_ROUTES, 'POST', '/me/data-export')).toMatchObject({
+      kind: 'match',
+      route: { method: 'POST', pattern: '/me/data-export', writes: true },
+      params: {},
+    });
+    expect(matchRoute(API_ROUTES, 'GET', '/me/data-export')).toMatchObject({
+      kind: 'match',
+      route: { method: 'GET', pattern: '/me/data-export', writes: false },
+    });
+    expect(matchRoute(API_ROUTES, 'GET', '/me/data-export/extrato')).toMatchObject({
+      kind: 'match',
+      route: { method: 'GET', pattern: '/me/data-export/:part', writes: false },
+      params: { part: 'extrato' },
+    });
+    expect(matchRoute(API_ROUTES, 'DELETE', '/me/data-export')).toMatchObject({
+      kind: 'method_not_allowed',
+      allow: ['POST', 'GET'],
+    });
+    expect(matchRoute(API_ROUTES, 'POST', '/me/data-export/extrato')).toMatchObject({
+      kind: 'method_not_allowed',
+      allow: ['GET'],
+    });
+  });
+
+  it('sem uid no caminho: nenhuma rota lê os dados de outro fã', () => {
+    expect(matchRoute(API_ROUTES, 'GET', '/me/data-export/extrato/uid-bia').kind).toBe('not_found');
+    expect(matchRoute(API_ROUTES, 'GET', '/fans/uid-bia/data-export').kind).toBe('not_found');
+  });
+
+  it('as três vêm no fim da tabela, depois das do check-in', () => {
+    expect(API_ROUTES.slice(-3).map((route) => `${route.method} ${route.pattern}`)).toEqual([
+      'POST /me/data-export',
+      'GET /me/data-export',
+      'GET /me/data-export/:part',
     ]);
   });
 });

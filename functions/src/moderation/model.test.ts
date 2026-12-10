@@ -148,6 +148,8 @@ describe('tetos do dia', () => {
       club_comment: { key: 'fanclub_comment_sent', limit: 100 },
       // O Suporte dos Ajustes (seção 38, 38.1): as mensagens, somando os três tipos.
       support: { key: 'support_message', limit: 5 },
+      // A cópia dos dados pelo próprio fã no app (32.20, UP-64): o começo, não as páginas.
+      data_export: { key: 'data_export', limit: 3 },
     });
     expect(BLOCK_LIST_MAX).toBe(1_000);
   });

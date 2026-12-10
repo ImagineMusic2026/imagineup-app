@@ -14,6 +14,7 @@ export {
   BLOCKS_PER_DAY,
   COMMENTS_PER_DAY,
   DAILY_CAPS,
+  DATA_EXPORTS_PER_DAY,
   DailyCapError,
   emptyFanClubReasons,
   FAN_CLUB_REPORT_REASONS,

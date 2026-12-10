@@ -47,6 +47,7 @@ export type ApiErrorCode =
   | 'username_change_too_soon'
   | 'fan_club_refused'
   | 'checkin_disabled'
+  | 'data_export_expired'
   | 'payload_too_large'
   | 'idempotency_key_reused'
   | 'too_many_requests'
@@ -114,6 +115,12 @@ export const API_ERRORS: Record<ApiErrorCode, { status: number; message: string 
   fan_club_refused: { status: 409, message: 'Isso não pode ser feito no fã-clube agora.' },
   // O check-in diário com a chave desligada (seção 40): o app esconde o card e busca o estado de novo.
   checkin_disabled: { status: 409, message: 'O check-in diário não está disponível agora.' },
+  // A cópia dos dados pelo app (32.20): a leitura sem o começo, de outro fã ou
+  // depois de uma hora. O app pede o arquivo de novo.
+  data_export_expired: {
+    status: 409,
+    message: 'Este pedido dos seus dados venceu. Peça o arquivo de novo.',
+  },
   payload_too_large: { status: 413, message: 'Pedido grande demais.' },
   idempotency_key_reused: { status: 422, message: 'Esta chave já foi usada em outro pedido.' },
   too_many_requests: { status: 429, message: 'Tentativas demais por hoje. Tente amanhã.' },

@@ -1,8 +1,8 @@
-import { requireOptionalNativeModule } from 'expo';
 import { Platform, Share } from 'react-native';
 
 import { buildInviteUrl, inviteLinkId } from '@/domains/invites';
 import { t } from '@/i18n';
+import { loadSharing } from '@/services/sharing';
 
 import { seasonTitle } from './describe-rank';
 import type { RankingPeriod, RankingScope } from './types';
@@ -95,26 +95,6 @@ ${url}`,
         },
   );
   return result.action === Share.sharedAction;
-}
-
-/** O `expo-sharing`, que manda um arquivo no Android (o `Share` do React Native só manda texto). */
-interface SharingModule {
-  shareAsync: (url: string, options?: { mimeType?: string; dialogTitle?: string }) => Promise<void>;
-}
-
-let sharing: SharingModule | null | undefined;
-
-/**
- * O `expo-sharing` só com o nativo presente (a partir da 0.1.3): num binário
- * sem ele, o `import` quebraria o app inteiro, e o ranking volta ao texto.
- */
-function loadSharing(): SharingModule | null {
-  if (sharing !== undefined) return sharing;
-  sharing = requireOptionalNativeModule('ExpoSharing')
-    ? // eslint-disable-next-line @typescript-eslint/no-require-imports -- só com o módulo nativo presente.
-      (require('expo-sharing') as SharingModule)
-    : null;
-  return sharing;
 }
 
 /**
