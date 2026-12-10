@@ -14847,7 +14847,7 @@ Trava: muda os dois fingerprints (46.3). Depois do merge, os EAS Updates da `mai
    - as duas foram à revisão em 01/12/2026, com o ok do dono ("Sim, mande as duas").
 6. **Depois da aprovação:** liberar a versão do iPhone (lançamento manual, com o ok do dono); o Android vai ao ar sozinho (publicação gerenciada desligada). Com a 0.1.2 ao alcance de todos, o passo 6 de 46.4. A liberação, a publicação do Android, o `monitor` e a versão mínima saíram no mesmo dia (46.6 e 43.8).
 
-**Armadilha:** capacidade nova no App ID (como o App Attest) pode não ficar ligada pela sincronização da EAS com a chave da API. Se a EAS disser "Enabled" de novo a cada build, ou a assinatura falhar por falta da capacidade, conferir a caixa em Identifiers no portal da Apple, marcar à mão e deixar a EAS refazer o perfil.
+**Armadilha:** capacidade nova no App ID (como o App Attest) pode não ficar ligada pela sincronização da EAS com a chave da API. Se a EAS disser "Enabled" de novo a cada build, ou a assinatura falhar por falta da capacidade, conferir a caixa em Identifiers no portal da Apple, marcar à mão e deixar a EAS refazer o perfil. Na 0.1.3 aconteceu o mesmo com o Associated Domains (47.13).
 
 ### 46.6 No ar (01/12/2026)
 
@@ -14859,7 +14859,7 @@ Trava: muda os dois fingerprints (46.3). Depois do merge, os EAS Updates da `mai
 
 Origem: o pedido do dono de 08/12/2026 para "trabalhar mais" a tela de Ranking (1f), que o fã acompanha muito, com uma referência do Dribbble (#DailyUI 019, Leaderboard). A proposta veio em 4 fases: 1, só visual, que cabe em EAS Update; 2, o nível embaixo do nome; 3, o ranking da semana ao lado do da temporada; 4, compartilhar a posição como imagem, que pede build nativa. O dono aprovou a fase 1 ("Sim, fase 1") e, no mesmo dia, as fases 2 e 3. A 4 ficou para depois. O lado do servidor das fases 2 e 3 está em 23.21; esta seção é o lado do app.
 
-Estado: construído em 08/12/2026 na branch `ranking-fase-1` do app, a partir da `main` `4412c48`; mesclado no mesmo dia (PR #132, `main` `cd9f93c`) e no ar desde 08/12/2026, com os índices, as 70 funções e o EAS Update (47.6). O top 10 com o "Ver todos" e o cabeçalho que não pula vieram depois, no PR #134 (`main` `b9fcad8`), no ar desde 09/12/2026 (47.7). Ouro, prata e bronze no pódio vieram no PR #135 (`main` `99d4d50`), no ar desde 09/12/2026 (47.8 e 47.9). A seta de quem subiu em verde veio no PR #138 (`main` `e0f0796`), no ar desde 09/12/2026 (47.10 e 47.11). A fase 4, o cartão da posição como imagem, e os App Links vieram no PR #141 (`main` `0a5189e`, 09/12/2026), para a versão 0.1.3, ainda sem build (47.12); o lado do site (PR #17 do `imagineup-LP`) está no ar desde 09/12/2026.
+Estado: construído em 08/12/2026 na branch `ranking-fase-1` do app, a partir da `main` `4412c48`; mesclado no mesmo dia (PR #132, `main` `cd9f93c`) e no ar desde 08/12/2026, com os índices, as 70 funções e o EAS Update (47.6). O top 10 com o "Ver todos" e o cabeçalho que não pula vieram depois, no PR #134 (`main` `b9fcad8`), no ar desde 09/12/2026 (47.7). Ouro, prata e bronze no pódio vieram no PR #135 (`main` `99d4d50`), no ar desde 09/12/2026 (47.8 e 47.9). A seta de quem subiu em verde veio no PR #138 (`main` `e0f0796`), no ar desde 09/12/2026 (47.10 e 47.11). A fase 4, o cartão da posição como imagem, e os App Links vieram no PR #141 (`main` `0a5189e`, 09/12/2026), para a versão 0.1.3 (47.12): o Android está no ar desde 10/12/2026 (versão 8), e o iOS (build 10) foi à revisão da Apple no mesmo dia, com lançamento automático (47.13); o lado do site (PR #17 do `imagineup-LP`) está no ar desde 09/12/2026.
 
 Trava (cumprida na ordem de 47.6): as fases 2 e 3 dependem do servidor novo (23.21). O app manda `period=week` só na Semana, e a `api` de hoje não conhece o parâmetro. Por isso o app só vai ao ar (EAS Update) depois dos índices e das funções (47.4).
 
@@ -15068,12 +15068,41 @@ Não visto: a folha da imagem (pede um dev client novo, com o `expo-sharing`), o
 
 1. **Feito em 09/12/2026:** o PR #17 do site (`app-links-ranking`), mesclado às 20:44:21Z (`main` `74066dd` do `imagineup-LP`) e conferido no ar no mesmo minuto (abaixo).
 2. **Feito em 09/12/2026:** o PR #141 do app, com os 3 checks verdes, mesclado às 20:44:25Z (`main` `0a5189e`). O registro do site no ar chegou à branch depois do merge e veio num PR à parte.
-3. As builds 0.1.3 de um clone normal (42.8), com as duas variáveis: o Android pelo Claude; o iOS no terminal do dono, interativo, que sincroniza o Associated Domains no App ID (se a sincronização não guardar, como o App Attest, marcar à mão no portal da Apple).
-4. Antes de enviar, a folha da imagem e os App Links no Xiaomi do dono, pela faixa de teste interno do Play (decisão do dono de 09/12/2026); a mesma versão é depois promovida à produção, sem subir o `.aab` de novo.
-5. O envio às lojas e a liberação, com o mesmo texto de novidades nas duas, aprovado pelo dono em 09/12/2026: "Agora você compartilha sua posição no Ranking como uma imagem pronta para os stories, com o seu código de convite. E os links do ImagineUP abrem direto no app." Depois, o `minimumVersion` e as notas no Notion (UP-23 e UP-46).
+3. **Feito em 09 e 10/12/2026 (47.13):** as builds 0.1.3 de um clone normal (42.8), com as duas variáveis: o Android pelo Claude; o iOS no terminal do dono, interativo, que sincroniza o Associated Domains no App ID (se a sincronização não guardar, como o App Attest, marcar à mão no portal da Apple).
+4. **Feito em 09/12/2026 (47.13):** antes de enviar, a folha da imagem e os App Links no Xiaomi do dono, pela faixa de teste interno do Play (decisão do dono de 09/12/2026); a mesma versão é depois promovida à produção, sem subir o `.aab` de novo.
+5. **Android no ar desde 10/12/2026 e iOS na revisão da Apple (47.13):** o envio às lojas e a liberação, com o mesmo texto de novidades nas duas, aprovado pelo dono em 09/12/2026: "Agora você compartilha sua posição no Ranking como uma imagem pronta para os stories, com o seu código de convite. E os links do ImagineUP abrem direto no app." Depois, o `minimumVersion` e as notas no Notion (UP-23 e UP-46).
 
 **O site no ar** (09/12/2026, das 20:44 às 20:46Z, de fora, com o `curl` e o navegador do PC):
 
 - `/.well-known/assetlinks.json`: 200, `application/json`, sem redirecionar, com o pacote e a SHA-256 da Play.
 - `/.well-known/apple-app-site-association`: 200, sem redirecionar, mas como `application/octet-stream`. O cabeçalho de `Content-Type` do `vercel.json` não pega nesse arquivo (o de `Cache-Control` de `/assets/fontes/`, no mesmo deploy, pega). Não atrapalha: desde o iOS 14, o iPhone lê o arquivo pela CDN da Apple, e ela já o tinha às 20:45Z, lido como JSON (`Apple-Origin-Format: json`, servido como `application/json`). Para conferir: `https://app-site-association.cdn-apple.com/a/v1/imagineup-painel.vercel.app`. A regra ficou no `vercel.json`, sem efeito, e o README do site explica isso desde o PR #18 do `imagineup-LP`.
 - `/ranking?ref=CAMILA12` e `/ranking?artista=nenho&ref=CAMILA12`: 308 para `/ranking/`, 307 para a Baixar com `abrir=ranking` e 200, com o código de convite. No navegador com o tamanho e o agente de um Android, o "Abrir no app" aponta para `intent://ranking?ref=CAMILA12`, com a Play de reserva. O `?artista=` não passa por esse caminho: quem abre o app pela Baixar cai no Geral. Quem tem a 0.1.3 abre o link direto no app, com a central.
+
+### 47.13 A 0.1.3 nas lojas (09 e 10/12/2026)
+
+Com o "publica nas lojas" do dono (09/12/2026), na ordem de 47.12. O Claude fez os passos no Chrome do dono e no Xiaomi dele, pelo cabo; o dono subiu o `.aab`, rodou as builds do iOS no terminal dele e colou o Issuer ID.
+
+1. **Android, teste interno:** a versão 8 (EAS `2f29eb82`, runtime `0e7c68ed…`), subida pelo dono na faixa de teste interno do Play. A conta do Xiaomi está na lista "Equipe ImagineUP", mas o Play só ofereceu a versão depois de aceito o convite da faixa (`https://play.google.com/apps/internaltest/4699192231680971391`), aceito pelo Claude no aparelho com o ok do dono. Instalada pelo Play às 22:17 de 09/12 (hora do aparelho) e conferida pelo `adb`:
+   - o domínio verificado (`pm get-app-links`);
+   - o `https://imagineup-painel.vercel.app/ranking?ref=...` abrindo a `MainActivity` direto na aba do Ranking, sem passar pelo navegador;
+   - a folha do Android com a imagem do cartão, com o código de convite, e o Instagram entre os destinos;
+   - nenhuma falha no logcat.
+
+   O Xiaomi continua testador da faixa interna; para sair, a mesma página do convite.
+
+2. **Android, produção:** a mesma versão 8, promovida sem subir o `.aab` de novo, a 100% (Brasil), com o texto de novidades de 47.12, item 5; a versão 6 (0.1.2) saiu da faixa. Envio 5 do Play às 01:19Z de 10/12 (22:19 de 09/12 em Brasília), publicado às 01:29Z: **no ar desde então** ("Última versão: 8 (0.1.3)"). Com a publicação gerenciada desligada, a versão vai ao ar assim que aprovada.
+3. **iOS, a assinatura:** duas builds falharam no Xcode porque o perfil não tinha o Associated Domains:
+   - a `934d52d4` reaproveitou o perfil de antes (`9AJXFH73WK`);
+   - a `53c1efc2`, depois de o `refazer-perfil-ios.ps1` apagar o perfil do projeto, criou um novo (`PA6DYFYF8U`), também sem ele.
+
+   A causa foi a armadilha de 46.5: no portal da Apple (Identifiers), a caixa "Associated Domains" do App ID estava desmarcada, embora a EAS dissesse que tinha ligado a capacidade. O Claude marcou a caixa (e não a "MDM Managed Associated Domains") com o ok do dono, por volta das 02:00Z de 10/12; a Apple invalidou os perfis do App ID, e a 3ª build refez o perfil e passou.
+
+4. **iOS, a build 10:** EAS `88c92f10`, 0.1.3 (10), runtime `fffd24f1…` (o de 47.12), commit `6d74d36`, terminada às 02:22:23Z de 10/12. O número é 10 porque as duas builds que falharam gastaram o 8 e o 9 (`appVersionSource` remoto). Enviada pelo `eas submit` (envio `466876aa`) e processada pela Apple em uns 8 minutos.
+5. **iOS, a revisão:** a versão 0.1.3 criada no App Store Connect, com a build 10 e o "O que há de novo" de 47.12, item 5. O campo vem com o texto da versão anterior, que foi apagado antes. As notas para a revisão são as da 0.1.2, sem mudança (3.998 de 4.000 caracteres). **Lançamento automático ao aprovar**, para todos de uma vez, sem a liberação em etapas, por escolha do dono ("Sim, lança ao aprovar"); na 0.1.2 foi manual. Enviada à revisão às 02:43Z de 10/12, e a versão está "Aguardando revisão".
+
+Pendências:
+
+- a revisão da Apple: aprovada, a versão vai ao ar sozinha; recusada, o motivo chega no App Store Connect;
+- o `minimumVersion` 0.1.3 (43.8), só com a versão nas duas lojas para todos e com o ok do dono;
+- os cards UP-23 e UP-46 no Notion, com o ok do dono;
+- o aviso do Play na produção (painel da versão 8): "A otimização de código DEX está abaixo do nosso limite", com a ofuscação em 1% e prazo até fevereiro de 2027. Resolve ligando a redução de código do Android (R8) numa próxima build, com testes do que a ofuscação pode quebrar. O painel também recomenda trocar APIs descontinuadas da exibição de ponta a ponta, sem prazo.
