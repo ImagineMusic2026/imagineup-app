@@ -3,8 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
 // Os outros domínios pelos arquivos, fora do index: o index do perfil puxa o
-// Firebase e fecharia um ciclo (a 1e, que ele exporta, importa este domínio),
-// e o das missões e o do ranking puxam telas.
+// Firebase, e o das missões e o do ranking puxam telas.
 import { rewardsRefresh } from '@/domains/missions/describe-rewards';
 import { missionKeys } from '@/domains/missions/queries';
 import { rewardsToast } from '@/domains/profile/action-rewards';

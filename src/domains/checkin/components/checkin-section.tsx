@@ -3,7 +3,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { pillMinHeight } from '@/components/pill';
 import { PointsToast } from '@/components/points-toast';
-// O `RevealExpandable` pelo arquivo: o index do perfil puxa o Firebase e fecharia um ciclo (a 1e).
+// O `RevealExpandable` pelo arquivo: o index do perfil puxa o Firebase.
 import { RevealExpandable } from '@/domains/profile/components/expandable';
 import { useIsOnline } from '@/hooks/use-is-online';
 import { useScreenReaderEnabled } from '@/hooks/use-screen-reader-enabled';

@@ -609,9 +609,6 @@
       "done": "Check-in de hoje feito. {{streak}}.",
       "openHint": "Abre o check-in diário",
       "closeHint": "Fecha o check-in diário"
-    },
-    "profile": {
-      "label": "Sequência de check-in: {{streak}}"
     }
   },
   "rewards": {
