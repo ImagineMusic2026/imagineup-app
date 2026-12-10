@@ -20,7 +20,7 @@ export interface CheckinView {
 }
 
 /**
- * O check-in diário pronto para a tela (o card da Início e a pílula da 1e),
+ * O check-in diário pronto para a tela (o ícone e o card da Início),
  * com a virada do dia: quando o relógio passa do `resetsAt`, o estado de ontem
  * some na hora e a consulta busca o de hoje, sem esperar o fã puxar a tela
  * (como a missão do dia, no `useDailyMission`). Enquanto o de hoje não chega
@@ -36,7 +36,7 @@ export function useCheckin(): CheckinView {
 
   useEffect(() => {
     if (rollover === 'current') return;
-    // Sem cancelar a busca que já vai: a Início e a 1e pedem juntas.
+    // Sem cancelar a busca que já vai: o ícone e o card da Início pedem juntos.
     void client.invalidateQueries({ queryKey: checkinKeys.state() }, { cancelRefetch: false });
   }, [rollover, now, client]);
 

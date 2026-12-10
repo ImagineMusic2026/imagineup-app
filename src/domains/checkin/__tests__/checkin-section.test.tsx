@@ -23,7 +23,6 @@ import { useSuspensionStore } from '@/stores/suspension';
 
 import { CheckinHeaderButton } from '../components/checkin-header-button';
 import { CLOSE_AFTER_CHECKIN_MS, CheckinSection } from '../components/checkin-section';
-import { CheckinStreakPill } from '../components/checkin-streak-pill';
 import { checkinFixture } from '../fixtures';
 import { useCheckinPanel } from '../hooks/use-checkin-panel';
 import { checkinKeys } from '../keys';
@@ -229,13 +228,7 @@ afterEach(() => {
 
 describe('check-in da Início: o que aparece', () => {
   it('nas fixtures, o check-in de exemplo nasce desligado, como a chave do servidor: nada aparece, nada é anunciado e nada vibra', async () => {
-    render(
-      <>
-        <CheckinHome />
-        <CheckinStreakPill />
-      </>,
-      { wrapper },
-    );
+    render(<CheckinHome />, { wrapper });
 
     await settled('success');
     expect(client.getQueryData(checkinKeys.state())).toMatchObject({ enabled: false, cycle: [] });
@@ -366,7 +359,6 @@ describe('check-in da Início: o que aparece', () => {
     await reconnect();
     view.unmount();
     render(<CheckinHome />, { wrapper });
-    render(<CheckinStreakPill />, { wrapper });
     await pull();
     await refocus();
     await reconnect();
@@ -899,67 +891,6 @@ describe('check-in da Início: a virada do dia', () => {
     act(() => jest.advanceTimersByTime(60_000));
     await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
     expect(screen.getByRole('header', { name: 'Check-in diário. 4 dias seguidos.' })).toBeTruthy();
-  });
-});
-
-describe('pílula da sequência na 1e', () => {
-  it('mostra a sequência que vale agora, com a chama e o rótulo próprio, sem anúncio', async () => {
-    checkinFixture.setEnabled(true);
-    render(<CheckinStreakPill />, { wrapper });
-    expect(screen.toJSON()).toBeNull();
-
-    expect(await screen.findByLabelText('Sequência de check-in: 4 dias seguidos')).toBeTruthy();
-    expect(screen.getByText('4 dias seguidos')).toBeTruthy();
-    expect(announcements()).toEqual([]);
-    expect(haptics.trigger).not.toHaveBeenCalled();
-  });
-
-  it('lê a mesma consulta do card: o check-in feito na Início sobe a sequência na 1e', async () => {
-    checkinFixture.setEnabled(true);
-    render(
-      <>
-        <CheckinHome />
-        <CheckinStreakPill />
-      </>,
-      { wrapper },
-    );
-    expect(await screen.findByLabelText('Sequência de check-in: 4 dias seguidos')).toBeTruthy();
-
-    fireEvent.press(await openAction());
-
-    expect(await screen.findByLabelText('Sequência de check-in: 5 dias seguidos')).toBeTruthy();
-  });
-
-  it.each<[string, () => void]>([
-    ['a chave desligada', () => get.mockResolvedValue({ data: OFF })],
-    [
-      'a sequência em 0',
-      () => get.mockResolvedValue({ data: { ...PENDING, streak: 0, cycleDay: 1 } }),
-    ],
-    ['a api de antes (404)', () => get.mockRejectedValue(routeMissing())],
-    ['a consulta falhando', () => get.mockRejectedValue(new Error('fora do ar'))],
-  ])('com %s, nada aparece e nada é anunciado', async (_name, answer) => {
-    mockDataSource = 'api';
-    answer();
-    render(<CheckinStreakPill />, { wrapper });
-
-    await waitFor(() =>
-      expect(client.getQueryState(checkinKeys.state())?.status).not.toBe('pending'),
-    );
-    await act(async () => {
-      await jest.advanceTimersByTimeAsync(0);
-    });
-    expect(screen.toJSON()).toBeNull();
-    expect(get).toHaveBeenCalledTimes(1);
-    expect(announcements()).toEqual([]);
-  });
-
-  it('com um dia seguido, o texto vai no singular', async () => {
-    mockDataSource = 'api';
-    get.mockResolvedValue({ data: { ...PENDING, streak: 1, cycleDay: 2, todayPoints: 3 } });
-    render(<CheckinStreakPill />, { wrapper });
-    expect(await screen.findByLabelText('Sequência de check-in: 1 dia seguido')).toBeTruthy();
-    expect(screen.getByText('1 dia seguido')).toBeTruthy();
   });
 });
 

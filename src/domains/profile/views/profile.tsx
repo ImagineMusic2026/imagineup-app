@@ -13,7 +13,6 @@ import { SectionHeader } from '@/components/section-header';
 import { SkeletonGroup } from '@/components/skeleton';
 import { Text } from '@/components/text';
 import { useFanCentralsQuery } from '@/domains/artists';
-import { CheckinStreakPill } from '@/domains/checkin';
 import { useAnnounceWhen } from '@/hooks/use-announce-when';
 import { useTabBarInset } from '@/hooks/use-tab-bar-inset';
 import { t, type TranslationKey } from '@/i18n';
@@ -162,11 +161,9 @@ function pointsNumbers(points: Points): ReactNode {
 }
 
 /**
- * O selo, a barra e o "Faltam ..." do nível, embaixo da bio. Com o nível na
- * tela, a sequência do check-in diário (seção 40) vem logo embaixo, numa
- * pílula com foco próprio, fora do rótulo do nível: ela só aparece com a
- * chave do servidor ligada e a sequência valendo, e, como chega depois do
- * bloco, entra em fade por valor animado, sem `entering`.
+ * O selo, a barra e o "Faltam ..." do nível, embaixo da bio. A sequência do
+ * check-in diário não aparece aqui: ela fica no card do check-in da Início
+ * (seção 40; a pílula "N dias seguidos" saiu da 1e em 10/12/2026, 40.16).
  */
 function LevelSection({ points, celebration }: { points: Points; celebration: number | null }) {
   if (points.status === 'ready') {
@@ -177,7 +174,6 @@ function LevelSection({ points, celebration }: { points: Points; celebration: nu
           celebration={celebration}
           testID="profile-level"
         />
-        <CheckinStreakPill style={styles.streak} />
       </Animated.View>
     );
   }
@@ -447,9 +443,6 @@ const styles = StyleSheet.create({
   },
   level: {
     marginTop: spacing.lg,
-  },
-  streak: {
-    marginTop: spacing.sm,
   },
   // O alvo de 44 dos botões desenhados com 36 deixa 4 de sobra em cima.
   actions: {

@@ -7,7 +7,7 @@ import { formatNumber, formatPointsDelta, formatPointsSpoken } from '@/utils/num
 import type { CheckinState } from './types';
 
 // O que o fã vê do check-in diário a partir do `GET /me/checkin`, sem React:
-// se o card e a pílula aparecem, a virada do dia e os textos da tela e do
+// se o ícone e o card aparecem, a virada do dia e os textos da tela e do
 // leitor. Puro, para o teste em tabela. O aparelho nunca calcula o dia de São
 // Paulo, a sequência nem os pontos: tudo aqui só lê o que o servidor mandou.
 
@@ -248,11 +248,6 @@ export function headerButtonLabel(state: CheckinState): string {
   return t('checkin.header.pendingWithPoints', {
     points: formatPointsSpoken(state.todayPoints),
   });
-}
-
-/** A pílula da 1e para o leitor de tela: "Sequência de check-in: 4 dias seguidos". */
-export function streakPillLabel(streak: number): string {
-  return t('checkin.profile.label', { streak: streakText(streak) });
 }
 
 /**

@@ -5,8 +5,8 @@ import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
 import { motion } from '@/theme';
 
 /**
- * O que chega do check-in depois de a tela aparecer (o card da Início, a
- * pílula da 1e) entra em fade por um valor animado, e não pelo `entering` do
+ * O que chega do check-in depois de a tela aparecer (o ícone e o card da
+ * Início) entra em fade por um valor animado, e não pelo `entering` do
  * Reanimated: o estado vem do servidor com a tela já montada, e o `FadeIn` de
  * layout nesse caso já apagou a tela inteira no Android (o `useEnterFade` da
  * missão do dia, em CLAUDE.md, "Animação e haptics"). Com reduzir movimento,

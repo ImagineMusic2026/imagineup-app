@@ -16,7 +16,6 @@ import {
   isMissingRoute,
   liveCheckin,
   nextCheckinPoints,
-  streakPillLabel,
   streakText,
   trackLabel,
   type CheckinCellStatus,
@@ -223,11 +222,6 @@ describe('os textos do check-in', () => {
   ])('o botão %s', (_name, value, text, label) => {
     expect(actionText(value)).toBe(text);
     expect(actionLabel(value)).toBe(label);
-  });
-
-  it('a pílula da 1e diz a sequência', () => {
-    expect(streakPillLabel(4)).toBe('Sequência de check-in: 4 dias seguidos');
-    expect(streakPillLabel(1)).toBe('Sequência de check-in: 1 dia seguido');
   });
 });
 
