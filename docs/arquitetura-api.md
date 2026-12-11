@@ -11248,7 +11248,7 @@ Trava: nada muda o fingerprint do app. O `expo-file-system` vem com o `expo` (`~
 - Emulador (`fan-data.emulator.test.ts`, "a cópia dos dados pelo próprio fã no app"): a Camila baixa só os próprios dados com o uid e o e-mail da Bia no corpo, e o arquivo é igual, chave por chave, ao que o painel monta para ela (salvo o `geradoEm`); o teto de 3, com o 4º começo em 429 e a repetição sem contar, as leituras da Bia com a chave da Camila em 409, as três entradas da auditoria só com o uid e a chave guardada sem nada do arquivo; e o suspenso que baixa.
 - App (jest): `my-data/__tests__/collect.test.ts` (as páginas até o `after` null, o começo e a página fora do formato, o `after` repetido, a ordem do arquivo, o texto e o nome); `navigation/__tests__/my-data.test.tsx` (a entrada pelos Ajustes, o arquivo do painel com todas as partes e sem uid nem e-mail no pedido, a folha e o "Compartilhar de novo" sem outro pedido, o teto, a falha incerta com a mesma chave, o 409 com outra chave, sem rede e as fixtures); `settings.test.tsx` (a linha na ordem e a navegação); `refusal.test.ts` e `data-source.test.ts`.
 
-**Publicação (quando o dono mandar)**
+**Publicação** (feita em 11/12/2026, abaixo)
 
 1. As funções, pela regra geral de "Publicar": o `api` muda (as rotas e o `accounts`), o `exportFanData` e o `deleteFanAccount` passam pelo `read.ts`, e o teto novo entra no `points/config.ts` e no `moderation/model.ts`, que quase todas as funções importam. Nenhum índice novo: as leituras são as do painel.
 2. Depois, o EAS Update do canal `production` ao runtime 0.1.3, com o fingerprint conferido antes (Android `0e7c68ed`, iOS `fffd24f1`). A linha só aparece com o app novo; o app de antes não chama as rotas.
@@ -11256,8 +11256,26 @@ Trava: nada muda o fingerprint do app. O `expo-file-system` vem com o `expo` (`~
 
 **Pendências**
 
-- O texto da política de privacidade (seção 12) e o FAQ do site podem citar o caminho do app, fora deste branch.
+- O texto da política de privacidade (seção 12) e o FAQ do site, com o caminho do app, estão no PR #19 do `imagineup-LP` (rascunho). Ele só sai depois de o e-mail da equipe estar cadastrado na Apple como remetente, com o SPF e o DKIM do domínio da cliente no DNS.
+- O rótulo do `data_export` na Régua do painel (item 3 acima).
 - O arquivo fica no cache do app até o próximo pedido, e o sistema pode apagá-lo. Sair da conta não o apaga.
+
+**No ar (11/12/2026)**
+
+Com o ok do dono ("Pode publicar"), depois do merge do PR #147 (`main` `3f79a40`, 10/12/2026 às 22:21:11Z), tudo pelo Claude, no Git Bash, da worktree de deploy na `main` `b8cb4a9` (só documentação depois do `3f79a40`), com o `functions/.env.imagine-up-app` igual ao do checkout principal e o build das funções antes. Desde a publicação de 40.17 (`282e48a`), nada mudou nas regras, nos índices nem nos `package.json`.
+
+1. **Funções:** as 70, nos 5 lotes de `Projetos/protecao-imagineup/lotes-checkin.txt` (15, 15, 15, 15 e 10), conferidos contra o `index.ts` (as mesmas 70, nenhuma nova), com 3 min entre os lotes, de 10:17:38Z a 10:39:23Z, sem erro de cota e sem silenciar os alertas. Depois de cada lote, a `api`: saúde 200, `/app/version` 200, `/me/wallet` 401 e `POST /me/data-export` 401 (antes do lote 1, 404). No fim:
+   - as 70 `ACTIVE`, todas atualizadas depois das 10:17Z, e a `api` na revisão `api-00020-xeh`;
+   - as 60 chamáveis com o `allUsers` (`check-public-functions.mjs`), nenhuma barrada;
+   - nenhum erro da `api` nos logs desde as 10:17Z;
+   - o `rankingTick` com 200 às 10:17Z, às 10:27Z e às 10:39Z.
+2. **EAS Update do canal `production`**, logo depois, da mesma pasta, com o `EXPO_NO_DOTENV=1` e as duas variáveis de 42.7. Os fingerprints, conferidos antes, deram os das builds 0.1.3 das lojas (Android `0e7c68ed…`, build 8, e iOS `fffd24f1…`, build 10):
+   - o grupo `da077f4d` no Android (runtime `0e7c68ed`);
+   - o grupo `9a9a372c` no iPhone (runtime `fffd24f1`);
+   - o `01a264b8` no rodapé dos Ajustes, nos dois.
+
+   Da `282e48a` à `b8cb4a9`, o único código do app que mudou é o desta seção.
+3. **Ainda não visto num aparelho:** o botão "Baixar meus dados" e a folha de compartilhar com o arquivo.
 
 ## 34. Fã-clube gerido pelo fã, com o prêmio ao gestor
 
