@@ -14709,6 +14709,18 @@ Os binários 0.1.0 (os runtimes Android `6924bd1b370b3dd93d49799cbdf57c29573359c
 - **Para desfazer:** apagar os dois campos (ou o documento) no console do Firebase, ou baixar o valor; o app solta em uns 2 minutos (43.1, decisão 6).
 - **Depois:** o `enforce` (etapa 6 de 42.9), com a leitura do log do `monitor` (42.11.1).
 
+### 43.9 O mínimo 0.1.3 (11/12/2026)
+
+- **O pedido:** com a 0.1.3 no ar nas duas lojas (47.13), o dono decidiu subir a versão mínima ("Sobe para 0.1.3"), sabendo que quem está na 0.1.2 passa a ver o aviso sem saída até atualizar. A recomendação do Claude era deixar em 0.1.2, porque a 0.1.3 só traz novidades (o cartão e os App Links), nada que o servidor exija. A parte dos fãs já na 0.1.3 não foi medida antes.
+- **Antes de gravar:**
+  - no Google Play, a versão 8 (0.1.3) estava em 100% desde as 01:29Z de 10/12; na App Store, a consulta pública da loja no Brasil dava a 0.1.3, liberada às 20:28:52Z de 10/12, com o iOS 16.4 como mínimo, o mesmo da 0.1.2;
+  - a 0.1.3 roda nos mesmos aparelhos da 0.1.2: da `main` `53b9ffc` à de hoje, nada mudou no SDK mínimo do Android nem no iOS mínimo;
+  - a `GET /app/version` devolvia `{"minimumVersion":{"android":"0.1.2","ios":"0.1.2"}}`, igual ao `config/app`.
+- **A gravação:** às 09:36:36Z (06:36 em Brasília), pelo Claude, pela API REST do Firestore, com o token do `gcloud`: um `PATCH` com `updateMask` só em `minimumVersion.android` e `minimumVersion.ios`, os dois em "0.1.3", e com `currentDocument.exists=true`.
+- **A conferência:** às 09:37:39Z, passado o minuto do cache, a rota devolveu `{"minimumVersion":{"android":"0.1.3","ios":"0.1.3"}}`, e 8 leituras seguidas deram o mesmo, com 200 e `Cache-Control: no-store`; a saúde deu 200. Pelo PowerShell, como em 43.8.
+- **O efeito:** quem está na 0.1.2 ou antes, a partir da 0.1.1, vê o aviso em tela inteira, sem saída (43.1, decisão 3), até atualizar pela loja. A 0.1.3 passa. Os binários 0.1.0 não têm o aviso (43.6).
+- **Para desfazer:** voltar os dois campos para "0.1.2" no console do Firebase; o app solta em uns 2 minutos (43.1, decisão 6).
+
 ## 44. Menos pedidos à `api`: as consultas por aba e por tipo de dado
 
 Origem: o estudo de consumo e custo de 30/11/2026 (`imagine-up-app`, só leitura). Cada pedido à `api` custa uns 5 leituras do Firestore, uns 70 ms de CPU faturável e 4,2 KB de log, e o custo cresce quase todo com o número de pedidos. A abertura fria fazia uns 11 pedidos; a volta ao app depois de 60 s, de 9 a 15; e cada ação que rende ponto, mais 8 a 10. O pedido: reduzir uns 40% dos pedidos por fã ativo por dia, sem perder frescor onde importa, pelas quatro alavancas do estudo (o `staleTime` por tipo de dado, a 1ª página das listas na volta ao app, a Explorar fora da abertura fria e a carteira pela resposta das ações).
@@ -15151,7 +15163,7 @@ Não visto: a folha da imagem (pede um dev client novo, com o `expo-sharing`), o
 2. **Feito em 09/12/2026:** o PR #141 do app, com os 3 checks verdes, mesclado às 20:44:25Z (`main` `0a5189e`). O registro do site no ar chegou à branch depois do merge e veio num PR à parte.
 3. **Feito em 09 e 10/12/2026 (47.13):** as builds 0.1.3 de um clone normal (42.8), com as duas variáveis: o Android pelo Claude; o iOS no terminal do dono, interativo, que sincroniza o Associated Domains no App ID (se a sincronização não guardar, como o App Attest, marcar à mão no portal da Apple).
 4. **Feito em 09/12/2026 (47.13):** antes de enviar, a folha da imagem e os App Links no Xiaomi do dono, pela faixa de teste interno do Play (decisão do dono de 09/12/2026); a mesma versão é depois promovida à produção, sem subir o `.aab` de novo.
-5. **No ar nas duas lojas desde 10/12/2026 (47.13):** o envio às lojas e a liberação, com o mesmo texto de novidades nas duas, aprovado pelo dono em 09/12/2026: "Agora você compartilha sua posição no Ranking como uma imagem pronta para os stories, com o seu código de convite. E os links do ImagineUP abrem direto no app." Depois, o `minimumVersion`; as notas no Notion (UP-23 e UP-46) saíram em 11/12/2026.
+5. **No ar nas duas lojas desde 10/12/2026 (47.13):** o envio às lojas e a liberação, com o mesmo texto de novidades nas duas, aprovado pelo dono em 09/12/2026: "Agora você compartilha sua posição no Ranking como uma imagem pronta para os stories, com o seu código de convite. E os links do ImagineUP abrem direto no app." Depois, as notas no Notion (UP-23 e UP-46) e o `minimumVersion` 0.1.3 (43.9), em 11/12/2026.
 
 **O site no ar** (09/12/2026, das 20:44 às 20:46Z, de fora, com o `curl` e o navegador do PC):
 
@@ -15181,8 +15193,8 @@ Com o "publica nas lojas" do dono (09/12/2026), na ordem de 47.12. O Claude fez 
 4. **iOS, a build 10:** EAS `88c92f10`, 0.1.3 (10), runtime `fffd24f1…` (o de 47.12), commit `6d74d36`, terminada às 02:22:23Z de 10/12. O número é 10 porque as duas builds que falharam gastaram o 8 e o 9 (`appVersionSource` remoto). Enviada pelo `eas submit` (envio `466876aa`) e processada pela Apple em uns 8 minutos.
 5. **iOS, a revisão:** a versão 0.1.3 criada no App Store Connect, com a build 10 e o "O que há de novo" de 47.12, item 5. O campo vem com o texto da versão anterior, que foi apagado antes. As notas para a revisão são as da 0.1.2, sem mudança (3.998 de 4.000 caracteres). **Lançamento automático ao aprovar**, para todos de uma vez, sem a liberação em etapas, por escolha do dono ("Sim, lança ao aprovar"); na 0.1.2 foi manual. Enviada à revisão às 02:43Z de 10/12, e a versão está "Aguardando revisão".
 6. **iOS, no ar:** aprovada pela Apple e lançada sozinha em 10/12/2026. A consulta pública da loja no Brasil (`itunes.apple.com/lookup`) dá a 0.1.3, liberada às 20:28:52Z (17:28 em Brasília), com o iOS 16.4 como mínimo, e o App Store Connect mostra "Pronto para distribuição" (os dois conferidos pelo Claude em 11/12/2026). Os Universal Links e o cartão no iPhone ainda não foram vistos num aparelho. No mesmo dia, os cards UP-23 e UP-46 do Notion ganharam a linha de 11/12/2026, com o ok do dono.
+7. **O mínimo 0.1.3:** gravado nos dois sistemas em 11/12/2026, às 09:36:36Z, pela decisão do dono (43.9).
 
 Pendências:
 
-- o `minimumVersion` 0.1.3 (43.8), só com a versão nas duas lojas para todos e com o ok do dono;
 - o aviso do Play na produção (painel da versão 8): "A otimização de código DEX está abaixo do nosso limite", com a ofuscação em 1% e prazo até fevereiro de 2027. Resolve ligando a redução de código do Android (R8) numa próxima build, com testes do que a ofuscação pode quebrar. O painel também recomenda trocar APIs descontinuadas da exibição de ponta a ponta, sem prazo.
