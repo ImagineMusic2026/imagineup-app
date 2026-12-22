@@ -46,6 +46,7 @@ const LABEL_MAX_FONT_SCALE = maxFontScaleOf('chip');
 export interface RankingPeriodSwitchProps {
   value: RankingPeriod;
   onChange: (period: RankingPeriod) => void;
+  /** Só margem: o trilho é absoluto e passa por cima de um `padding` daqui. */
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }

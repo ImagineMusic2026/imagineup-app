@@ -149,11 +149,12 @@ export const typography = {
     textTransform: 'uppercase',
   },
   // 9,5 px vem do protótipo e fica abaixo do mínimo recomendado. Revisar com a
-  // cliente antes de travar a tab bar. Entrelinha colada no corpo, como a
-  // entrelinha 1 do protótipo, para a barra ficar na altura do desenho: a
-  // Manrope não corta descendente como a Sora.
-  tabLabel: { fontFamily: fonts.manropeSemiBold, fontSize: 9.5, lineHeight: 10 },
-  tabLabelActive: { fontFamily: fonts.manropeBold, fontSize: 9.5, lineHeight: 10 },
+  // cliente antes de travar a tab bar. A entrelinha é a natural da Manrope (1,366
+  // do corpo): o Android recorta o texto na linha, e a de 10, colada no corpo
+  // como no protótipo, comia o pé do "g" e do "p" ("Ranking", "Explorar"). Quem
+  // segura a altura do desenho é a margem do rótulo, na `TabBar`.
+  tabLabel: { fontFamily: fonts.manropeSemiBold, fontSize: 9.5, lineHeight: 13 },
+  tabLabelActive: { fontFamily: fonts.manropeBold, fontSize: 9.5, lineHeight: 13 },
 } as const satisfies Record<string, TextStyle>;
 
 export type TypographyVariant = keyof typeof typography;
