@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { router, Stack } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
-import { AccessibilityInfo, ScrollView, Text } from 'react-native';
+import { AccessibilityInfo, ScrollView, StyleSheet, Text } from 'react-native';
 
 import RankingRoute from '@/app/(tabs)/(ranking)/ranking';
 import { followFixture } from '@/domains/artists/fixtures';
@@ -14,7 +14,7 @@ import { t } from '@/i18n';
 import { api } from '@/services/api';
 import { fixtureWallet, setFixtureNow } from '@/services/fixtures';
 import { haptics } from '@/services/haptics';
-import { motion } from '@/theme';
+import { motion, spacing } from '@/theme';
 
 // O build do Firebase que o Jest resolve é ESM; o card "Você" lê o nome do
 // perfil, que vem do Firestore.
@@ -421,6 +421,13 @@ describe('ranking (1f)', () => {
     expect(await screen.findByRole('button', { name: ME_GLOBAL })).toBeTruthy();
     expect(screen.getByText('Temporada de São João · encerra em 12 dias')).toBeTruthy();
     expect(haptics.trigger).not.toHaveBeenCalledWith('rankUp');
+  });
+
+  it('o "Temporada | Semana" fica na margem da tela, por fora: o trilho passa por cima de um padding', async () => {
+    renderRouter(appTree, { initialUrl: '/ranking' });
+    const style = StyleSheet.flatten((await screen.findByTestId('ranking-period')).props.style);
+    expect(style.marginHorizontal).toBe(spacing.gutter);
+    expect(style.paddingHorizontal).toBeUndefined();
   });
 
   it('com a API, a semana pede `period=week` no ranking e na posição do fã', async () => {

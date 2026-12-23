@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 
 import { colors, layout } from '@/theme';
@@ -62,6 +63,11 @@ describe('CentralCard', () => {
     render(<CentralCard central={{ ...JUNINHO, fanCount: 1 }} />);
     expect(screen.getByText('novo')).toBeTruthy();
     expect(screen.queryByText(/pts$/)).toBeNull();
+  });
+
+  it('a foto 3:4 fica perto do topo: pelo centro, a janela 4:3 cortava o rosto', () => {
+    render(<CentralCard central={{ ...NETTO, photoURL: 'https://example.com/netto.jpg' }} />);
+    expect(screen.UNSAFE_getByType(Image).props.contentPosition).toEqual({ top: '15%' });
   });
 
   it('sem foto, as iniciais do artista ficam como imagem, fora do leitor', () => {

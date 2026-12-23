@@ -524,7 +524,7 @@ export function RankingScreen() {
           value={period}
           onChange={setPeriod}
           testID="ranking-period"
-          style={[styles.gutter, styles.period]}
+          style={styles.period}
         />
       ) : null}
       <RankingScopeChips
@@ -688,8 +688,11 @@ const styles = StyleSheet.create({
   chips: {
     marginTop: -CHIPS_OVERLAP,
   },
+  // Margem, e não o `gutter`: o trilho é absoluto e cobre o componente inteiro,
+  // então um respiro por dentro o deixava de ponta a ponta da tela.
   period: {
     marginTop: -PERIOD_OVERLAP,
+    marginHorizontal: spacing.gutter,
   },
   chipsBelowPeriod: {
     marginTop: CHIPS_TOP,

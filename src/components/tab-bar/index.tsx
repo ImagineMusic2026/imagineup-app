@@ -13,7 +13,7 @@ import { PressableScale } from '@/components/pressable-scale';
 import { Text } from '@/components/text';
 import { t } from '@/i18n';
 import type { HapticEvent } from '@/services/haptics';
-import { blur, colors, layout, motion, radii, shadows, spacing } from '@/theme';
+import { blur, colors, layout, motion, radii, shadows, spacing, typography } from '@/theme';
 import { withAlpha } from '@/utils/color';
 
 import { CenterMenu, type CenterMenuAction } from './center-menu';
@@ -53,6 +53,12 @@ const SOLID_ON = ['/ranking'];
 // toque. hitSlop não serve aqui: no Fabric do iOS, toque fora do pai não chega.
 const ITEM_PADDING_TOP = 11;
 
+// O rótulo ocupa 10 de altura, a entrelinha 1 do protótipo, com a linha de 13
+// que o Android precisa para não cortar o "g" e o "p": a sobra, metade em cima
+// e metade embaixo, sai na margem, e nem o texto nem a barra mudam de lugar.
+const LABEL_HEIGHT = 10;
+const LABEL_OVERFLOW = (typography.tabLabel.lineHeight - LABEL_HEIGHT) / 2;
+
 // Os atalhos nascem um pouco acima da barra.
 const MENU_GAP = spacing.lg;
 
@@ -84,7 +90,12 @@ function TabButton({ item, onPress }: { item: TabItem; onPress: () => void }) {
       style={styles.item}
     >
       {item.renderIcon(color)}
-      <Text variant={item.focused ? 'tabLabelActive' : 'tabLabel'} color={color} numberOfLines={1}>
+      <Text
+        variant={item.focused ? 'tabLabelActive' : 'tabLabel'}
+        color={color}
+        numberOfLines={1}
+        style={styles.label}
+      >
         {item.label}
       </Text>
     </PressableScale>
@@ -290,6 +301,9 @@ const styles = StyleSheet.create({
     gap: spacing.iconLabelGap,
     paddingTop: ITEM_PADDING_TOP,
     minHeight: Math.max(layout.tabBarContentHeight, layout.minTouchTarget),
+  },
+  label: {
+    marginVertical: -LABEL_OVERFLOW,
   },
   centerButton: {
     width: 46,
