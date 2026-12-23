@@ -323,15 +323,18 @@ function serverAnswers(): void {
   });
 }
 
-/** Nenhuma rota do fã-clube além do `GET /me/fan-club`, nem o convite do compartilhar. */
-function expectOnlyTheGate(): void {
+/**
+ * Nenhuma rota do fã-clube além do `GET /me/fan-club`, nem o convite do compartilhar. `reads` são as
+ * leituras que a tela faz por outro motivo.
+ */
+function expectOnlyTheGate(reads: string[] = []): void {
   const { fetchMyFanClub, ...others } = mocked;
   expect(fetchMyFanClub).toHaveBeenCalled();
   for (const [name, fn] of Object.entries(others)) {
     if (typeof fn !== 'function') continue;
     expect([name, jest.mocked(fn).mock.calls.length]).toEqual([name, 0]);
   }
-  expect(api.get).not.toHaveBeenCalled();
+  expect(jest.mocked(api.get).mock.calls.map(([url]) => url)).toEqual(reads);
 }
 
 const announced = () => [
@@ -446,7 +449,8 @@ describe('antes da abertura (o 404 da api de antes), nada aparece e nada mais é
     await act(async () => undefined);
     expect(screen.queryByTestId('settings-fan-club-follows')).toBeNull();
     expect(screen.queryByText('Fã-clubes que sigo')).toBeNull();
-    expectOnlyTheGate();
+    // Só o número de "Meus convidados" (seção 51 da nota).
+    expectOnlyTheGate(['/me/progress']);
   });
 });
 
