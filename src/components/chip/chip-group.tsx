@@ -1,16 +1,17 @@
 import { useEffect, useRef } from 'react';
 import {
   Platform,
-  ScrollView,
   StyleSheet,
   View,
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  type ScrollView,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
 
+import { HorizontalScroll } from '@/components/horizontal-scroll';
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
 import { spacing } from '@/theme';
 import { revealOffset, type ScrollItemBox, type ScrollViewport } from '@/utils/reveal-in-scroll';
@@ -144,9 +145,8 @@ export function ChipGroup<T extends string>(props: ChipGroupProps<T>) {
       accessibilityRole={Platform.OS === 'android' && !props.multiple ? 'tablist' : undefined}
       style={style}
     >
-      <ScrollView
+      <HorizontalScroll
         ref={scrollRef}
-        horizontal
         showsHorizontalScrollIndicator={false}
         onLayout={handleViewportLayout}
         onContentSizeChange={() => revealOnMount()}
@@ -168,7 +168,7 @@ export function ChipGroup<T extends string>(props: ChipGroupProps<T>) {
             testID={testID ? `${testID}-${item.value}` : undefined}
           />
         ))}
-      </ScrollView>
+      </HorizontalScroll>
     </View>
   );
 }

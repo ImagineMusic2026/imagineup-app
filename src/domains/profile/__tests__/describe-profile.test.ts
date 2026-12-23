@@ -117,8 +117,9 @@ describe('números do fã', () => {
     ['points', 12_480, 'pontos'],
     ['points', 1, 'ponto'],
     ['points', 0, 'pontos'],
-    ['peopleBrought', 418, 'convidados'],
-    ['peopleBrought', 1, 'convidado'],
+    ['streak', 4, 'sequência'],
+    ['streak', 1, 'sequência'],
+    ['streak', 0, 'sequência'],
     ['seasons', 3, 'temporadas'],
     ['seasons', 1, 'temporada'],
     ['seasons', 0, 'temporadas'],
@@ -129,7 +130,10 @@ describe('números do fã', () => {
   it('o leitor ouve o número e o rótulo num foco só', () => {
     expect(statSpoken('points', 12_480)).toBe('12.480 pontos');
     expect(statSpoken('points', 1)).toBe('1 ponto');
-    expect(statSpoken('peopleBrought', 418)).toBe('418 convidados');
+    // A chama é só desenho: a frase diz de que sequência se trata.
+    expect(statSpoken('streak', 1_204)).toBe('Sequência de check-in: 1.204 dias');
+    expect(statSpoken('streak', 1)).toBe('Sequência de check-in: 1 dia');
+    expect(statSpoken('streak', 0)).toBe('Sequência de check-in: 0 dias');
     expect(statSpoken('seasons', 1)).toBe('1 temporada');
   });
 });

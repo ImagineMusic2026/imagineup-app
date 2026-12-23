@@ -130,7 +130,8 @@ export interface FanContact {
  * O perfil público de outro fã (`GET /fans/:fanId`, espelho do
  * `FanPublicProfile` das funções). Fechado (`restricted`: conta privada,
  * suspensa ou que bloqueou quem vê, sem dizer qual): só a foto, o nome e o @,
- * com a bio e as redes `null`. Completo sem nenhuma rede: `socials` `null`.
+ * com a bio, as redes e a sequência `null`. Completo sem nenhuma rede:
+ * `socials` `null`.
  * Nunca o gênero, a cidade, a conta privada nem a suspensão.
  */
 export interface FanPublicProfile {
@@ -142,6 +143,12 @@ export interface FanPublicProfile {
   restricted: boolean;
   bio: string | null;
   socials: FanSocials | null;
+  /**
+   * Os dias seguidos de check-in que valem agora (seção 52), 0 sem sequência.
+   * `null` no fechado e com o check-in desligado. Opcional: a `api` de antes
+   * não manda, e vale `null`.
+   */
+  streak?: number | null;
   /**
    * Quem vê bloqueou este fã (seção 29, decisão 7): a tela mostra
    * "Desbloquear" no lugar de "Bloquear". Depende só de quem pede, e nunca

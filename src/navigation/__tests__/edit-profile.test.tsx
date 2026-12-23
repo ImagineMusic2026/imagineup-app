@@ -557,7 +557,7 @@ describe('Editar perfil: o perfil vivo', () => {
   });
 
   it('a conta privada acompanha a escuta: a chave muda com o perfil', async () => {
-    const name = 'Conta privada. Os outros fãs não veem sua bio nem suas redes.';
+    const name = 'Conta privada. Os outros fãs não veem sua bio, suas redes nem sua sequência.';
     await openEditProfile({ ...CAMILA, privateAccount: true });
     expect(screen.getByRole('switch', { name, checked: true })).toBeTruthy();
 
@@ -1001,7 +1001,7 @@ describe('Editar perfil: detalhes', () => {
 
   it('a conta privada é uma chave só, com o checked e o rótulo com a meta', async () => {
     await openEditProfile();
-    const name = 'Conta privada. Os outros fãs não veem sua bio nem suas redes.';
+    const name = 'Conta privada. Os outros fãs não veem sua bio, suas redes nem sua sequência.';
     expect(screen.getByRole('switch', { name, checked: false })).toBeTruthy();
     // O aviso embaixo das redes, com a privada desligada, saiu a pedido do dono (03/11/2026).
     expect(screen.queryByText(/qualquer fã do ImagineUP vê/)).not.toBeOnTheScreen();

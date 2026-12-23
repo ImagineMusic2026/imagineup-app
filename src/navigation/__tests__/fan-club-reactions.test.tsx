@@ -9,6 +9,7 @@ import type { ReactTestInstance } from 'react-test-renderer';
 
 import ReportPostRoute from '@/app/denunciar-publicacao/[publicacaoId]';
 import PageRoute from '@/app/fa-clube/[clubeId]';
+import { HorizontalScroll } from '@/components/horizontal-scroll';
 import {
   fanClubKeys,
   FanClubFeedSection,
@@ -606,5 +607,9 @@ describe('a reação no card da Início (37.9, item 1)', () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByTestId('home-fan-club-post-p2-picker')).toBeNull();
+    // A fileira é a rolagem que ganha do arraste das abas.
+    expect(screen.UNSAFE_getAllByType(HorizontalScroll).map((row) => row.props.testID)).toContain(
+      'home-fan-club-feed-list',
+    );
   });
 });

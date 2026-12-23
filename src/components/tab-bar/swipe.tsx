@@ -40,6 +40,9 @@ interface TabRoute {
 // O deslize só começa depois de 20 pt na horizontal. As listas horizontais (os
 // carrosséis da Início, a trilha do card do check-in, os chips da 1f) pegam o
 // dedo antes, com 8 dp no Android e uns 10 pt no iOS, e rolam sem trocar de aba.
+// No Android isso só basta no dedo devagar: num deslize rápido, o primeiro
+// movimento já passa dos dois limites. Por isso elas usam o `HorizontalScroll`,
+// que ganha do arraste também aí, e uma fileira nova na base de uma aba também.
 const ACTIVE_OFFSET_X = 20;
 // O dedo que sobe ou desce 15 pt antes disso está rolando a tela.
 const FAIL_OFFSET_Y = 15;

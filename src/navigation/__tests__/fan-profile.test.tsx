@@ -231,6 +231,9 @@ describe('perfil público aberto por link (seção 28)', () => {
     expect(await screen.findByRole('header', { name: 'Thalita Santos' })).toBeTruthy();
     expect(view.getSegments()).toEqual(['fa', '[fanId]']);
     expect(screen.getByText('@thalitasan')).toBeTruthy();
+    // A sequência do check-in (seção 52), num foco só, que diz do que ela é.
+    expect(screen.getByLabelText('Sequência de check-in: 12 dias')).toBeTruthy();
+    expect(screen.getByText('12 dias seguidos', hidden)).toBeTruthy();
     expect(screen.getByText(THALITA.bio)).toBeTruthy();
     expect(screen.getByRole('header', { name: 'Redes sociais' })).toBeTruthy();
     for (const name of SOCIAL_LABELS) {
@@ -257,6 +260,8 @@ describe('perfil público aberto por link (seção 28)', () => {
     expect(await screen.findByRole('header', { name: 'Maria Clara Souza' })).toBeTruthy();
     expect(screen.getByText('@mariasou')).toBeTruthy();
     expect(screen.getByLabelText(EMPTY)).toBeTruthy();
+    // Sem sequência, a pílula não aparece.
+    expect(screen.queryByTestId('fan-profile-streak', hidden)).toBeNull();
     expect(screen.queryByText('Redes sociais', hidden)).toBeNull();
   });
 
@@ -265,6 +270,7 @@ describe('perfil público aberto por link (seção 28)', () => {
     expect(await screen.findByRole('header', { name: 'Aline Ferreira' })).toBeTruthy();
     expect(screen.getByLabelText(CLOSED)).toBeTruthy();
     expect(screen.queryByText(/Conta de teste privada/, hidden)).toBeNull();
+    expect(screen.queryByTestId('fan-profile-streak', hidden)).toBeNull();
     expect(screen.queryByText('Redes sociais', hidden)).toBeNull();
   });
 
@@ -306,6 +312,20 @@ describe('perfil público aberto por link (seção 28)', () => {
     fireEvent.press(screen.getByRole('button', { name: SOCIAL_LABELS[1] }));
     expect(Linking.openURL).toHaveBeenLastCalledWith('https://www.tiktok.com/@thalita.teste.up');
     expect(screen.queryByText('Não deu para abrir o link.')).toBeNull();
+  });
+
+  it('com a API, a sequência de 1 dia no singular', async () => {
+    mockFanApi(async () => ({ ...THALITA, streak: 1 }));
+    renderRouter(appTree, { initialUrl: '/fa/fa-rank-01' });
+    expect(await screen.findByLabelText('Sequência de check-in: 1 dia')).toBeTruthy();
+    expect(screen.getByText('1 dia seguido', hidden)).toBeTruthy();
+  });
+
+  it('com a API de antes da seção 52, sem o campo: a página de sempre, sem a pílula', async () => {
+    mockFanApi(async () => THALITA);
+    renderRouter(appTree, { initialUrl: '/fa/fa-rank-01' });
+    expect(await screen.findByText(THALITA.bio)).toBeTruthy();
+    expect(screen.queryByTestId('fan-profile-streak', hidden)).toBeNull();
   });
 
   it('com a API do emulador, as redes não abrem: as linhas sem toque e o aviso de exemplo', async () => {

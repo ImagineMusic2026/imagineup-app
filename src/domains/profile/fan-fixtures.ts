@@ -88,6 +88,15 @@ export const FAN_FIXTURE_DETAILS: Readonly<Record<string, FanFixtureDetails>> = 
   },
 };
 
+/**
+ * Os dias seguidos de check-in de exemplo (seção 52), pelo id do ranking; os
+ * outros, 0. Fora da tabela acima, que é a cópia do seed: ele não os grava.
+ */
+const FAN_FIXTURE_STREAKS: Readonly<Record<string, number>> = {
+  'fa-rank-01': 12,
+  'fa-rank-05': 7,
+};
+
 /** Os autores dos comentários de exemplo que são gente do ranking: o id do comentário e o do ranking. */
 export const COMMENT_AUTHOR_ALIASES: Readonly<Record<string, string>> = {
   'fa-thalita': 'fa-rank-01',
@@ -167,13 +176,14 @@ export function buildFanProfileFixture(fanId: string): FanPublicProfile {
   };
   const blockedByMe = fixtureBlocks.has(rankId);
   if (details && (details.privateAccount || details.suspended)) {
-    return { ...base, restricted: true, bio: null, socials: null, blockedByMe };
+    return { ...base, restricted: true, bio: null, socials: null, streak: null, blockedByMe };
   }
   return {
     ...base,
     restricted: false,
     bio: details?.bio ?? null,
     socials: details ? socialsOf(details.socials) : null,
+    streak: has(FAN_FIXTURE_STREAKS, rankId) ? FAN_FIXTURE_STREAKS[rankId]! : 0,
     blockedByMe,
   };
 }

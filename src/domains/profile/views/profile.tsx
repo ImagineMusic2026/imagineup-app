@@ -1,30 +1,31 @@
 import { router, useIsFocused } from 'expo-router';
-import { Settings } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { AccessibilityInfo, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { EmptyState } from '@/components/empty-state';
-import { Icon } from '@/components/icon';
 import { PageGlow } from '@/components/page-glow';
-import { PressableScale } from '@/components/pressable-scale';
 import { Screen } from '@/components/screen';
 import { SectionHeader } from '@/components/section-header';
 import { SkeletonGroup } from '@/components/skeleton';
-import { Text } from '@/components/text';
 import { useFanCentralsQuery } from '@/domains/artists';
+import { useCheckin } from '@/domains/checkin';
 import { useAnnounceWhen } from '@/hooks/use-announce-when';
 import { useTabBarInset } from '@/hooks/use-tab-bar-inset';
 import { t, type TranslationKey } from '@/i18n';
-import { colors, layout, motion, spacing } from '@/theme';
+import { colors, motion, spacing } from '@/theme';
 import { formatNumber } from '@/utils/number';
 
 import { AchievementsRow, AchievementsSkeleton } from '../components/achievement-tile';
 import { CentralRow, CentralRowsSkeleton } from '../components/central-row';
 import { LevelProgress, LevelProgressSkeleton } from '../components/level-progress';
-import { ProfileActions } from '../components/profile-actions';
+import { ProfileHeader } from '../components/profile-header';
 import { ProfileHero } from '../components/profile-hero';
-import { ProfileNumbers, ProfileNumbersSkeleton } from '../components/profile-numbers';
+import {
+  ProfileNumbers,
+  ProfileNumbersSkeleton,
+  type StreakStat,
+} from '../components/profile-numbers';
 import { SocialIcons } from '../components/social-icons';
 import { SuspendedNotice } from '../components/suspended-notice';
 import { levelFraction } from '../describe-profile';
@@ -39,10 +40,6 @@ import {
   useWatchMyProfile,
 } from '../queries';
 import type { MyProgress } from '../types';
-
-// O engrenagem de 21 com o traço do protótipo (.7, 1,7), num alvo de 44.
-const SETTINGS_ICON_SIZE = 21;
-const SETTINGS_ICON_STROKE = 1.7;
 
 /** Consulta que já parou de tentar: erro na tela e um anúncio só. */
 function settled(query: { isError: boolean; isFetching: boolean }): boolean {
@@ -65,34 +62,6 @@ async function retrySection(refetches: readonly Refetch[], loaded: TranslationKe
 
 /** O conteúdo que chega no lugar do esqueleto entra em fade (sem animação com reduzir movimento). */
 const CONTENT_ENTERING = FadeIn.duration(motion.duration.base);
-
-/**
- * "Meu perfil" com o Ajustes à direita (engrenagem, e não o sol do protótipo,
- * que seria lido como troca de tema num app só escuro).
- */
-function ProfileHeader() {
-  return (
-    <View style={styles.header}>
-      <Text variant="titleHeader" accessibilityRole="header">
-        {t('profile.title')}
-      </Text>
-      <PressableScale
-        onPress={() => router.push('/ajustes')}
-        accessibilityLabel={t('profile.settings')}
-        accessibilityHint={t('profile.settingsHint')}
-        testID="profile-settings"
-        style={styles.settings}
-      >
-        <Icon
-          icon={Settings}
-          size={SETTINGS_ICON_SIZE}
-          color={colors.textSecondary}
-          strokeWidth={SETTINGS_ICON_STROKE}
-        />
-      </PressableScale>
-    </View>
-  );
-}
 
 const hiddenFromReader = {
   accessible: false,
@@ -132,19 +101,27 @@ function usePoints(): Points {
   };
 }
 
+/** A sequência do check-in diário para o topo, da mesma consulta do card da Início. */
+function useStreak(): StreakStat {
+  const { state, loading } = useCheckin();
+  if (state) return state.streak;
+  return loading ? 'loading' : null;
+}
+
 /**
  * Os números ao lado do avatar, embaixo do nome. Enquanto chegam, o esqueleto
  * diz "Carregando seus pontos" (o do nível fica calado); se não vierem, nada
  * aqui (`null`, para o hero não guardar o vão), e o erro com "Tentar de novo"
  * vai no lugar do nível.
  */
-function pointsNumbers(points: Points): ReactNode {
+function pointsNumbers(points: Points, streak: StreakStat): ReactNode {
   if (points.status === 'ready') {
     return (
       <Animated.View entering={CONTENT_ENTERING}>
         <ProfileNumbers
           balance={points.balance}
-          stats={points.progress.stats}
+          streak={streak}
+          seasons={points.progress.stats.seasons}
           onPointsPress={() => router.push('/extrato')}
         />
       </Animated.View>
@@ -162,8 +139,8 @@ function pointsNumbers(points: Points): ReactNode {
 
 /**
  * O selo, a barra e o "Faltam ..." do nível, embaixo da bio. A sequência do
- * check-in diário não aparece aqui: ela fica no card do check-in da Início
- * (seção 40; a pílula "N dias seguidos" saiu da 1e em 10/12/2026, 40.16).
+ * check-in diário fica nos números do topo, e não aqui (seção 51; a pílula "N
+ * dias seguidos" saiu daqui em 10/12/2026, 40.16).
  */
 function LevelSection({ points, celebration }: { points: Points; celebration: number | null }) {
   if (points.status === 'ready') {
@@ -341,15 +318,14 @@ function useAnnounceProfileFailures(focused: boolean): void {
 
 /**
  * 1e. Meu perfil, com o topo no molde do perfil do Instagram (pedido do dono
- * de 26/10/2026, aprovado nas capturas): o avatar no anel do nível e, ao lado
- * dele, o nome, o @ e a cidade do Firestore (a escuta o mantém em dia) e,
- * embaixo deles, o saldo para resgatar (abre o extrato), os convidados e as
- * temporadas; embaixo do avatar, a bio, as redes, o nível com a barra até o
- * próximo, a sequência do check-in diário (seção 40, só com a chave ligada)
- * e os botões "Editar perfil" e "Convidar amigos"; depois, as conquistas e as
- * centrais do fã. Tudo o que é ponto vem do servidor. O brilho rosa com as
- * listras fica parado no topo e o conteúdo rola por cima; puxar para baixo
- * atualiza.
+ * de 26/10/2026, aprovado nas capturas): na linha do título, os ícones de
+ * editar, convidar e dos Ajustes (`ProfileHeader`); o avatar no anel do nível
+ * e, ao lado dele, o nome, o @ e a cidade do Firestore (a escuta o mantém em
+ * dia) e, embaixo deles, o saldo para resgatar (abre o extrato), a sequência do
+ * check-in e as temporadas; embaixo do avatar, a bio, as redes e o nível com a barra até
+ * o próximo; depois, as conquistas e as centrais do fã. Tudo o que é ponto vem
+ * do servidor. O brilho rosa com as listras fica parado no topo e o conteúdo
+ * rola por cima; puxar para baixo atualiza.
  */
 export function ProfileScreen() {
   const bottomInset = useTabBarInset();
@@ -359,6 +335,7 @@ export function ProfileScreen() {
   const profile = useMyProfileQuery();
   const progress = useMyProgressQuery();
   const points = usePoints();
+  const streak = useStreak();
   const { refreshing, refresh } = useProfileRefresh();
   const celebration = useLevelUp(progress.data?.level, focused);
   useAnnounceProfileFailures(focused);
@@ -391,7 +368,7 @@ export function ProfileScreen() {
           loading={identity.loading && !identity.name}
           level={progress.data?.level ?? null}
           levelFraction={progress.data ? levelFraction(progress.data) : 0}
-          numbers={pointsNumbers(points)}
+          numbers={pointsNumbers(points, streak)}
           testID="profile-hero"
           style={styles.hero}
         />
@@ -401,7 +378,6 @@ export function ProfileScreen() {
           style={styles.socials}
         />
         <LevelSection points={points} celebration={celebration} />
-        <ProfileActions testID="profile-actions" style={styles.actions} />
         <AchievementsSection />
         <CentralsSection />
       </ScrollView>
@@ -417,20 +393,6 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: spacing.gutter,
   },
-  // O título fica a 12 da área segura, no meio da linha de 44 do Ajustes.
-  header: {
-    minHeight: layout.minTouchTarget,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  // O ícone encosta na margem da tela, como no protótipo; a sobra do alvo fica para dentro.
-  settings: {
-    width: layout.minTouchTarget,
-    height: layout.minTouchTarget,
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-  },
   suspended: {
     marginTop: spacing.sm,
   },
@@ -443,10 +405,6 @@ const styles = StyleSheet.create({
   },
   level: {
     marginTop: spacing.lg,
-  },
-  // O alvo de 44 dos botões desenhados com 36 deixa 4 de sobra em cima.
-  actions: {
-    marginTop: spacing.md,
   },
   centrals: {
     gap: spacing.tileGap,

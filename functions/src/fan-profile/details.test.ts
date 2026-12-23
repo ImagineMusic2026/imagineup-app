@@ -688,6 +688,7 @@ describe('publicProfileOf', () => {
         tiktok: 'thalita.teste.up',
         x: 'thalitatesteup',
       },
+      streak: null,
       blockedByMe: false,
     });
     expect(Object.keys(profile).sort()).toEqual(
@@ -699,6 +700,7 @@ describe('publicProfileOf', () => {
         'restricted',
         'bio',
         'socials',
+        'streak',
         'blockedByMe',
       ].sort(),
     );
@@ -714,6 +716,7 @@ describe('publicProfileOf', () => {
       restricted: true,
       bio: null,
       socials: null,
+      streak: null,
       blockedByMe: false,
     });
     expect(publicProfileOf(UID, { ...thalita, privateAccount: true }, true, false)).toEqual(closed);
@@ -751,8 +754,17 @@ describe('publicProfileOf', () => {
         restricted: false,
         bio: null,
         socials: null,
+        streak: null,
         blockedByMe: false,
       },
+    );
+  });
+
+  it('a sequência do check-in (seção 52) só na completa: na fechada sai null, mesmo que venha', () => {
+    expect(publicProfileOf(UID, thalita, false, false, 12).streak).toBe(12);
+    expect(publicProfileOf(UID, thalita, false, false, 0).streak).toBe(0);
+    expect(publicProfileOf(UID, thalita, true, false, 12)).toEqual(
+      publicProfileOf(UID, thalita, true, false),
     );
   });
 

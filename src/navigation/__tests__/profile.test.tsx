@@ -146,8 +146,8 @@ function callsByUrl(): Record<string, number> {
 
 /**
  * A API por rota: o que não vier em `failing` responde como as fixtures. Rota
- * fora da lista (o check-in diário, `/me/checkin`, que a 1e não pede desde
- * 40.16) só responde quando o teste dá a resposta em `extra`.
+ * fora da lista só responde quando o teste dá a resposta em `extra`. O check-in
+ * diário (a sequência do topo, seção 51) nasce desligado, como no servidor.
  */
 function mockApi(failing: readonly string[], extra: Record<string, () => unknown> = {}): void {
   mockDataSource = 'api';
@@ -156,6 +156,7 @@ function mockApi(failing: readonly string[], extra: Record<string, () => unknown
     '/me/progress': () => buildMyProgressFixture(),
     '/me/achievements': () => buildMyAchievementsFixture(NOW),
     '/me/centrals': () => buildFanCentralsFixture(),
+    '/me/checkin': () => checkinFixture.state(),
     ...extra,
   };
   get.mockImplementation(async (url: string) => {
@@ -214,7 +215,9 @@ describe('perfil (1e)', () => {
     expect(await screen.findByLabelText(HERO)).toBeTruthy();
     expect(getDocMock).toHaveBeenCalled();
     expect(await screen.findByRole('button', { name: points('12.480') })).toBeTruthy();
-    expect(screen.getByLabelText('418 convidados')).toBeTruthy();
+    // Os convidados foram para os Ajustes (seção 51), e o check-in do exemplo nasce desligado.
+    expect(screen.queryByText(/convidados?/, hidden)).toBeNull();
+    expect(screen.queryByText('sequência', hidden)).toBeNull();
     // No lugar das playlists (fora do contrato).
     expect(screen.getByLabelText('3 temporadas')).toBeTruthy();
     expect(screen.getByRole('progressbar', { name: toNextLevel('2.520') })).toBeTruthy();
@@ -488,6 +491,7 @@ describe('perfil (1e)', () => {
         '/me/progress': 1,
         '/me/achievements': 1,
         '/me/centrals': 2,
+        '/me/checkin': 1,
       }),
     );
     expect(await screen.findByText('Não deu para carregar suas centrais.')).toBeTruthy();
@@ -495,35 +499,13 @@ describe('perfil (1e)', () => {
   });
 });
 
-// A sequência do check-in diário (seção 40) fica só no card da Início: a
-// pílula "N dias seguidos" saiu da 1e em 10/12/2026 (40.16 da nota), e o
-// perfil não pede mais o `/me/checkin`, nem na abertura nem no puxar para
-// atualizar.
-describe('perfil (1e): sem a sequência do check-in diário', () => {
-  it('com o exemplo do check-in ligado (4 dias seguidos), a 1e não mostra a sequência', async () => {
-    checkinFixture.setEnabled(true);
-    renderRouter(appTree, { initialUrl: '/perfil' });
+// A sequência do check-in diário voltou à 1e em 23/12/2026, como um dos números
+// do topo, no lugar dos convidados (seção 51 da nota). Vem da mesma consulta do
+// card da Início.
+describe('perfil (1e): a sequência do check-in diário', () => {
+  const STREAK = 'Sequência de check-in: 4 dias';
 
-    expect(await screen.findByLabelText(HERO)).toBeTruthy();
-    expect(screen.getByRole('progressbar', { name: toNextLevel('2.520') })).toBeTruthy();
-    await screen.findByTestId('profile-central-nettobrito');
-    expect(screen.queryByText(/seguidos?/, hidden)).toBeNull();
-    expect(screen.queryByLabelText(/Sequência de check-in/, hidden)).toBeNull();
-  });
-
-  it('com a API e a chave ligada, nem a abertura nem o puxar para atualizar pedem o check-in', async () => {
-    checkinFixture.setEnabled(true);
-    mockApi([], { '/me/checkin': () => checkinFixture.state() });
-    renderRouter(appTree, { initialUrl: '/perfil' });
-    await screen.findByTestId('profile-central-nettobrito');
-    await screen.findByLabelText('Top 20, conquistada');
-    expect(callsByUrl()).toEqual({
-      '/me/wallet': 1,
-      '/me/progress': 1,
-      '/me/achievements': 1,
-      '/me/centrals': 1,
-    });
-
+  const pullToRefresh = async (): Promise<void> => {
     const [scroll] = screen
       .UNSAFE_getAllByType(ScrollView)
       .filter((node) => node.props.refreshControl);
@@ -531,13 +513,54 @@ describe('perfil (1e): sem a sequência do check-in diário', () => {
     await act(async () => {
       await scroll.props.refreshControl.props.onRefresh();
     });
+  };
 
+  it('com a chave ligada, aparece entre os pontos e as temporadas', async () => {
+    checkinFixture.setEnabled(true);
+    renderRouter(appTree, { initialUrl: '/perfil' });
+
+    expect(await screen.findByLabelText(STREAK)).toBeTruthy();
+    expect(screen.getByText('sequência', hidden)).toBeTruthy();
+    expect(screen.getAllByTestId(/^profile-stat-/).map((cell) => cell.props.testID)).toEqual([
+      'profile-stat-points',
+      'profile-stat-streak',
+      'profile-stat-seasons',
+    ]);
+  });
+
+  it('com a API, pede o check-in uma vez na abertura e de novo no puxar para atualizar', async () => {
+    checkinFixture.setEnabled(true);
+    mockApi([]);
+    renderRouter(appTree, { initialUrl: '/perfil' });
+    expect(await screen.findByLabelText(STREAK)).toBeTruthy();
+    await screen.findByTestId('profile-central-nettobrito');
+    await screen.findByLabelText('Top 20, conquistada');
     expect(callsByUrl()).toEqual({
-      '/me/wallet': 2,
-      '/me/progress': 2,
-      '/me/achievements': 2,
-      '/me/centrals': 2,
+      '/me/wallet': 1,
+      '/me/progress': 1,
+      '/me/achievements': 1,
+      '/me/centrals': 1,
+      '/me/checkin': 1,
     });
-    expect(screen.queryByText(/seguidos?/, hidden)).toBeNull();
+
+    await pullToRefresh();
+    await waitFor(() => expect(callsByUrl()['/me/checkin']).toBe(2));
+  });
+
+  it('com o check-in falhando, a 1e segue inteira, sem a sequência, sem erro e sem anúncio', async () => {
+    checkinFixture.setEnabled(true);
+    mockApi(['/me/checkin']);
+    renderRouter(appTree, { initialUrl: '/perfil' });
+
+    expect(await screen.findByLabelText('3 temporadas')).toBeTruthy();
+    await screen.findByTestId('profile-central-nettobrito');
+    await waitFor(() =>
+      expect(screen.getAllByTestId(/^profile-stat-/).map((cell) => cell.props.testID)).toEqual([
+        'profile-stat-points',
+        'profile-stat-seasons',
+      ]),
+    );
+    expect(screen.queryByText(/Não deu para/)).toBeNull();
+    expect(announcements()).toEqual([]);
   });
 });

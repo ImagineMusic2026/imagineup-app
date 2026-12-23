@@ -6,6 +6,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { Card } from '@/components/card';
 import { EmptyState } from '@/components/empty-state';
+import { HorizontalScroll } from '@/components/horizontal-scroll';
 import { Icon } from '@/components/icon';
 import { SectionHeader } from '@/components/section-header';
 import { Skeleton, SkeletonGroup } from '@/components/skeleton';
@@ -71,6 +72,7 @@ function Carousel({ centrals }: { centrals: FanCentral[] }) {
     >
       <FlashList<FanCentral>
         horizontal
+        renderScrollComponent={HorizontalScroll}
         data={centrals}
         keyExtractor={(central) => central.artistId}
         renderItem={({ item }) => <CentralCard central={item} />}

@@ -14358,6 +14358,8 @@ O dono refez o card do check-in com outro assistente em 30/11/2026, na pasta pri
 
 ### 40.16 A sequência sai do perfil (10/12/2026)
 
+Revista em 23/12/2026: a sequência voltou à 1e como um dos números do topo (seção 51). A pílula continua fora.
+
 Pedido do dono de 10/12/2026, com o print da pílula "4 dias seguidos" da 1e: "pode tirar isso de la pq no calendario ja mostra essa info" e "quero deixar o menos poluido de texto". A pílula sai da 1e. A sequência continua no card do check-in da Início (o cabeçalho com a chama) e no rótulo do ícone do calendário ("Check-in de hoje feito. 5 dias seguidos.").
 
 - **App:** saem o `CheckinStreakPill` (`checkin/components/checkin-streak-pill.tsx`) e o export dele, o `streakPillLabel` do `describe-checkin.ts` e o texto `checkin.profile.label`. O selo, a barra e o "Faltam N pts" do nível ficam onde estavam, e os botões "Editar perfil" e "Convidar amigos" sobem uns 40 pt (a pílula e o espaço dela).
@@ -15243,3 +15245,63 @@ Com o ok do dono ("Mesclei, publica"), pelo Claude, da worktree de deploy na `ma
 5. **O update publicado no emulador:** a build de desenvolvimento do AVD é a 0.1.1. O update abre sem erro e para no "Atualize o ImagineUP", pelo mínimo 0.1.3 (43.9). As telas, por isso, só foram vistas pelo item 1.
 
 Falta ver no Xiaomi do dono e no iPhone.
+
+## 49. A fileira que trocava de aba no deslize rápido (23/12/2026)
+
+Achado no Xiaomi do dono em 23/12/2026, ao conferir a seção 48, e corrigido com o ok dele. Só JS: nada nativo, nenhum pacote e nenhum script novo.
+
+1. **O defeito, no Android:** um deslize rápido em "Suas centrais" levava à Explorar em vez de rolar a fileira. No aparelho, em 3 de 3 aberturas, no primeiro toque. No emulador, com o deslize de 120 ms, sempre: 5 de 5 nas centrais e 4 de 4 nos chips do Ranking. Mais devagar (300 e 900 ms), a fileira rolava.
+2. **A causa:** a `ScrollView` do React Native só ganhava do arraste das abas por pegar o dedo antes, com 8 dp contra 20. Num deslize rápido, o primeiro movimento que chega já passa dos dois limites, e o gesto das abas, na raiz, decide antes de a rolagem interceptar o toque. É assim desde o deslize entre as abas (PR #72), e não veio da seção 48.
+3. **A correção:** o `HorizontalScroll` (`src/components/horizontal-scroll`), que no Android é a `ScrollView` do gesture-handler. Ela entra na mesma fila de gestos, em que quem está por dentro recebe o movimento antes. Usam o componente as quatro fileiras das telas da base das abas: "Suas centrais" (pelo `renderScrollComponent` da FlashList), os chips (`ChipGroup`), a trilha do check-in e "Dos seus fã-clubes".
+4. **No iPhone, nada muda:** fica a `ScrollView` do React Native. A do gesture-handler não muda essa disputa lá, pelo código da biblioteca, e atrasaria a resposta do toque nos cards (`delaysContentTouches`). O defeito não foi testado no iPhone.
+5. **Fora da mudança:** as abas de texto da central (`underline-tabs`), o carrossel da apresentação do fã-clube e os cards de prêmio ficam em telas empilhadas, em que o arraste das abas está desligado.
+
+Conferido no emulador Android, com o mesmo deslize de 120 ms: 6 de 6 nas centrais, 5 de 5 nos chips, 4 de 4 na trilha do check-in, 4 de 4 nos fã-clubes e 2 de 2 no primeiro toque depois de abrir o app, sem nenhuma troca de aba. O deslize rápido fora das fileiras continua trocando de aba (3 de 3), e seguem funcionando a rolagem vertical que começa na fileira, o toque no card e o toque no chip.
+
+Testes: o `horizontal-scroll.test.tsx` (a rolagem de cada sistema, as props e a ref), o `centrals-carousel.test.tsx` (novo) e uma conferência em cada fileira (`chip-group.test.tsx`, `checkin-card.test.tsx` e `fan-club-reactions.test.tsx`).
+
+Falta ver no Xiaomi do dono.
+
+## 50. "Editar perfil" e "Convidar amigos" em ícones no topo do Perfil (23/12/2026)
+
+Pedido do dono de 23/12/2026, com o print da 1e marcado: os dois botões do meio da página viram ícones no canto de cima, ao lado da engrenagem, para a página ficar limpa. Só JS: nada nativo, nenhum pacote e nenhum script novo.
+
+1. **O topo:** o `ProfileHeader` (`src/domains/profile/components/profile-header.tsx`) tem "Meu perfil" à esquerda e, à direita, o lápis (`/editar-perfil`), a pessoa com o "+" (`/convidar`, o desenho do atalho "Convidar") e a engrenagem (`/ajustes`), que segue no canto. Os três têm o mesmo tamanho (21), traço e cor, cada um num alvo de 44.
+2. **O lápis, e não a pessoa com o lápis dos Ajustes:** ao lado da pessoa com o "+", os dois desenhos se confundiriam.
+3. **Sem texto na tela:** "Editar perfil", "Convidar amigos" e "Ajustes" continuam como nome e dica para o leitor de tela, com os mesmos textos de antes.
+4. **O que saiu:** o `ProfileActions` e a fileira dele. As conquistas vêm logo depois do nível.
+5. **O que não muda:** o "Editar perfil" nos Ajustes, o "Convidar" no "+" e os textos do site, que ensinam o caminho pelos Ajustes.
+
+Conferido no emulador Android com o seed: os três toques abrem a tela certa, e o topo cabe numa linha com a fonte do sistema em 1,0 e em 2,0.
+
+Testes: o `profile-cards.test.tsx` (o nome, a dica, o alvo e o destino de cada ícone, a ordem e o título que encolhe). Os de navegação do Perfil, da edição e dos Ajustes seguem os mesmos.
+
+## 51. A sequência no topo do Perfil e os convidados nos Ajustes (23/12/2026)
+
+Pedido do dono de 23/12/2026, com o print do "3 convidados" da 1e: no lugar dele, o "streak", para o fã mostrar a sequência dele, e, para quem quiser ver quantas pessoas trouxe, uma opção nos Ajustes. Revê a 40.16, que tinha tirado a pílula da sequência em 10/12/2026: agora ela é um número do topo, sem texto a mais na página. Só JS: nada nativo, nenhum pacote, nenhum script e nenhuma mudança no servidor.
+
+1. **O topo da 1e:** pontos, sequência e temporadas (`ProfileNumbers`, `streak` e `seasons` no lugar de `stats`). Cada número fica centralizado sobre o nome dele, por pedido do dono no mesmo dia (antes, alinhados à esquerda). A sequência leva a chama antes do número, rosa com ela valendo e apagada no 0. O rótulo é "sequência", a palavra do card do check-in: "dias seguidos" não caberia ao lado dos outros num aparelho de 360. O leitor ouve "Sequência de check-in: 4 dias".
+2. **De onde vem:** o `useCheckin`, a mesma consulta do card da Início (`GET /me/checkin`), com a mesma virada do dia. Ele ganhou o `loading`: a caminho, a coluna guarda o lugar com o esqueleto; com a chave desligada, o 404 ou a falha, ela não aparece, sem erro nem anúncio, e ficam os outros dois números.
+3. **Pedidos:** a 1e volta a ler o check-in. O check-in feito na Início aparece no Perfil sem pedir de novo, porque o cache é o mesmo; aberta com o estado passado do `staleTime` ou puxada para atualizar, ela busca (`checkinKeys.state()` no `useProfileRefresh`).
+4. **Os Ajustes:** a linha "Meus convidados", logo depois de "Editar perfil", com o número à direita da seta (`value`, novo no `MenuRow`), do `stats.peopleBrought` do `GET /me/progress`. O toque abre o `/convidar`. O leitor ouve "Meus convidados: 3". Sem o número (ainda a caminho, ou sem resposta), fica só o título.
+5. **Quem vê:** o saldo e as temporadas, só o próprio fã. A sequência, também quem abre o perfil dele, por decisão do dono no mesmo dia (seção 52).
+
+Conferido no emulador Android com o seed: 4 na 1e e no card da Início; feito o check-in, 5 na 1e e o saldo de 12.680 para 12.685; a linha dos Ajustes com o 3 e o convite aberto no toque; os três números na mesma linha num aparelho de 360 e, com a fonte em 2,0, a terceira coluna embaixo, como antes.
+
+Testes: `profile-cards.test.tsx` e `describe-profile.test.ts` (o número, a chama, o lugar guardado e a coluna que some), `navigation/profile.test.tsx` (a sequência com a chave ligada, desligada e com falha, e os pedidos) e `navigation/settings.test.tsx` (a linha, o número e o toque).
+
+## 52. A sequência no perfil público (23/12/2026)
+
+Decisão do dono de 23/12/2026 ("Mostrar para todos"), logo depois da seção 51: a sequência do check-in também aparece para quem abre o perfil do fã, respeitando a Conta privada. Muda o servidor: **as funções vão ao ar antes do EAS Update.** Nada nativo, nenhum pacote, nenhum índice e nenhuma regra do Firestore.
+
+1. **O contrato:** `streak: number | null` no `FanPublicProfile` (`GET /fans/:fanId`). É a sequência que vale hoje em São Paulo (`effectiveStreak`: o último check-in foi hoje ou ontem; senão, 0), e não a guardada, que ficaria velha em quem parou.
+2. **Quando é `null`:** com o check-in desligado (`config/points.checkin.enabled`) e na visão fechada: conta privada, suspensa ou que bloqueou quem pede. O corpo fechado continua igual nos três casos, para o bloqueado não ficar sabendo. O próprio fã vê a dele mesmo com a Conta privada.
+3. **Leituras:** a carteira do alvo entra no `getAll` da lista de bloqueios dele, então a completa passa de três para quatro leituras, e o próprio perfil, de uma para duas. A privada e a suspensa seguem com duas, e com o check-in desligado nada muda.
+4. **A página (`/fa/[fanId]`):** a pílula "12 dias seguidos", com a chama rosa e o texto branco, embaixo do @. O leitor ouve "Sequência de check-in: 12 dias". No 0, no `null` e na `api` de antes, que não manda o campo, a pílula não aparece.
+5. **O aviso da Conta privada**, no Editar perfil, passa a dizer "Os outros fãs não veem sua bio, suas redes nem sua sequência."
+6. **O pé do "g" na pílula:** o Android recortava o texto na altura da linha, como na tab bar (48). A `Pill` neutra ganhou a linha que a Manrope pede (1,366 do corpo), com a sobra na margem: nenhuma pílula muda de altura. Vale para todas as neutras do app. Com a fonte do sistema em 2,0, o pé ainda perde perto de 1 px, porque o Android escala a linha menos que o corpo.
+7. **Falta, com o ok do dono:** a Política de Privacidade e o FAQ do site dizem o que os outros fãs veem no perfil e ainda não citam a sequência. O texto do site vai ao ar junto com a mudança.
+
+Conferido no emulador Android, com o servidor desta branch e o seed: 128 dias, 1 dia no singular, a perdida e a conta privada sem a pílula, e a fonte em 2,0.
+
+Testes: `fan-profile/details.test.ts` e `profile-edit.emulator.test.ts` (a que vale hoje, a perdida, a chave desligada, a privada, a suspensa, o bloqueio e o próprio fã); no app, `profile/api.test.ts`, `fan-fixtures.test.ts` e `navigation/fan-profile.test.tsx` (a pílula, o singular, o 0, a fechada e a `api` de antes) e `pill.test.tsx` (a linha que cabe a Manrope).

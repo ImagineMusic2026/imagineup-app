@@ -1,9 +1,10 @@
 // O check-in diário com sequência (docs/arquitetura-api.md, seção 40): o ícone
 // do calendário no topo da Início e o card que ele abre, o estado e as
-// fixtures (a pílula da sequência na 1e saiu em 10/12/2026, 40.16). Fica atrás da chave do servidor
+// fixtures. A sequência também é um dos números do topo da 1e desde 23/12/2026
+// (seção 51; a pílula de antes saiu em 10/12/2026, 40.16). Fica atrás da chave do servidor
 // (`config/points.checkin.enabled`, que nasce desligada): com ela desligada, ou
 // com a `api` de antes (o 404), nada daqui aparece. O domínio de composição
-// da Início importa daqui; quem só invalida o estado pode ir pela
+// da Início e o perfil importam daqui; quem só invalida o estado pode ir pela
 // chave, no `checkin/keys.ts`.
 export {
   CheckinHeaderButton,

@@ -309,15 +309,21 @@ function serverAnswers(): void {
   });
 }
 
-/** Nenhuma rota do fã-clube além do `GET /me/fan-club`, e nada do contato e do convite. */
-function expectOnlyTheGate(): void {
+/** O que os Ajustes leem sempre: o número de "Meus convidados" (seção 51 da nota). */
+const SETTINGS_READS = ['/me/progress'];
+
+/**
+ * Nenhuma rota do fã-clube além do `GET /me/fan-club`, e nada do contato e do convite. `reads` são
+ * as leituras que a tela faz por outro motivo.
+ */
+function expectOnlyTheGate(reads: string[] = []): void {
   const { fetchMyFanClub, ...others } = mocked;
   expect(fetchMyFanClub).toHaveBeenCalled();
   for (const [name, fn] of Object.entries(others)) {
     if (typeof fn !== 'function') continue;
     expect([name, jest.mocked(fn).mock.calls.length]).toEqual([name, 0]);
   }
-  expect(api.get).not.toHaveBeenCalled();
+  expect(jest.mocked(api.get).mock.calls.map(([url]) => url)).toEqual(reads);
   expect(api.put).not.toHaveBeenCalled();
 }
 
@@ -394,7 +400,7 @@ describe('o bloco "Fã-clube" dos Ajustes (34.9, item 1)', () => {
     await act(async () => undefined);
     expect(screen.queryByText('Fã-clube')).toBeNull();
     expect(screen.queryByTestId('settings-fan-club')).toBeNull();
-    expectOnlyTheGate();
+    expectOnlyTheGate(SETTINGS_READS);
   });
 
   it('com o programa fechado e sem candidatura, a linha "Tenha seu fã-clube" não aparece', async () => {
@@ -406,7 +412,7 @@ describe('o bloco "Fã-clube" dos Ajustes (34.9, item 1)', () => {
     expect(screen.queryByTestId('settings-fan-club')).toBeNull();
     // "Fã-clubes que sigo" fica (etapa 8): os fã-clubes que existem continuam (decisão 9).
     expect(await screen.findByTestId('settings-fan-club-follows')).toBeTruthy();
-    expectOnlyTheGate();
+    expectOnlyTheGate(SETTINGS_READS);
   });
 
   it('com o programa aberto, "Tenha seu fã-clube" entre Perfil e conta e Privacidade e segurança, e abre a apresentação', async () => {

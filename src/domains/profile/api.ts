@@ -389,11 +389,16 @@ export async function removeMyPhoto(idempotencyKey: string): Promise<PhotoChange
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** Uma contagem do servidor: inteiro de 0 para cima, ou `null`. */
+const countOrNull = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
+
 /**
  * A resposta do `GET /fans/:fanId` como a tela usa, com a mesma conferência
  * do perfil do Firestore: cada campo conferido, e as redes lidas pela lista
  * fixa, com a rede fora do padrão descartada (quem mostra nunca monta o link
- * de um valor torto, 28.1, decisão 4). O fechado nunca traz a bio nem as redes.
+ * de um valor torto, 28.1, decisão 4). O fechado nunca traz a bio, as redes
+ * nem a sequência.
  */
 export function toFanPublicProfile(fanId: string, data: unknown): FanPublicProfile {
   const body = isRecord(data) ? data : {};
@@ -406,6 +411,8 @@ export function toFanPublicProfile(fanId: string, data: unknown): FanPublicProfi
     restricted,
     bio: restricted ? null : textOrNull(body.bio),
     socials: restricted ? null : socialsOf(body.socials),
+    // A `api` de antes da seção 52 não manda o campo.
+    streak: restricted ? null : countOrNull(body.streak),
     // Só o `true` vale: a `api` de antes da seção 29 não manda o campo.
     blockedByMe: body.blockedByMe === true,
   };

@@ -74,6 +74,7 @@ const PUBLIC_KEYS = [
   'restricted',
   'bio',
   'socials',
+  'streak',
   'blockedByMe',
 ];
 
@@ -239,6 +240,7 @@ describe('a tabela de 28.10 (Thalita, Aline e Renata)', () => {
         tiktok: 'thalita.teste.up',
         x: 'thalitatesteup',
       },
+      streak: 12,
       blockedByMe: false,
     });
     expect(Object.keys(thalita)).toEqual(PUBLIC_KEYS);
@@ -247,8 +249,9 @@ describe('a tabela de 28.10 (Thalita, Aline e Renata)', () => {
   it('a privada e a suspensa saem fechadas, com o mesmo corpo (fora o uid, o nome e o @)', () => {
     const aline = buildFanProfileFixture('fa-rank-05');
     const renata = buildFanProfileFixture('fa-rank-48');
-    expect(aline).toMatchObject({ restricted: true, bio: null, socials: null });
-    expect(renata).toMatchObject({ restricted: true, bio: null, socials: null });
+    const closed = { restricted: true, bio: null, socials: null, streak: null };
+    expect(aline).toMatchObject(closed);
+    expect(renata).toMatchObject(closed);
     const body = (profile: typeof aline) => {
       const { uid: _uid, displayName: _name, username: _username, ...rest } = profile;
       return rest;
@@ -266,6 +269,7 @@ describe('a tabela de 28.10 (Thalita, Aline e Renata)', () => {
       restricted: false,
       bio: null,
       socials: null,
+      streak: 0,
       blockedByMe: false,
     });
     expect(buildFanProfileFixture('fa-carla')).toMatchObject({
