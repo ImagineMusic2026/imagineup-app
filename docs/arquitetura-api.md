@@ -15225,6 +15225,21 @@ Achados nos prints de 10/12/2026 do Xiaomi do dono, com a 0.1.3, e corrigidos co
 2. **"Temporada | Semana" (1f), na margem da tela:** o trilho do `RankingPeriodSwitch` é absoluto e cobre o componente inteiro, e a tela passava o respiro como `padding`, que o absoluto ignora: o seletor ia de ponta a ponta. O respiro agora é margem (`marginHorizontal: spacing.gutter`), e a largura medida, a do marcador, passa a ser a certa.
 3. **"Ranking" e "Explorar" cortados embaixo na tab bar:** o Android recorta o texto na altura da linha, e a de 10 do `tabLabel` (corpo de 9,5) comia o pé do "g" e do "p". A Manrope ocupa 1,366 do corpo (1,066 em cima e 0,3 embaixo): a linha passa a 13. A de 12 ainda cortava até 1 px. A barra não cresce: o rótulo compensa os 3 pt com margem negativa, metade em cima e metade embaixo.
 
-Testes: o `central-card.test.tsx` (a posição da foto), o `navigation/__tests__/ranking.test.tsx` (a margem por fora do seletor) e o `tab-bar.test.tsx` (a linha de pelo menos 1,366 do corpo e os 10 de altura no layout). O corte da foto e o do rótulo foram conferidos por simulação, com as fotos dos prints, as artes de iniciais e a conta do `CustomLineHeightSpan` do React Native. Falta ver as três telas num aparelho.
+Testes: o `central-card.test.tsx` (a posição da foto), o `navigation/__tests__/ranking.test.tsx` (a margem por fora do seletor) e o `tab-bar.test.tsx` (a linha de pelo menos 1,366 do corpo e os 10 de altura no layout). O corte da foto e o do rótulo foram conferidos por simulação, com as fotos dos prints, as artes de iniciais e a conta do `CustomLineHeightSpan` do React Native. As três telas foram vistas no emulador Android antes do merge (48.1).
 
 Sem mudança: outros textos pequenos da Manrope (`micro`, `labelSmall` e `tabItem`, por exemplo) têm a linha entre 1,2 e 1,25 do corpo e, pela mesma conta, perdem de 1 a 2 px do pé das letras no Android.
+
+### 48.1 No ar (22/12/2026)
+
+Com o ok do dono ("Mesclei, publica"), pelo Claude, da worktree de deploy na `main` `648b91a`:
+
+1. **No emulador, antes do merge:** o commit `a31c8b2` pelo Metro, na build de desenvolvimento, com os emuladores do Firebase e o seed. Na Início, os rostos de duas fotos reais e as iniciais da arte de uma central sem foto saem inteiros. No Ranking, o seletor fica na margem, alinhado aos chips, com o marcador certo nos dois lados. Na tab bar, o "p" e o "g" saem inteiros, com a fonte do sistema em 1,0 e em 1,3.
+2. **Merge:** o PR #150, em 23/12/2026 às 00:00:59Z (22/12 às 21:00 em Brasília), com o CI do PR verde (check, firestore-rules e functions). A árvore do merge é a mesma do commit testado.
+3. **EAS Update do canal `production`**, às 00:04:56Z, com o `EXPO_NO_DOTENV=1` e as duas variáveis de 42.7. Sem funções, regras nem índices. Os fingerprints conferidos antes deram os da 0.1.3:
+   - o grupo `2cee796e` no Android (runtime `0e7c68ed`);
+   - o grupo `b4787f50` no iPhone (runtime `fffd24f1`);
+   - o `01a2a037` no rodapé dos Ajustes, nos dois.
+4. **O que o servidor entrega:** o manifesto do canal, pedido com o runtime da 0.1.3, traz o update novo nos dois sistemas, e o SHA-256 do pacote é o do compilado da `main`.
+5. **O update publicado no emulador:** a build de desenvolvimento do AVD é a 0.1.1. O update abre sem erro e para no "Atualize o ImagineUP", pelo mínimo 0.1.3 (43.9). As telas, por isso, só foram vistas pelo item 1.
+
+Falta ver no Xiaomi do dono e no iPhone.
