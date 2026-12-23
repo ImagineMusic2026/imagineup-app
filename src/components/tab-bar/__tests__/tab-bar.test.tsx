@@ -89,14 +89,21 @@ describe('TabBar', () => {
     expect(screen.UNSAFE_queryByType(BlurView)).toBeNull();
   });
 
-  it('o rótulo da aba tem a entrelinha colada no corpo, como no protótipo', () => {
+  it('a linha do rótulo cabe o "g" e o "p" inteiros, e a margem segura a altura do desenho', () => {
     renderBar();
-    // 10 para o corpo de 9,5: a barra fica na altura do desenho.
-    const lineHeight = Math.ceil(typography.tabLabel.fontSize);
-    expect(typography.tabLabel.lineHeight).toBe(lineHeight);
-    expect(typography.tabLabelActive.lineHeight).toBe(lineHeight);
-    expect(screen.getByText('Início')).toHaveStyle({ lineHeight });
-    expect(screen.getByText('Ranking')).toHaveStyle({ lineHeight });
+    for (const [label, variant] of [
+      ['Início', 'tabLabelActive'],
+      ['Ranking', 'tabLabel'],
+    ] as const) {
+      const { fontSize, lineHeight } = typography[variant];
+      // A Manrope ocupa 1,366 do corpo (1,066 em cima e 0,3 embaixo): com a linha
+      // menor, o Android recorta o pé das letras.
+      expect(lineHeight).toBeGreaterThanOrEqual(fontSize * 1.366);
+      const style = StyleSheet.flatten(screen.getByText(label).props.style);
+      expect(style.lineHeight).toBe(lineHeight);
+      // 10 de altura no layout, a entrelinha 1 do protótipo: a barra não cresce.
+      expect(style.lineHeight + style.marginVertical * 2).toBe(10);
+    }
   });
 
   it('a aba ativa segue marcada como selecionada', () => {

@@ -16,6 +16,11 @@ import type { FanCentral } from '../types';
 const MAX_WIDTH_GROWTH = 1.4;
 const TWO_LINES_FROM = 1.3;
 
+// A foto da central é 3:4 e a janela daqui, 4:3. Pelo centro, o corte tirava a
+// testa e os olhos do artista; presa no topo, cortava as iniciais da arte das
+// centrais sem foto, que ficam no meio. A 15% da sobra, os dois saem inteiros.
+const PHOTO_POSITION = { top: '15%' } as const;
+
 export interface CentralCardMetrics {
   width: number;
   imageWidth: number;
@@ -119,6 +124,7 @@ export function CentralCard({ central, testID }: CentralCardProps) {
       <RemoteImage
         uri={central.photoURL}
         fallback={{ kind: 'initials', seed: artistId, name }}
+        contentPosition={PHOTO_POSITION}
         style={[styles.image, { width: metrics.imageWidth, height: metrics.imageHeight }]}
       />
       <Text variant="labelCompact" numberOfLines={metrics.nameLines} style={styles.name}>

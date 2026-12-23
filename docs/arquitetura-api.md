@@ -15198,3 +15198,15 @@ Com o "publica nas lojas" do dono (09/12/2026), na ordem de 47.12. O Claude fez 
 Pendências:
 
 - o aviso do Play na produção (painel da versão 8): "A otimização de código DEX está abaixo do nosso limite", com a ofuscação em 1% e prazo até fevereiro de 2027. Resolve ligando a redução de código do Android (R8) numa próxima build, com testes do que a ofuscação pode quebrar. O painel também recomenda trocar APIs descontinuadas da exibição de ponta a ponta, sem prazo.
+
+## 48. Três acertos visuais na Início, no Ranking e na tab bar (22/12/2026)
+
+Achados nos prints de 10/12/2026 do Xiaomi do dono, com a 0.1.3, e corrigidos com o ok dele. Só JS: nada nativo, nenhum pacote e nenhum script novo.
+
+1. **"Suas centrais" (1b), a foto no `CentralCard`:** a foto da central é 3:4 e a janela do card, 4:3 (88 x 66). Pelo centro, o corte tirava a testa e os olhos do artista. Agora a foto fica a 15% da sobra a partir do topo (`contentPosition` `{ top: '15%' }`). O `top` da Explorar e da 1l (29.21) não serve aqui: a janela mostra só 56% da altura da foto, e a arte das centrais sem foto, com as iniciais no meio, saía com o pé das letras cortado.
+2. **"Temporada | Semana" (1f), na margem da tela:** o trilho do `RankingPeriodSwitch` é absoluto e cobre o componente inteiro, e a tela passava o respiro como `padding`, que o absoluto ignora: o seletor ia de ponta a ponta. O respiro agora é margem (`marginHorizontal: spacing.gutter`), e a largura medida, a do marcador, passa a ser a certa.
+3. **"Ranking" e "Explorar" cortados embaixo na tab bar:** o Android recorta o texto na altura da linha, e a de 10 do `tabLabel` (corpo de 9,5) comia o pé do "g" e do "p". A Manrope ocupa 1,366 do corpo (1,066 em cima e 0,3 embaixo): a linha passa a 13. A de 12 ainda cortava até 1 px. A barra não cresce: o rótulo compensa os 3 pt com margem negativa, metade em cima e metade embaixo.
+
+Testes: o `central-card.test.tsx` (a posição da foto), o `navigation/__tests__/ranking.test.tsx` (a margem por fora do seletor) e o `tab-bar.test.tsx` (a linha de pelo menos 1,366 do corpo e os 10 de altura no layout). O corte da foto e o do rótulo foram conferidos por simulação, com as fotos dos prints, as artes de iniciais e a conta do `CustomLineHeightSpan` do React Native. Falta ver as três telas num aparelho.
+
+Sem mudança: outros textos pequenos da Manrope (`micro`, `labelSmall` e `tabItem`, por exemplo) têm a linha entre 1,2 e 1,25 do corpo e, pela mesma conta, perdem de 1 a 2 px do pé das letras no Android.
