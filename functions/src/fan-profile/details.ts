@@ -528,13 +528,16 @@ export function editableProfileOf(data: Record<string, unknown>): EditableProfil
  * suspensa ou que bloqueou quem pede), para o bloqueado não ficar sabendo.
  * Nunca o gênero, a cidade, a conta privada, a suspensão, o `searchKeys`, o
  * prazo do @ nem os outros campos da foto. O `blockedByMe` (seção 29, decisão
- * 7) diz se quem pede bloqueou o alvo, e depende só de quem pede.
+ * 7) diz se quem pede bloqueou o alvo, e depende só de quem pede. A sequência
+ * do check-in (`streak`, seção 52) é só da completa, como a bio: null na
+ * fechada, mesmo que venha.
  */
 export function publicProfileOf(
   uid: string,
   data: Record<string, unknown>,
   restricted: boolean,
   blockedByMe: boolean,
+  streak: number | null = null,
 ): FanPublicProfile {
   const displayName = textOf(data.displayName);
   const username = textOf(data.username);
@@ -548,6 +551,7 @@ export function publicProfileOf(
       restricted: true,
       bio: null,
       socials: null,
+      streak: null,
       blockedByMe,
     };
   }
@@ -560,6 +564,7 @@ export function publicProfileOf(
     restricted: false,
     bio: textOf(data.bio),
     socials: hasAnySocial(socials) ? socials : null,
+    streak,
     blockedByMe,
   };
 }

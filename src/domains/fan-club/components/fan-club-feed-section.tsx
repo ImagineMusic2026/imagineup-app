@@ -1,6 +1,5 @@
 import { router } from 'expo-router';
 import {
-  ScrollView,
   StyleSheet,
   View,
   useWindowDimensions,
@@ -9,6 +8,7 @@ import {
 } from 'react-native';
 
 import { EmptyState } from '@/components/empty-state';
+import { HorizontalScroll } from '@/components/horizontal-scroll';
 import { SectionHeader } from '@/components/section-header';
 import { useFanCentralsQuery } from '@/domains/artists';
 import { fanProfileHref } from '@/domains/profile';
@@ -91,8 +91,7 @@ function FeedCarousel({
   return (
     <View testID="home-fan-club-feed">
       <SectionHeader title={t('fanClub.feed.title')} style={styles.padded} />
-      <ScrollView
-        horizontal
+      <HorizontalScroll
         onScroll={loadMoreNearEnd}
         scrollEventThrottle={SCROLL_THROTTLE}
         contentContainerStyle={styles.carousel}
@@ -130,7 +129,7 @@ function FeedCarousel({
             testID={`home-fan-club-post-${item.id}`}
           />
         ))}
-      </ScrollView>
+      </HorizontalScroll>
       {feed.isFetchNextPageError ? (
         <EmptyState
           tone="error"

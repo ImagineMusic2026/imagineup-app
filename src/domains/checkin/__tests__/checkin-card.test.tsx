@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Check } from 'lucide-react-native';
 
+import { HorizontalScroll } from '@/components/horizontal-scroll';
 import { colors } from '@/theme';
 
 import { CheckinCoin, CheckinGift } from '../components/checkin-artwork';
@@ -86,6 +87,8 @@ describe('card do check-in de hoje', () => {
   it('a trilha rola na horizontal e reúne os dias num indicador de progresso', () => {
     renderCard();
     expect(screen.getByTestId('checkin-scroll', hidden)).toHaveProp('horizontal', true);
+    // A que ganha do arraste das abas.
+    expect(screen.UNSAFE_getByType(HorizontalScroll).props.testID).toBe('checkin-scroll');
     const track = screen.getByRole('progressbar', {
       name: 'Dia 5 de 7. O check-in de hoje vale 5 pontos. O dia 7 vale 15 pontos.',
     });

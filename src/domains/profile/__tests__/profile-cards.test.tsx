@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import { Flame } from 'lucide-react-native';
 import { Dimensions, StyleSheet, Text } from 'react-native';
 import * as Reanimated from 'react-native-reanimated';
 import { Polygon } from 'react-native-svg';
@@ -11,7 +12,7 @@ import { AchievementsRow, AchievementTile } from '../components/achievement-tile
 import { CentralRow } from '../components/central-row';
 import { LevelBadge } from '../components/level-badge';
 import { LevelProgress } from '../components/level-progress';
-import { ProfileActions } from '../components/profile-actions';
+import { ProfileHeader } from '../components/profile-header';
 import { ProfileHero } from '../components/profile-hero';
 import { ProfileNumbers } from '../components/profile-numbers';
 import type { Achievement, MyProgress } from '../types';
@@ -54,23 +55,24 @@ const setFontScale = (fontScale: number) =>
 afterEach(() => act(() => setFontScale(systemWindow.fontScale)));
 
 describe('ProfileNumbers', () => {
-  const STATS = PROGRESS.stats;
+  const NUMBERS = { streak: 4, seasons: 3 };
 
-  it('o saldo em lima, as pessoas e as temporadas; cada número é um foco só', () => {
-    render(<ProfileNumbers balance={3_980} stats={STATS} onPointsPress={jest.fn()} />);
+  it('o saldo em lima, a sequência do check-in e as temporadas; cada número é um foco só', () => {
+    render(<ProfileNumbers balance={3_980} {...NUMBERS} onPointsPress={jest.fn()} />);
 
     expect(screen.getByText('3.980', hidden)).toHaveStyle({ color: colors.points });
-    expect(screen.getByText('418', hidden)).toHaveStyle({ color: colors.text });
-    expect(screen.getByLabelText('418 convidados')).toHaveProp('accessible', true);
+    expect(screen.getByText('4', hidden)).toHaveStyle({ color: colors.text });
+    expect(screen.getByLabelText('Sequência de check-in: 4 dias')).toHaveProp('accessible', true);
     expect(screen.getByLabelText('3 temporadas')).toHaveProp('accessible', true);
-    // Os links criados e os ganhos da semana ficam fora da 1e.
+    // Os convidados foram para os Ajustes; os links criados e os ganhos da semana ficam fora da 1e.
+    expect(screen.queryByText(/convidados?/, hidden)).toBeNull();
     expect(screen.queryByText(/links?/, hidden)).toBeNull();
     expect(screen.queryByText('+840', hidden)).toBeNull();
   });
 
   it('o de pontos é o botão do extrato: o número e o rótulo, a dica e nada tocável dentro', () => {
     const onPointsPress = jest.fn();
-    render(<ProfileNumbers balance={12_480} stats={STATS} onPointsPress={onPointsPress} />);
+    render(<ProfileNumbers balance={12_480} {...NUMBERS} onPointsPress={onPointsPress} />);
 
     const points = screen.getByRole('button', { name: '12.480 pontos' });
     expect(points).toHaveProp('accessibilityHint', 'Abre o extrato de pontos.');
@@ -79,41 +81,31 @@ describe('ProfileNumbers', () => {
     expect(onPointsPress).toHaveBeenCalledTimes(1);
   });
 
-  it('no singular: "1 ponto", "1 convidado", "1 temporada"', () => {
-    render(
-      <ProfileNumbers
-        balance={1}
-        stats={{ linksCreated: 1, peopleBrought: 1, seasons: 1 }}
-        onPointsPress={jest.fn()}
-      />,
-    );
+  it('no singular: "1 ponto", "1 dia", "1 temporada"', () => {
+    render(<ProfileNumbers balance={1} streak={1} seasons={1} onPointsPress={jest.fn()} />);
     expect(screen.getByRole('button', { name: '1 ponto' })).toBeTruthy();
-    expect(screen.getByLabelText('1 convidado')).toBeTruthy();
+    expect(screen.getByLabelText('Sequência de check-in: 1 dia')).toBeTruthy();
     expect(screen.getByLabelText('1 temporada')).toBeTruthy();
   });
 
   it('parado, o saldo vai sem tabular: o "1" tabular da Sora tem pé e alarga o número', () => {
-    render(<ProfileNumbers balance={12_480} stats={STATS} onPointsPress={jest.fn()} />);
+    render(<ProfileNumbers balance={12_480} {...NUMBERS} onPointsPress={jest.fn()} />);
     expect(screen.getByText('12.480', hidden)).not.toHaveStyle({ fontVariant: ['tabular-nums'] });
   });
 
-  it('alinhados à esquerda e espalhados, cada coluna da largura do que mostra', () => {
+  it('centralizados sobre o nome e espalhados, cada coluna da largura do que mostra', () => {
     render(
-      <ProfileNumbers testID="numbers" balance={12_480} stats={STATS} onPointsPress={jest.fn()} />,
+      <ProfileNumbers testID="numbers" balance={12_480} {...NUMBERS} onPointsPress={jest.fn()} />,
     );
     expect(screen.getByTestId('numbers')).toHaveStyle({
       flexDirection: 'row',
       flexWrap: 'wrap',
       justifyContent: 'space-between',
     });
-    expect(screen.getByText('convidados', hidden)).toHaveStyle({ color: colors.textSecondary });
-    for (const id of [
-      'profile-stat-points',
-      'profile-stat-peopleBrought',
-      'profile-stat-seasons',
-    ]) {
+    expect(screen.getByText('sequência', hidden)).toHaveStyle({ color: colors.textSecondary });
+    for (const id of ['profile-stat-points', 'profile-stat-streak', 'profile-stat-seasons']) {
       const cell = screen.getByTestId(id);
-      expect(cell).toHaveStyle({ alignItems: 'flex-start' });
+      expect(cell).toHaveStyle({ alignItems: 'center' });
       // Nenhuma coluna estica: a largura é a do que ela mostra. O estilo chega
       // ao host como lista: achatado, a conferência vale.
       const flat = StyleSheet.flatten(cell.props.style);
@@ -122,8 +114,38 @@ describe('ProfileNumbers', () => {
     }
   });
 
+  it('a chama acende com a sequência valendo e fica apagada no 0', () => {
+    const flame = () => within(screen.getByTestId('profile-stat-streak')).UNSAFE_getByType(Flame);
+    const props = { balance: 12_480, seasons: 3, onPointsPress: jest.fn() };
+    const view = render(<ProfileNumbers {...props} streak={4} />);
+    expect(flame().props.color).toBe(colors.accent);
+    view.rerender(<ProfileNumbers {...props} streak={0} />);
+    expect(flame().props.color).toBe(colors.textMuted);
+    expect(screen.getByText('0', { ...hidden, exact: true })).toBeTruthy();
+  });
+
+  it('a chama vem antes do número', () => {
+    render(<ProfileNumbers balance={12_480} streak={4} seasons={3} onPointsPress={jest.fn()} />);
+    // Na ordem da árvore: a chama primeiro, e o número logo depois.
+    const [first, second] = screen
+      .getByTestId('profile-stat-streak')
+      .findAll((node) => node.type === Flame || node.props.children === '4');
+    expect(first?.type).toBe(Flame);
+    expect(second?.props.children).toBe('4');
+  });
+
+  it('a caminho, a sequência guarda o lugar; sem check-in, ficam só os outros dois', () => {
+    const props = { balance: 12_480, seasons: 3, onPointsPress: jest.fn() };
+    const view = render(<ProfileNumbers {...props} testID="numbers" streak="loading" />);
+    expect(screen.getByTestId('numbers').children).toHaveLength(3);
+    expect(screen.queryByText('sequência', hidden)).toBeNull();
+    view.rerender(<ProfileNumbers {...props} testID="numbers" streak={null} />);
+    expect(screen.getByTestId('numbers').children).toHaveLength(2);
+    expect(screen.getByLabelText('3 temporadas')).toBeTruthy();
+  });
+
   it('o botão de pontos tem o alvo de 44 por 44 mesmo com o saldo curto ("0 pontos")', () => {
-    render(<ProfileNumbers balance={0} stats={STATS} onPointsPress={jest.fn()} />);
+    render(<ProfileNumbers balance={0} {...NUMBERS} onPointsPress={jest.fn()} />);
     expect(screen.getByRole('button', { name: '0 pontos' })).toHaveStyle({
       minWidth: layout.minTouchTarget,
       minHeight: layout.minTouchTarget,
@@ -187,42 +209,36 @@ describe('LevelProgress', () => {
   });
 });
 
-describe('ProfileActions', () => {
-  it('"Editar perfil" e "Convidar amigos", cada um com a dica', () => {
-    render(<ProfileActions />);
-
-    const edit = screen.getByRole('button', { name: 'Editar perfil' });
-    expect(edit).toHaveProp('accessibilityHint', 'Abre a edição do perfil');
-    fireEvent.press(edit);
-    expect(router.push).toHaveBeenCalledWith('/editar-perfil');
-
-    const invite = screen.getByRole('button', { name: 'Convidar amigos' });
-    expect(invite).toHaveProp('accessibilityHint', 'Abre o seu link de convite');
-    fireEvent.press(invite);
-    expect(router.push).toHaveBeenLastCalledWith('/convidar');
+describe('ProfileHeader', () => {
+  it.each([
+    ['Editar perfil', 'Abre a edição do perfil', '/editar-perfil'],
+    ['Convidar amigos', 'Abre o seu link de convite', '/convidar'],
+    ['Ajustes', 'Abre os ajustes da conta', '/ajustes'],
+  ])('o ícone "%s" tem nome e dica para o leitor e abre a tela dele', (name, hint, href) => {
+    render(<ProfileHeader />);
+    const action = screen.getByRole('button', { name });
+    expect(action).toHaveProp('accessibilityHint', hint);
+    // Só o desenho na tela: o alvo de 44 continua, e o nome fica para o leitor.
+    expect(action).toHaveStyle({ width: layout.minTouchTarget, height: layout.minTouchTarget });
+    expect(screen.queryByText(name)).toBeNull();
+    fireEvent.press(action);
+    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.push).toHaveBeenCalledWith(href);
   });
 
-  it.each([1, 1.15])('a %sx, lado a lado e da mesma largura', (scale) => {
-    setFontScale(scale);
-    render(<ProfileActions testID="actions" />);
-    expect(screen.getByTestId('actions')).toHaveStyle({ flexDirection: 'row' });
-    for (const id of ['profile-edit', 'profile-invite']) {
-      expect(screen.getByTestId(id)).toHaveStyle({ flex: 1 });
-    }
+  it('na ordem da tela: editar, convidar e, no canto, os Ajustes', () => {
+    render(<ProfileHeader />);
+    expect(screen.getAllByRole('button').map((action) => action.props.testID)).toEqual([
+      'profile-edit',
+      'profile-invite',
+      'profile-settings',
+    ]);
   });
 
-  it.each([Math.fround(1.3), 2])(
-    'a %sx, lado a lado, cada um da largura do rótulo, e o que não cabe desce',
-    (scale) => {
-      setFontScale(scale);
-      render(<ProfileActions testID="actions" />);
-      expect(screen.getByTestId('actions')).toHaveStyle({ flexDirection: 'row', flexWrap: 'wrap' });
-      for (const id of ['profile-edit', 'profile-invite']) {
-        expect(screen.getByTestId(id)).toHaveStyle({ flexGrow: 1 });
-        expect(screen.getByTestId(id)).not.toHaveStyle({ flex: 1 });
-      }
-    },
-  );
+  it('com a fonte grande, o título encolhe e quebra, sem empurrar os ícones', () => {
+    render(<ProfileHeader />);
+    expect(screen.getByRole('header', { name: 'Meu perfil' })).toHaveStyle({ flexShrink: 1 });
+  });
 });
 
 describe('ProfileHero', () => {

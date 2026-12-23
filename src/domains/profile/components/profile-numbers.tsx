@@ -1,5 +1,7 @@
+import { Flame } from 'lucide-react-native';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { PressableScale } from '@/components/pressable-scale';
 import { Skeleton } from '@/components/skeleton';
 import { Text } from '@/components/text';
@@ -9,18 +11,23 @@ import { colors, layout, spacing, typography } from '@/theme';
 import { formatNumber } from '@/utils/number';
 
 import { statLabel, statSpoken, type StatKind } from '../describe-profile';
-import type { FanStats } from '../types';
 
-const FAN_STATS = ['peopleBrought', 'seasons'] as const satisfies readonly StatKind[];
-const SKELETON_CELLS: readonly StatKind[] = ['points', ...FAN_STATS];
+const SKELETON_CELLS: readonly StatKind[] = ['points', 'streak', 'seasons'];
 // O número e o rótulo do esqueleto, no tamanho do que vem.
 const NUMBER_SKELETON_WIDTH = 48;
 const LABEL_SKELETON_WIDTH = 44;
+// A chama antes do número, na altura dos algarismos.
+const FLAME_SIZE = 16;
+const FLAME_STROKE = 2.2;
+
+/** A sequência do check-in: os dias, a caminho, ou `null` (fora do ar: a coluna não aparece). */
+export type StreakStat = number | 'loading' | null;
 
 export interface ProfileNumbersProps {
   /** Saldo para resgatar: o mesmo número da pílula da loja (1h). */
   balance: number;
-  stats: FanStats;
+  streak: StreakStat;
+  seasons: number;
   /** O número de pontos abre o extrato (bloco 7). */
   onPointsPress: () => void;
   style?: StyleProp<ViewStyle>;
@@ -51,13 +58,57 @@ function NumberLabel({ kind, value }: { kind: StatKind; value: number }) {
   );
 }
 
+/** Um número só de leitura: um foco só, com a frase do `statSpoken`. */
+function StatCell({ kind, value }: { kind: Exclude<StatKind, 'points'>; value: number }) {
+  return (
+    <View
+      accessible
+      accessibilityLabel={statSpoken(kind, value)}
+      testID={`profile-stat-${kind}`}
+      style={styles.cell}
+    >
+      <View style={styles.number}>
+        {kind === 'streak' ? (
+          <Icon
+            icon={Flame}
+            size={FLAME_SIZE}
+            color={value > 0 ? colors.accent : colors.textMuted}
+            strokeWidth={FLAME_STROKE}
+          />
+        ) : null}
+        <NumberText>{formatNumber(value)}</NumberText>
+      </View>
+      <NumberLabel kind={kind} value={value} />
+    </View>
+  );
+}
+
+/** O lugar de um número enquanto ele chega, no tamanho do que vem. */
+function CellSkeleton() {
+  return (
+    <View style={styles.cell}>
+      <Skeleton height={typography.titleHeader.lineHeight} width={NUMBER_SKELETON_WIDTH} />
+      <Skeleton
+        height={typography.caption.lineHeight}
+        width={LABEL_SKELETON_WIDTH}
+        style={styles.label}
+      />
+    </View>
+  );
+}
+
 /**
  * Os três números do topo da 1e, ao lado do avatar e embaixo do nome, como no
  * perfil do Instagram: o saldo em lima (lima é só para pontos), que conta do
- * valor antigo ao novo e abre o extrato, os convidados (as pessoas trazidas
- * pelo convite) e as temporadas, alinhados à esquerda. Cada número é um foco
- * só ("12.480 pontos"), e só o de pontos é botão, com a dica "Abre o extrato
- * de pontos." e nada tocável dentro.
+ * valor antigo ao novo e abre o extrato, a sequência do check-in diário com a
+ * chama antes do número (acesa com a sequência valendo, apagada no 0) e as
+ * temporadas, cada um centralizado sobre o nome dele. Cada número é um foco só
+ * ("12.480 pontos"), e só o de pontos é botão, com a dica "Abre o extrato de
+ * pontos." e nada tocável dentro.
+ *
+ * A sequência vem de outra consulta (`useCheckin`): a caminho, o lugar dela
+ * fica guardado, para os outros não pularem; com o check-in desligado no
+ * servidor ou sem resposta, ficam só os dois.
  *
  * Cada coluna fica da largura do que mostra, e as três se espalham pela
  * largura. Com o vão mínimo de 12, cabem ao lado do avatar num aparelho de 360
@@ -70,7 +121,8 @@ function NumberLabel({ kind, value }: { kind: StatKind; value: number }) {
  */
 export function ProfileNumbers({
   balance,
-  stats,
+  streak,
+  seasons,
   onPointsPress,
   style,
   testID,
@@ -93,18 +145,9 @@ export function ProfileNumbers({
         </NumberText>
         <NumberLabel kind="points" value={balance} />
       </PressableScale>
-      {FAN_STATS.map((kind) => (
-        <View
-          key={kind}
-          accessible
-          accessibilityLabel={statSpoken(kind, stats[kind])}
-          testID={`profile-stat-${kind}`}
-          style={styles.cell}
-        >
-          <NumberText>{formatNumber(stats[kind])}</NumberText>
-          <NumberLabel kind={kind} value={stats[kind]} />
-        </View>
-      ))}
+      {streak === 'loading' ? <CellSkeleton /> : null}
+      {typeof streak === 'number' ? <StatCell kind="streak" value={streak} /> : null}
+      <StatCell kind="seasons" value={seasons} />
     </View>
   );
 }
@@ -114,14 +157,7 @@ export function ProfileNumbersSkeleton({ style }: { style?: StyleProp<ViewStyle>
   return (
     <View style={[styles.row, style]}>
       {SKELETON_CELLS.map((kind) => (
-        <View key={kind} style={styles.cell}>
-          <Skeleton height={typography.titleHeader.lineHeight} width={NUMBER_SKELETON_WIDTH} />
-          <Skeleton
-            height={typography.caption.lineHeight}
-            width={LABEL_SKELETON_WIDTH}
-            style={styles.label}
-          />
-        </View>
+        <CellSkeleton key={kind} />
       ))}
     </View>
   );
@@ -142,7 +178,12 @@ const styles = StyleSheet.create({
   cell: {
     minWidth: layout.minTouchTarget,
     minHeight: layout.minTouchTarget,
-    alignItems: 'flex-start',
+    alignItems: 'center',
+  },
+  number: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
   label: {
     marginTop: spacing.xxs,

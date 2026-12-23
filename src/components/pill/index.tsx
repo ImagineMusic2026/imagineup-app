@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 
 import { Text } from '@/components/text';
 import {
@@ -70,6 +70,23 @@ const LABEL_VARIANT: Record<
   md: { brand: 'chip', neutral: 'labelCompact', caps: 'badge' },
 };
 
+// A Manrope ocupa 1,366 do corpo, e o Android recorta o texto na altura da
+// linha: a das variantes neutras comia o pé do "g" e do "p" ("dias seguidos").
+// A linha cresce até caber, e a sobra sai na margem, metade em cima e metade
+// embaixo: nem o texto nem a pílula mudam de lugar (a conta do rótulo da tab
+// bar). O selo em caixa alta não tem pé, e a Sora cabe na linha dela.
+const MANROPE_HEIGHT = 1.366;
+const uncut = (variant: TypographyVariant): TextStyle => {
+  const { fontSize, lineHeight } = typography[variant];
+  const needed = Math.ceil(fontSize * MANROPE_HEIGHT);
+  return { lineHeight: needed, marginVertical: (lineHeight - needed) / 2 };
+};
+const NEUTRAL_LABEL: Record<PillSize, TextStyle> = {
+  xs: uncut(LABEL_VARIANT.xs.neutral),
+  sm: uncut(LABEL_VARIANT.sm.neutral),
+  md: uncut(LABEL_VARIANT.md.neutral),
+};
+
 /** Pílula de texto, sem toque. A versão tocável (`PillButton`) põe esta dentro de um pressável. */
 export function Pill({
   label,
@@ -95,7 +112,11 @@ export function Pill({
     >
       {leading ? <Decoration>{leading}</Decoration> : null}
       {label ? (
-        <Text variant={variant} color={labelColor ?? pillForeground[tone]}>
+        <Text
+          variant={variant}
+          color={labelColor ?? pillForeground[tone]}
+          style={!caps && tone === 'neutral' ? NEUTRAL_LABEL[size] : undefined}
+        >
           {label}
         </Text>
       ) : null}

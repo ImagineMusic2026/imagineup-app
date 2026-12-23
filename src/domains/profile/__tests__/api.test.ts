@@ -607,6 +607,7 @@ describe('perfil público de outro fã (seção 28)', () => {
       tiktok: 'thalita.teste.up',
       x: 'thalitatesteup',
     },
+    streak: 12,
     blockedByMe: false,
   };
 
@@ -650,6 +651,7 @@ describe('perfil público de outro fã (seção 28)', () => {
       'restricted',
       'bio',
       'socials',
+      'streak',
       'blockedByMe',
     ]);
 
@@ -669,6 +671,7 @@ describe('perfil público de outro fã (seção 28)', () => {
       restricted: true,
       bio: null,
       socials: null,
+      streak: null,
     });
     expect(
       toFanPublicProfile('fa-x', { displayName: 42, username: '', restricted: 'sim' }),
@@ -680,8 +683,19 @@ describe('perfil público de outro fã (seção 28)', () => {
       restricted: false,
       bio: null,
       socials: null,
+      streak: null,
       blockedByMe: false,
     });
+  });
+
+  it('a sequência do check-in (seção 52): só na completa; a api de antes e o valor torto dão null', () => {
+    const streakOf = (data: object) => toFanPublicProfile('fa-rank-01', data).streak;
+    expect(streakOf({ ...THALITA, streak: 12 })).toBe(12);
+    expect(streakOf({ ...THALITA, streak: 0 })).toBe(0);
+    expect(streakOf({ ...THALITA, streak: 12, restricted: true })).toBeNull();
+    const { streak: _streak, ...before } = THALITA;
+    for (const data of [before, ...[null, '12', -1, 1.5].map((streak) => ({ ...THALITA, streak }))])
+      expect(streakOf(data)).toBeNull();
   });
 
   it('o blockedByMe (seção 29) nas duas visões; só o true vale, e a api de antes, sem o campo, dá false', () => {

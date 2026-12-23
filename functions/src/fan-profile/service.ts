@@ -13,6 +13,8 @@ import * as logger from 'firebase-functions/logger';
 
 import type { EditableProfile, FanPublicProfile, ProfileChanges } from '../api/contract';
 import { removeFiles, type LeftoverFile } from '../artists/files';
+import { effectiveStreak, parseCheckinRecord } from '../checkin/model';
+import { dayKey } from '../day';
 import { fanClubMediaFolder } from '../fan-clubs/model';
 import { syncFanClubCopies } from '../fan-clubs/store';
 import { countDailyAction, enforceDailyCap } from '../moderation/caps';
@@ -21,6 +23,7 @@ import { blockListRef } from '../moderation/store';
 import {
   isSuspendedProfile,
   planAwards,
+  walletRef,
   type AwardContext,
   type AwardPlan,
   type FanContext,
@@ -291,16 +294,28 @@ export async function updateFanProfile(
  * decisão 7). A conta privada ou suspensa sai fechada sem mais leitura; senão,
  * a lista de quem o alvo bloqueou: quem pede está nela, fechada (o mesmo
  * corpo, sem o motivo). Duas ou três leituras.
+ *
+ * Com o check-in ligado (seção 52), a carteira do alvo entra na última leitura,
+ * para a sequência que vale hoje em São Paulo: uma leitura a mais, que a conta
+ * privada e a suspensa não gastam. Desligado, nada a mais é lido, e o `streak`
+ * sai null.
  */
 export async function readFanPublicProfile(
   db: Firestore,
   uid: string,
   fanId: string,
+  checkin: { enabled: boolean; now: number },
 ): Promise<FanPublicProfile | null> {
+  const wallet = checkin.enabled ? [walletRef(db, fanId)] : [];
+  const streakOf = (snapshot: DocumentSnapshot | undefined): number | null =>
+    snapshot
+      ? effectiveStreak(parseCheckinRecord(snapshot.get('checkin')), dayKey(checkin.now))
+      : null;
   if (fanId === uid) {
-    const own = await profileRef(db, fanId).get();
-    if (!own.exists) return null;
-    return publicProfileOf(fanId, (own.data() ?? {}) as Record<string, unknown>, false, false);
+    const [own, ownWallet] = await db.getAll(profileRef(db, fanId), ...wallet);
+    if (!own!.exists) return null;
+    const data = (own!.data() ?? {}) as Record<string, unknown>;
+    return publicProfileOf(fanId, data, false, false, streakOf(ownWallet));
   }
   const [profile, mine] = await db.getAll(profileRef(db, fanId), blockListRef(db, uid));
   if (!profile!.exists) return null;
@@ -309,8 +324,9 @@ export async function readFanPublicProfile(
   if (data.privateAccount === true || isSuspendedProfile(profile!)) {
     return publicProfileOf(fanId, data, true, blockedByMe);
   }
-  const list = await blockListRef(db, fanId).get();
-  return publicProfileOf(fanId, data, blockedOf(list.get('blocked')).includes(uid), blockedByMe);
+  const [list, fanWallet] = await db.getAll(blockListRef(db, fanId), ...wallet);
+  const restricted = blockedOf(list!.get('blocked')).includes(uid);
+  return publicProfileOf(fanId, data, restricted, blockedByMe, streakOf(fanWallet));
 }
 
 export type UsernameRelease = {

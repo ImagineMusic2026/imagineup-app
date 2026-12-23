@@ -10,20 +10,25 @@ import { fanParam, reportReason } from './params';
 // (conta privada, suspensa ou que bloqueou quem pede, com o mesmo corpo nos
 // três casos). Só lê: sem chave, sem exigir o perfil de quem chama e sem olhar
 // a suspensão de quem chama. Desde as exigências das lojas (seção 29), o
-// `blockedByMe` e a denúncia de perfil.
+// `blockedByMe` e a denúncia de perfil. Desde a seção 52, a sequência do
+// check-in diário na visão completa, com a chave dele ligada.
 
 export const fanRoutes: ApiRoute[] = [
   {
     // O perfil do alvo e a lista de quem pede (o `blockedByMe`) num getAll e,
     // só quando o perfil não sai fechado por si, a lista de quem o alvo
-    // bloqueou. Sem o perfil (conta excluída, só da equipe ou id que não
+    // bloqueou, com a carteira dele junto (a sequência). Sem o perfil (conta excluída, só da equipe ou id que não
     // existe): 404.
     method: 'GET',
     pattern: '/fans/:fanId',
     writes: false,
     validate: fanParam,
-    async handle({ deps, uid, params }): Promise<FanPublicProfile> {
-      const profile = await readFanPublicProfile(deps.db, uid, params.fanId!);
+    async handle({ deps, uid, now, params }): Promise<FanPublicProfile> {
+      const { points } = await deps.config.get();
+      const profile = await readFanPublicProfile(deps.db, uid, params.fanId!, {
+        enabled: points.checkin.enabled,
+        now,
+      });
       if (!profile) throw apiError('fan_not_found');
       return profile;
     },

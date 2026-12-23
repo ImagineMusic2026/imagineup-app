@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Platform, ScrollView, StyleSheet } from 'react-native';
 
+import { HorizontalScroll } from '@/components/horizontal-scroll';
 import { haptics } from '@/services/haptics';
 import { spacing } from '@/theme';
 
@@ -131,6 +132,11 @@ describe('ChipGroup', () => {
     render(<ChipGroup testID="escopos" items={scopes} value="geral" onChange={jest.fn()} />);
     expect(screen.getByTestId('escopos')).not.toHaveProp('accessibilityRole');
     expect(screen.getAllByRole('button')).toHaveLength(3);
+  });
+
+  it('a fileira rola pelo HorizontalScroll, que ganha do arraste das abas', () => {
+    render(<ChipGroup items={scopes} value="geral" onChange={jest.fn()} />);
+    expect(screen.UNSAFE_getByType(HorizontalScroll)).toBeTruthy();
   });
 
   it('a rolagem vai de ponta a ponta com a margem do tema dentro dela', () => {

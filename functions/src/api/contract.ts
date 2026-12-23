@@ -565,6 +565,8 @@ export type EditableProfile = {
  * null. Nunca o gênero, a cidade, a conta privada nem a suspensão. Desde as
  * exigências das lojas (seção 29, decisão 7), `blockedByMe`: quem pede
  * bloqueou o alvo (depende só de quem pede; nunca conta nada ao bloqueado).
+ * Desde 23/12/2026 (seção 52), `streak`: os dias seguidos de check-in que valem
+ * agora, 0 sem sequência; null no fechado e com o check-in desligado.
  */
 export type FanPublicProfile = {
   uid: string;
@@ -574,6 +576,7 @@ export type FanPublicProfile = {
   restricted: boolean;
   bio: string | null;
   socials: FanSocials | null;
+  streak: number | null;
   blockedByMe: boolean;
 };
 

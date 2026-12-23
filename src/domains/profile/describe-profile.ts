@@ -2,7 +2,7 @@ import type { FanCentral } from '@/domains/artists';
 import { t } from '@/i18n';
 import { formatCompact, formatNumber, formatPointsSpoken } from '@/utils/number';
 
-import type { Achievement, FanStats, Level, MyProgress } from './types';
+import type { Achievement, Level, MyProgress } from './types';
 
 /**
  * Quanto do caminho até o próximo nível o fã já andou, de 0 a 1: o anel do
@@ -95,26 +95,35 @@ export function nextLevelSpoken(progress: MyProgress): string {
 }
 
 /**
- * Os três números do topo da 1e: o saldo (o mesmo da pílula da loja) e dois
- * dos números do fã, as pessoas trazidas pelo convite ("convidados", pedido do
- * dono) e as temporadas. Os links criados e os ganhos da semana ficam fora da 1e.
+ * Os três números do topo da 1e: o saldo (o mesmo da pílula da loja), a
+ * sequência do check-in diário (pedido do dono de 23/12/2026, no lugar dos
+ * convidados, que foram para os Ajustes) e as temporadas. Os links criados e
+ * os ganhos da semana ficam fora da 1e.
  */
-export type StatKind = 'points' | Exclude<keyof FanStats, 'linksCreated'>;
+export type StatKind = 'points' | 'streak' | 'seasons';
 
 const STAT_LABELS = {
   points: { one: 'profile.stats.pointsOne', other: 'profile.stats.points' },
-  peopleBrought: { one: 'profile.stats.peopleOne', other: 'profile.stats.people' },
+  streak: { one: 'profile.stats.streak', other: 'profile.stats.streak' },
   seasons: { one: 'profile.stats.seasonsOne', other: 'profile.stats.seasons' },
 } as const satisfies Record<StatKind, { one: string; other: string }>;
 
-/** "pontos", "convidado": o rótulo embaixo do número. */
+/** "pontos", "sequência": o rótulo embaixo do número. */
 export function statLabel(kind: StatKind, value: number): string {
   const keys = STAT_LABELS[kind];
   return t(value === 1 ? keys.one : keys.other);
 }
 
-/** "12.480 pontos", "1 temporada": o número e o rótulo num foco só. */
+/**
+ * "12.480 pontos", "1 temporada": o número e o rótulo num foco só. A sequência
+ * diz do que é, porque a chama é só desenho: "Sequência de check-in: 4 dias".
+ */
 export function statSpoken(kind: StatKind, value: number): string {
+  if (kind === 'streak') {
+    return t(value === 1 ? 'profile.stats.streakSpokenOne' : 'profile.stats.streakSpoken', {
+      count: formatNumber(value),
+    });
+  }
   return t('profile.stats.label', { value: formatNumber(value), label: statLabel(kind, value) });
 }
 

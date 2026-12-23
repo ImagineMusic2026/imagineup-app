@@ -5,6 +5,7 @@ import { ActivityIndicator, StyleSheet, View, type AccessibilityRole } from 'rea
 import { Icon } from '@/components/icon';
 import { ListRow } from '@/components/list-row';
 import { SectionLabel } from '@/components/section-label';
+import { Text } from '@/components/text';
 import { borderWidths, colors, spacing } from '@/theme';
 
 const ICON_SIZE = 22;
@@ -40,6 +41,8 @@ interface MenuRowProps {
   onPress: () => void;
   /** A seta de "abre outra tela" ou a de "abre fora do app"; sem ela, a ação é na hora (Sair). */
   trailing?: 'chevron' | 'external';
+  /** O número da linha, antes da seta. O leitor só o ouve pelo `accessibilityLabel`. */
+  value?: string;
   /** Sair: o título e o ícone na cor de perigo. */
   danger?: boolean;
   /** A ação está andando (sair): o indicador à direita, e o leitor ouve que ela está ocupada. */
@@ -51,12 +54,13 @@ interface MenuRowProps {
   testID: string;
 }
 
-/** Uma linha do menu dos Ajustes: o ícone simples, só o título e a seta. */
+/** Uma linha do menu dos Ajustes: o ícone simples, só o título (e o número, se houver) e a seta. */
 export function MenuRow({
   icon,
   title,
   onPress,
   trailing,
+  value,
   danger = false,
   busy = false,
   accessibilityRole,
@@ -64,15 +68,25 @@ export function MenuRow({
   accessibilityHint,
   testID,
 }: MenuRowProps) {
-  const trailingNode = busy ? (
-    <ActivityIndicator color={colors.textMuted} />
-  ) : trailing ? (
+  const arrow = trailing ? (
     <Icon
       icon={trailing === 'external' ? ExternalLink : ChevronRight}
       size={TRAILING_ICON_SIZE}
       color={colors.textMuted}
     />
   ) : undefined;
+  const trailingNode = busy ? (
+    <ActivityIndicator color={colors.textMuted} />
+  ) : value ? (
+    <View style={styles.trailing}>
+      <Text variant="bodyLead" color={colors.textSecondary}>
+        {value}
+      </Text>
+      {arrow}
+    </View>
+  ) : (
+    arrow
+  );
 
   return (
     <ListRow
@@ -103,6 +117,11 @@ const styles = StyleSheet.create({
   firstLabel: {
     paddingTop: 0,
     paddingBottom: spacing.xs,
+  },
+  trailing: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
   label: {
     paddingTop: spacing.lg,

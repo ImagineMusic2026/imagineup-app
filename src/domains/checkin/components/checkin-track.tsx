@@ -1,8 +1,9 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Check } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View, type ScrollView } from 'react-native';
 
+import { HorizontalScroll } from '@/components/horizontal-scroll';
 import { Icon } from '@/components/icon';
 import { MAX_FONT_SCALE, Text } from '@/components/text';
 import { t } from '@/i18n';
@@ -178,9 +179,8 @@ export function CheckinTrack({ state, visible }: { state: CheckinState; visible:
       testID="checkin-track"
       style={styles.track}
     >
-      <ScrollView
+      <HorizontalScroll
         ref={scroll}
-        horizontal
         nestedScrollEnabled
         directionalLockEnabled
         indicatorStyle="white"
@@ -202,7 +202,7 @@ export function CheckinTrack({ state, visible }: { state: CheckinState; visible:
             }
           />
         ))}
-      </ScrollView>
+      </HorizontalScroll>
     </View>
   );
 }

@@ -14,6 +14,7 @@ import {
   Shield,
   Ticket,
   UserPen,
+  UserPlus,
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
@@ -23,7 +24,7 @@ import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { PRIVACY_URL, SUPPORT_EMAIL, TERMS_URL } from '@/config/links';
 import { inviteWindowOpen, useSignOut } from '@/domains/auth';
-import { SuspendedNotice, useMyProfileQuery } from '@/domains/profile';
+import { SuspendedNotice, useMyProfileQuery, useMyProgressQuery } from '@/domains/profile';
 import { useRewardsRulesUrl } from '@/domains/rewards';
 import { SUPPORT_SLUGS } from '@/domains/support';
 import { isFirebaseConfigured } from '@/firebase';
@@ -33,6 +34,7 @@ import { openSupportEmail, openWebPage } from '@/services/web-page';
 import { useInviteSettledStore } from '@/stores/invite-settled';
 import { useSessionStore } from '@/stores/session';
 import { colors, spacing } from '@/theme';
+import { formatNumber } from '@/utils/number';
 
 import { FanClubSection } from '../components/fan-club-section';
 import { MenuRow, MenuSection } from '../components/menu';
@@ -59,7 +61,9 @@ function versionTexts({ version, update }: AppVersionInfo): { meta?: string; lab
  * do dono: linhas soltas, sem card, cada uma com o ícone simples, só o título
  * e a seta, e uma linha fina entre as seções. De cima para baixo: o aviso da
  * conta suspensa (só com a suspensão, seção 29, frente E); o perfil e a
- * conta, juntos, com "Editar perfil" (bloco 9), "Trocar e-mail" e "Trocar
+ * conta, juntos, com "Editar perfil" (bloco 9), "Meus convidados" (quantas
+ * pessoas vieram pelo link do fã, que saíram do topo do Perfil em 23/12/2026,
+ * seção 51; o toque abre o "Gerar meu link"), "Trocar e-mail" e "Trocar
  * senha" (só na conta com senha, frente D) e "Tenho um código de convite"
  * (só nos 7 primeiros dias da conta e enquanto ela não resolveu o convite
  * neste aparelho, 20.18); o fã-clube, só com a resposta do
@@ -86,6 +90,9 @@ export function SettingsScreen() {
   );
   const uid = useSessionStore((state) => state.user?.uid ?? null);
   const profile = useMyProfileQuery();
+  // Sem resposta ainda, a linha fica só com o título.
+  const invited = useMyProgressQuery().data?.stats.peopleBrought;
+  const invitees = invited === undefined ? undefined : formatNumber(invited);
   // A hora em que os Ajustes abriram: a janela de 7 dias se confere uma vez por abertura.
   const [openedAt] = useState(() => Date.now());
   // Antes de o disco responder, a conta conta como resolvida: a linha não pisca.
@@ -121,6 +128,18 @@ export function SettingsScreen() {
           onPress={() => router.push('/editar-perfil')}
           accessibilityHint={t('settings.editProfileHint')}
           testID="settings-edit-profile"
+        />
+        <MenuRow
+          icon={UserPlus}
+          title={t('settings.invitees')}
+          value={invitees}
+          trailing="chevron"
+          onPress={() => router.push('/convidar')}
+          accessibilityLabel={
+            invitees === undefined ? undefined : t('settings.inviteesLabel', { count: invitees })
+          }
+          accessibilityHint={t('settings.inviteesHint')}
+          testID="settings-invitees"
         />
         {canChangeCredentials ? (
           <>

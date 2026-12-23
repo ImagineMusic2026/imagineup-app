@@ -1391,6 +1391,8 @@ describe('perfil novo: GET /fans/:fanId', () => {
         tiktok: 'thalita.teste.up',
         x: 'thalitatesteup',
       },
+      // O check-in nasce desligado no servidor.
+      streak: null,
       blockedByMe: false,
     });
     // Só lê: sem chave e sem exigir o perfil de quem pede (a conta só da equipe também lê).
@@ -1411,6 +1413,7 @@ describe('perfil novo: GET /fans/:fanId', () => {
       restricted: true,
       bio: null,
       socials: null,
+      streak: null,
       blockedByMe: false,
     };
 
@@ -1506,6 +1509,52 @@ describe('perfil novo: GET /fans/:fanId', () => {
       restricted: false,
       blockedByMe: false,
     });
+  });
+
+  it('a sequência do check-in (seção 52): a que vale hoje, só na completa e com a chave ligada', async () => {
+    const target = await thalita();
+    const viewer = await signUpFan(db, 'Camila Ribeiro');
+    const now = Date.parse('2026-12-23T15:00:00.000Z');
+    const points = {
+      ...DEFAULT_POINTS_CONFIG,
+      checkin: { ...DEFAULT_POINTS_CONFIG.checkin, enabled: true },
+    };
+    const on = localApi(env, { now: () => now, config: staticConfigSource({ points }) });
+    const off = localApi(env, { now: () => now });
+    const streakFor = async (call: typeof on, who: Fan = viewer) =>
+      (await getFan(call, who, target.uid)).body.streak;
+    const record = (lastDay: string) =>
+      db
+        .doc(`wallets/${target.uid}`)
+        .set({ checkin: { streak: 12, best: 20, lastDay } }, { merge: true });
+
+    // Quem nunca fez o check-in: 0, e não null.
+    expect(await streakFor(on)).toBe(0);
+    // Feito hoje ou ontem, a sequência vale; com um dia perdido, 0.
+    await record('2026-12-23');
+    expect(await streakFor(on)).toBe(12);
+    await record('2026-12-22');
+    expect(await streakFor(on)).toBe(12);
+    await record('2026-12-21');
+    expect(await streakFor(on)).toBe(0);
+
+    await record('2026-12-23');
+    expect(await streakFor(off)).toBeNull();
+    // Privada, suspensa ou que bloqueou quem pede: null. O próprio fã vê a dele.
+    await db.doc(`users/${target.uid}`).update({ privateAccount: true });
+    expect(await streakFor(on)).toBeNull();
+    expect(await streakFor(on, target)).toBe(12);
+    await db
+      .doc(`users/${target.uid}`)
+      .update({ privateAccount: false, suspendedAt: Timestamp.now() });
+    expect(await streakFor(on)).toBeNull();
+    await db.doc(`users/${target.uid}`).update({ suspendedAt: null });
+    const blocked = await on('PUT', `/me/blocks/${viewer.uid}`, {
+      token: target.token,
+      key: unique('chave-bloqueio-'),
+    });
+    expect(blocked.status).toBe(200);
+    expect(await streakFor(on)).toBeNull();
   });
 
   it('404 sem perfil, para a conta só da equipe e para o id fora do formato', async () => {

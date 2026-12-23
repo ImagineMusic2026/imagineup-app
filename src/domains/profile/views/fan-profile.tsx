@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { ExternalLink, Lock } from 'lucide-react-native';
+import { ExternalLink, Flame, Lock } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import { BackHeader } from '@/components/header';
 import { Icon } from '@/components/icon';
 import { IconTile } from '@/components/icon-tile';
 import { ListRow } from '@/components/list-row';
+import { Pill } from '@/components/pill';
 import { Screen } from '@/components/screen';
 import { SectionLabel } from '@/components/section-label';
 import { Text } from '@/components/text';
@@ -18,13 +19,18 @@ import { useAnnounceWhen } from '@/hooks/use-announce-when';
 import { t } from '@/i18n';
 import { ApiError } from '@/services/api/errors';
 import { colors, spacing } from '@/theme';
+import { formatNumber } from '@/utils/number';
 
+import { statSpoken } from '../describe-profile';
 import { useOpenSocialLink } from '../hooks/use-open-social-link';
 import { useFanProfileQuery } from '../queries';
 import { linksOpen, socialLinksOf, socialLinkText, type SocialLink } from '../social-links';
 import type { FanPublicProfile } from '../types';
 
 const LINK_ICON_SIZE = 16;
+// A chama do número da 1e.
+const FLAME_SIZE = 16;
+const FLAME_STROKE = 2.2;
 
 interface SocialRowProps {
   link: SocialLink;
@@ -58,6 +64,29 @@ function SocialRow({ link, onOpen }: SocialRowProps) {
       trailing={<Icon icon={ExternalLink} size={LINK_ICON_SIZE} color={colors.textMuted} />}
       accessibilityHint={t('fanProfile.socialHint', { network })}
       onPress={() => onOpen(link.url)}
+    />
+  );
+}
+
+/**
+ * "12 dias seguidos", com a chama: a sequência do check-in diário do fã (seção
+ * 52), embaixo do @. Sem sequência, nada: o 0 de outra pessoa não é assunto.
+ */
+function FanStreak({ streak }: { streak: number | null | undefined }) {
+  if (!streak) return null;
+  return (
+    <Pill
+      size="md"
+      label={
+        streak === 1 ? t('checkin.streakOne') : t('checkin.streak', { count: formatNumber(streak) })
+      }
+      leading={
+        <Icon icon={Flame} size={FLAME_SIZE} color={colors.accent} strokeWidth={FLAME_STROKE} />
+      }
+      labelColor={colors.text}
+      accessibilityLabel={statSpoken('streak', streak)}
+      style={styles.streak}
+      testID="fan-profile-streak"
     />
   );
 }
@@ -113,7 +142,7 @@ function FanDetails({ profile }: { profile: FanPublicProfile }) {
  * (1f e a aba Ranking da 1d), pelo pódio, pelos top fãs da 1d e pelos
  * comentários. Tela fora do protótipo, aprovada pelo dono: o voltar sem
  * título, e no topo a foto, o nome (o cabeçalho da tela) e o @. Completo, a
- * bio e as redes; fechado (conta privada, suspensa ou que bloqueou quem vê),
+ * sequência do check-in (seção 52), a bio e as redes; fechado (conta privada, suspensa ou que bloqueou quem vê),
  * o mesmo aviso nos três casos, para o bloqueio não aparecer.
  *
  * Denunciar e bloquear (seção 29) moram nos posts, que importam o perfil: a
@@ -189,6 +218,7 @@ export function FanProfileScreen({ actions }: FanProfileScreenProps = {}) {
               {`@${profile.username}`}
             </Text>
           ) : null}
+          <FanStreak streak={profile.streak} />
         </View>
         {profile.restricted ? (
           <EmptyState
@@ -224,6 +254,9 @@ const styles = StyleSheet.create({
   centered: {
     textAlign: 'center',
     maxWidth: '100%',
+  },
+  streak: {
+    marginTop: spacing.md,
   },
   bio: {
     alignSelf: 'center',

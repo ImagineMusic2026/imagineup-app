@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { colors, tints, typography } from '@/theme';
 import { withAlpha } from '@/utils/color';
@@ -28,9 +28,24 @@ describe('Pill', () => {
         <Pill label="Compartilhar +2" tone="points" />
       </>,
     );
-    expect(screen.getByText('4.812')).toHaveStyle(typography.labelTiny);
+    const { lineHeight: _line, ...labelTiny } = typography.labelTiny;
+    expect(screen.getByText('4.812')).toHaveStyle(labelTiny);
     expect(screen.getByText('Compartilhar +2')).toHaveStyle(typography.chipSmall);
   });
+
+  it.each([
+    ['sm', typography.labelTiny],
+    ['md', typography.labelCompact],
+  ] as const)(
+    'na neutra %s, a Manrope cabe na linha (o pé do "g" não corta) e a pílula não cresce',
+    (size, variant) => {
+      render(<Pill label="12 dias seguidos" size={size} />);
+      const style = StyleSheet.flatten(screen.getByText('12 dias seguidos').props.style);
+      // A Manrope ocupa 1,366 do corpo; no layout, a altura é a da variante.
+      expect(style.lineHeight).toBeGreaterThanOrEqual(variant.fontSize * 1.366);
+      expect(style.lineHeight + style.marginVertical * 2).toBe(variant.lineHeight);
+    },
+  );
 
   it('o selo em caixa alta usa a variante de selo do tamanho', () => {
     render(

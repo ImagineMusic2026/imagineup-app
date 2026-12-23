@@ -184,6 +184,7 @@ const appTree = {
   'trocar-senha': label('trocar senha'),
   'trocar-email': label('trocar email'),
   'tenho-um-codigo': InviteCodeRoute,
+  convidar: label('convidar'),
   'suporte/[tipo]': label('suporte'),
   'excluir-conta': DeleteAccountRoute,
   '(tabs)/(inicio,explorar,ranking,perfil)/artista/[artistaId]': label('artist'),
@@ -264,7 +265,7 @@ afterEach(() => {
 
 /** As linhas dos Ajustes, as divisórias e os avisos, pelo testID (o rodapé da versão é o último). */
 const MENU_ROW =
-  /^settings-(menu-divider|edit-profile|change-email|change-password|invite-code|fan-club|fan-club-follows|blocked-fans|my-data|terms|privacy|report-problem|suggest-feature|general-feedback|rules|contact|contact-error|sign-out|delete-account|version)$/;
+  /^settings-(menu-divider|edit-profile|invitees|change-email|change-password|invite-code|fan-club|fan-club-follows|blocked-fans|my-data|terms|privacy|report-problem|suggest-feature|general-feedback|rules|contact|contact-error|sign-out|delete-account|version)$/;
 
 /** Os cabeçalhos e as linhas na ordem da tela: prende cada linha à seção dela. */
 function menuOrder(): string[] {
@@ -290,6 +291,7 @@ describe('Ajustes', () => {
       'Ajustes',
       'Perfil e conta',
       'settings-edit-profile',
+      'settings-invitees',
       'settings-change-email',
       'settings-change-password',
       'settings-menu-divider',
@@ -316,13 +318,14 @@ describe('Ajustes', () => {
     expect(screen.queryByTestId('suspended-notice')).toBeNull();
   });
 
-  it('sem a conta com senha e sem a loja no cache, o Perfil e conta fica só com "Editar perfil"', () => {
+  it('sem a conta com senha e sem a loja no cache, o Perfil e conta fica só com "Editar perfil" e "Meus convidados"', () => {
     renderRouter(appTree, { initialUrl: '/ajustes' });
 
     expect(menuOrder()).toEqual([
       'Ajustes',
       'Perfil e conta',
       'settings-edit-profile',
+      'settings-invitees',
       'settings-menu-divider',
       'Privacidade e segurança',
       'settings-blocked-fans',
@@ -428,6 +431,19 @@ describe('Ajustes', () => {
     await waitFor(() => expect(view.getPathname()).toBe('/meus-dados'));
     expect(view.getSegments()).toEqual(['(tabs)', '(perfil)', 'meus-dados']);
     expect(screen.getByText('meus dados')).toBeTruthy();
+  });
+
+  it('"Meus convidados" mostra quantas pessoas o fã trouxe, e o toque abre o convite (seção 51)', async () => {
+    const view = renderRouter(appTree, { initialUrl: '/ajustes' });
+    // Enquanto o número não chega, a linha fica só com o título.
+    expect(screen.getByRole('button', { name: 'Meus convidados' })).toBeTruthy();
+
+    const row = await screen.findByRole('button', { name: 'Meus convidados: 418' });
+    expect(row).toHaveProp('accessibilityHint', 'Abre o seu link de convite');
+    expect(within(row).getByText('418', hidden)).toBeTruthy();
+
+    fireEvent.press(row);
+    await waitFor(() => expect(view.getPathname()).toBe('/convidar'));
   });
 
   it('a conta suspensa: o aviso fixo no topo, com o motivo e "Escrever para a equipe" (seção 29)', () => {
@@ -923,10 +939,11 @@ describe('o código de convite depois do cadastro (20.18)', () => {
     setSessionPassword(true);
     const view = renderRouter(appTree, { initialUrl: '/ajustes' });
 
-    expect(menuOrder().slice(0, 7)).toEqual([
+    expect(menuOrder().slice(0, 8)).toEqual([
       'Ajustes',
       'Perfil e conta',
       'settings-edit-profile',
+      'settings-invitees',
       'settings-change-email',
       'settings-change-password',
       'settings-invite-code',

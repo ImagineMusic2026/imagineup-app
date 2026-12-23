@@ -814,8 +814,9 @@
       "label": "{{value}} {{label}}",
       "points": "pontos",
       "pointsOne": "ponto",
-      "people": "convidados",
-      "peopleOne": "convidado",
+      "streak": "sequência",
+      "streakSpoken": "Sequência de check-in: {{count}} dias",
+      "streakSpokenOne": "Sequência de check-in: 1 dia",
       "seasons": "temporadas",
       "seasonsOne": "temporada"
     },
@@ -908,6 +909,9 @@
     "profileAccount": "Perfil e conta",
     "editProfile": "Editar perfil",
     "editProfileHint": "Abre a edição do perfil",
+    "invitees": "Meus convidados",
+    "inviteesLabel": "Meus convidados: {{count}}",
+    "inviteesHint": "Abre o seu link de convite",
     "contactHint": "Abre o seu app de e-mail",
     "contactError": "Não deu para abrir o e-mail. Escreva para {{email}}.",
     "privacySecurity": "Privacidade e segurança",
@@ -1105,7 +1109,7 @@
         "undisclosed": "Prefiro não dizer"
       },
       "privateAccount": "Conta privada",
-      "privateAccountMeta": "Os outros fãs não veem sua bio nem suas redes.",
+      "privateAccountMeta": "Os outros fãs não veem sua bio, suas redes nem sua sequência.",
       "privateAccountOn": "Ligada",
       "privateAccountOff": "Desligada"
     },
