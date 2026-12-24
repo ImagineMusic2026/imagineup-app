@@ -174,9 +174,10 @@ export const photoFallbackPairs = [
 ] as const;
 
 /**
- * A arte do card do check-in diário (`checkin-artwork.tsx`, o card novo de
- * 30/11/2026): a chama da sequência, a moeda dos dias e o presente do último
- * dia do ciclo, com tons próprios de fogo, de metal e de presente, que só ela
+ * As cores que fogem da regra e valem para uma peça só. A do convite (`invite`)
+ * está explicada nela. As outras três são da arte do card do check-in diário
+ * (`checkin-artwork.tsx`, o card novo de 30/11/2026): a chama da sequência, a
+ * moeda dos dias e o presente do último dia do ciclo, com tons próprios de fogo, de metal e de presente, que só ela
  * usa. Fogem da regra de cor (rosa para ação, lima só para pontos): a exceção
  * espera a decisão do dono (seção 40, 40.15 da nota).
  */
@@ -203,5 +204,13 @@ export const artwork = {
     fuchsia: '#C8216C',
     ribbon: '#FFCB84',
     highlight: '#FFF0C2',
+  },
+  // O dourado do cartão "Convide um amigo", no topo dos Ajustes: pedido do dono
+  // de 24/12/2026, no molde da referência dele (seção 53 da nota). Só ali.
+  invite: {
+    shine: '#FFECD1',
+    light: '#FDC68D',
+    gold: '#F7A34D',
+    deep: '#F2822E',
   },
 } as const;

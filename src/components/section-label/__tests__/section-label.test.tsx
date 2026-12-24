@@ -18,11 +18,11 @@ describe('SectionLabel', () => {
     });
   });
 
-  it('plain: como vem escrito, sem caixa alta, ainda cabeçalho e no mesmo cinza (o menu dos Ajustes)', () => {
-    render(<SectionLabel variant="plain">Zona de perigo</SectionLabel>);
-    const label = screen.getByRole('header', { name: 'Zona de perigo' });
+  it('plain: como vem escrito, sem caixa alta, ainda cabeçalho e num cinza mais claro (os cartões dos Ajustes)', () => {
+    render(<SectionLabel variant="plain">Perfil e conta</SectionLabel>);
+    const label = screen.getByRole('header', { name: 'Perfil e conta' });
     expect(label).not.toHaveStyle({ textTransform: 'uppercase' });
-    expect(label).toHaveStyle({ color: colors.textMuted });
+    expect(label).toHaveStyle({ color: colors.textSecondary });
   });
 
   it.each<[SectionLabelSpacing, number]>([

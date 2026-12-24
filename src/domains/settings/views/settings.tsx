@@ -13,8 +13,8 @@ import {
   ScrollText,
   Shield,
   Ticket,
+  UserCheck,
   UserPen,
-  UserPlus,
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
@@ -37,6 +37,7 @@ import { colors, spacing } from '@/theme';
 import { formatNumber } from '@/utils/number';
 
 import { FanClubSection } from '../components/fan-club-section';
+import { InviteCard } from '../components/invite-card';
 import { MenuRow, MenuSection } from '../components/menu';
 import { readAppVersion, type AppVersionInfo } from '../version';
 
@@ -57,11 +58,12 @@ function versionTexts({ version, update }: AppVersionInfo): { meta?: string; lab
 }
 
 /**
- * Ajustes, aberto pela engrenagem do perfil, no molde do menu de referência
- * do dono: linhas soltas, sem card, cada uma com o ícone simples, só o título
- * e a seta, e uma linha fina entre as seções. De cima para baixo: o aviso da
- * conta suspensa (só com a suspensão, seção 29, frente E); o perfil e a
- * conta, juntos, com "Editar perfil" (bloco 9), "Meus convidados" (quantas
+ * Ajustes, aberto pela engrenagem do perfil, no molde da referência do dono de
+ * 24/12/2026 (seção 53): cada seção num cartão, com o nome em cima, e cada
+ * linha com o ícone simples, só o título e a seta. De cima para baixo: o aviso
+ * da conta suspensa (só com a suspensão, seção 29, frente E); o cartão dourado
+ * "Convide um amigo", que abre o "Gerar meu link"; o perfil e a conta, juntos,
+ * com "Editar perfil" (bloco 9), "Meus convidados" (quantas
  * pessoas vieram pelo link do fã, que saíram do topo do Perfil em 23/12/2026,
  * seção 51; o toque abre o "Gerar meu link"), "Trocar e-mail" e "Trocar
  * senha" (só na conta com senha, frente D) e "Tenho um código de convite"
@@ -72,8 +74,8 @@ function versionTexts({ version, update }: AppVersionInfo): { meta?: string; lab
  * fã, 32.20) e as páginas dos termos e da privacidade; o Suporte
  * (seção 38), com "Reportar problema", "Sugerir funcionalidade" e "Feedback
  * geral", que abrem a tela de cada um; o "Sobre" (frente C), com o
- * regulamento (só com o endereço no cache da loja) e o contato; a zona de perigo, com o Sair na cor de perigo; e, no rodapé, o
- * nome e a versão. Excluir conta fica no fim do "Editar perfil", a última
+ * regulamento (só com o endereço no cache da loja) e o contato; o Sair, na cor
+ * de perigo, num cartão só dele; e, no rodapé, o nome e a versão. Excluir conta fica no fim do "Editar perfil", a última
  * opção. Sair não pede confirmação (dá para entrar de novo) e por isso não
  * leva a seta de "abre outra tela". As páginas abrem no navegador dentro do
  * app, com a seta de "fora do app".
@@ -120,7 +122,8 @@ export function SettingsScreen() {
     <Screen scroll bottomInset={bottomInset}>
       <LargeTitleHeader title={t('settings.title')} showBack />
       <SuspendedNotice style={styles.suspended} />
-      <MenuSection title={t('settings.profileAccount')} first>
+      <InviteCard />
+      <MenuSection title={t('settings.profileAccount')}>
         <MenuRow
           icon={UserPen}
           title={t('settings.editProfile')}
@@ -130,7 +133,7 @@ export function SettingsScreen() {
           testID="settings-edit-profile"
         />
         <MenuRow
-          icon={UserPlus}
+          icon={UserCheck}
           title={t('settings.invitees')}
           value={invitees}
           trailing="chevron"
@@ -142,24 +145,24 @@ export function SettingsScreen() {
           testID="settings-invitees"
         />
         {canChangeCredentials ? (
-          <>
-            <MenuRow
-              icon={Mail}
-              title={t('settings.changeEmail')}
-              trailing="chevron"
-              onPress={() => router.push('/trocar-email')}
-              accessibilityHint={t('settings.changeEmailHint')}
-              testID="settings-change-email"
-            />
-            <MenuRow
-              icon={KeyRound}
-              title={t('settings.changePassword')}
-              trailing="chevron"
-              onPress={() => router.push('/trocar-senha')}
-              accessibilityHint={t('settings.changePasswordHint')}
-              testID="settings-change-password"
-            />
-          </>
+          <MenuRow
+            icon={Mail}
+            title={t('settings.changeEmail')}
+            trailing="chevron"
+            onPress={() => router.push('/trocar-email')}
+            accessibilityHint={t('settings.changeEmailHint')}
+            testID="settings-change-email"
+          />
+        ) : null}
+        {canChangeCredentials ? (
+          <MenuRow
+            icon={KeyRound}
+            title={t('settings.changePassword')}
+            trailing="chevron"
+            onPress={() => router.push('/trocar-senha')}
+            accessibilityHint={t('settings.changePasswordHint')}
+            testID="settings-change-password"
+          />
         ) : null}
         {showInviteCode ? (
           <MenuRow
@@ -267,7 +270,7 @@ export function SettingsScreen() {
           {contactError}
         </Text>
       ) : null}
-      <MenuSection title={t('settings.dangerZone')}>
+      <MenuSection>
         <MenuRow
           icon={LogOut}
           title={t('settings.signOut')}
@@ -307,7 +310,7 @@ export function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  // O aviso da conta suspensa, entre o título e a primeira sobrelinha.
+  // O aviso da conta suspensa, entre o título e o cartão do convite.
   suspended: {
     marginBottom: spacing.lg,
   },

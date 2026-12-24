@@ -9,6 +9,8 @@ export const radii = {
   xl: 18,
   xxl: 20,
   sheet: 24,
+  // Os cartões dos Ajustes, no molde da referência do dono (seção 53).
+  group: 28,
   pill: 999,
 } as const;
 

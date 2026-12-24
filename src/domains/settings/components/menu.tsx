@@ -1,36 +1,48 @@
 import { ChevronRight, ExternalLink, type LucideIcon } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { Children, Fragment, isValidElement, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View, type AccessibilityRole } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { ListRow } from '@/components/list-row';
 import { SectionLabel } from '@/components/section-label';
 import { Text } from '@/components/text';
-import { borderWidths, colors, spacing } from '@/theme';
+import { borderWidths, colors, radii, spacing } from '@/theme';
 
 const ICON_SIZE = 22;
 const TRAILING_ICON_SIZE = 18;
 
 interface MenuSectionProps {
-  title: string;
-  /** A primeira seção não leva a linha em cima: o título da tela já separa. */
-  first?: boolean;
+  /** Sem ele, o cartão vem sozinho, como o do Sair. */
+  title?: string;
+  /**
+   * As linhas (`MenuRow`), cada uma como filha direta: o `false` e o `null` das
+   * condicionais ficam de fora da conta das divisórias, mas um fragmento com
+   * duas linhas contaria como uma.
+   */
   children: ReactNode;
 }
 
 /**
- * Uma seção do menu dos Ajustes, no molde do menu de referência do dono: a
- * linha fina de ponta a ponta em cima (fora a primeira), o nome sem caixa alta
- * e as linhas soltas, sem card.
+ * Uma seção dos Ajustes, no molde da referência do dono (24/12/2026, seção
+ * 53): o nome sem caixa alta e, embaixo, um cartão com as linhas e uma linha
+ * fina entre elas, do título até a borda da direita.
  */
-export function MenuSection({ title, first = false, children }: MenuSectionProps) {
+export function MenuSection({ title, children }: MenuSectionProps) {
   return (
     <>
-      {first ? null : <View style={styles.divider} testID="settings-menu-divider" />}
-      <SectionLabel variant="plain" style={first ? styles.firstLabel : styles.label}>
-        {title}
-      </SectionLabel>
-      <View>{children}</View>
+      {title ? (
+        <SectionLabel variant="plain" style={styles.label}>
+          {title}
+        </SectionLabel>
+      ) : null}
+      <View style={[styles.card, title ? null : styles.untitled]}>
+        {Children.toArray(children).map((row, index) => (
+          <Fragment key={isValidElement(row) ? row.key : index}>
+            {index > 0 ? <View style={styles.divider} testID="settings-menu-divider" /> : null}
+            {row}
+          </Fragment>
+        ))}
+      </View>
     </>
   );
 }
@@ -54,7 +66,7 @@ interface MenuRowProps {
   testID: string;
 }
 
-/** Uma linha do menu dos Ajustes: o ícone simples, só o título (e o número, se houver) e a seta. */
+/** Uma linha dos cartões dos Ajustes: o ícone simples, só o título (e o número, se houver) e a seta. */
 export function MenuRow({
   icon,
   title,
@@ -92,7 +104,9 @@ export function MenuRow({
     <ListRow
       variant="menu"
       tone={danger ? 'danger' : 'default'}
-      leading={<Icon icon={icon} size={ICON_SIZE} color={danger ? colors.danger : colors.text} />}
+      leading={
+        <Icon icon={icon} size={ICON_SIZE} color={danger ? colors.danger : colors.textSecondary} />
+      }
       title={title}
       trailing={trailingNode}
       onPress={onPress}
@@ -100,31 +114,41 @@ export function MenuRow({
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel ?? title}
       accessibilityHint={accessibilityHint}
+      style={styles.row}
       testID={testID}
     />
   );
 }
 
 const styles = StyleSheet.create({
-  // De ponta a ponta: a linha passa por cima do recuo da tela, como na referência.
+  card: {
+    borderRadius: radii.group,
+    backgroundColor: colors.surface,
+    overflow: 'hidden',
+  },
+  // Sem o nome, o cartão guarda sozinho o vão até o de cima.
+  untitled: {
+    marginTop: spacing.xl,
+  },
+  row: {
+    paddingHorizontal: spacing.gutter,
+    paddingVertical: spacing.lg,
+  },
+  // Começa embaixo do título: o recuo da linha, o ícone e o vão entre os dois.
   divider: {
     height: borderWidths.default,
-    marginTop: spacing.md,
-    marginHorizontal: -spacing.gutter,
-    backgroundColor: colors.divider,
-  },
-  // O título da tela já deixa 18 embaixo: a primeira seção não soma o espaço dela em cima.
-  firstLabel: {
-    paddingTop: 0,
-    paddingBottom: spacing.xs,
+    marginLeft: spacing.gutter + ICON_SIZE + spacing.lg,
+    backgroundColor: colors.borderStrong,
   },
   trailing: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
   },
+  // Alinhado aos ícones das linhas.
   label: {
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.xs,
+    paddingTop: spacing.xl,
+    paddingBottom: spacing.listGap,
+    paddingHorizontal: spacing.gutter,
   },
 });

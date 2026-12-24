@@ -803,7 +803,7 @@ interface DeleteAccountRowProps {
 
 /**
  * Excluir conta, a última opção da tela (decisão do dono de 26/10/2026, no
- * lugar da zona de perigo dos Ajustes): a linha solta do menu dos Ajustes, na
+ * lugar da zona de perigo dos Ajustes): uma linha solta, sem cartão, na
  * cor de perigo, que abre a confirmação na pilha raiz, por cima desta tela; o
  * "Manter minha conta" volta para cá. Fica em todo estado da tela (a edição,
  * só leitura e sem o perfil), porque a exclusão tem de ser fácil de achar.
