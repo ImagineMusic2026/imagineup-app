@@ -15340,6 +15340,20 @@ Pedido do dono de 24/12/2026, com quatro prints de um app de referência: a pág
 5. **O Sair:** fica num cartão só dele, sem o nome "Zona de perigo", como na referência. O texto saiu do `translations.json`.
 6. **O que ficou diferente da referência:** o título "Ajustes" ao lado do voltar continua, como nas outras telas, e o cartão do perfil no topo não entrou, porque não é uma opção que os Ajustes têm hoje ("Editar perfil" faz esse papel).
 
-Conferido no emulador Android com o seed: a página inteira, o toque no cartão dourado abrindo o convite e a fonte do sistema em 1,0 e em 2,0 (os títulos quebram em duas linhas, sem corte). Não conferido: o iPhone e a tela com o aviso de conta suspensa em cima do cartão.
+Conferido no emulador Android com o seed: a página inteira, o toque no cartão dourado abrindo o convite e a fonte do sistema em 1,0 e em 2,0 (os títulos quebram em duas linhas, sem corte). Depois, no Xiaomi do dono (53.1). Não conferido: o iPhone e a tela com o aviso de conta suspensa em cima do cartão.
 
 Testes: `navigation/settings.test.tsx` (a ordem, as divisórias só entre as linhas, o cartão do convite e o Sair sem nome em cima), `navigation/fan-club.test.tsx` (as seções) e `section-label.test.tsx` (a cor do `plain`).
+
+### 53.1 No ar (24/12/2026)
+
+Com o ok do dono ("Pode publicar"), pelo Claude, da worktree de deploy na `main` `fa9ec96`:
+
+1. **Merge:** o PR #153, às 10:38:17Z (7:38 em Brasília), com o CI verde (check, firestore-rules e functions). A nota 52.1 entrou antes, pelo PR #152 (`b454fcb`).
+2. **EAS Update do canal `production`**, às 10:43:15Z (7:43 em Brasília), com o `EXPO_NO_DOTENV=1` e as duas variáveis de 42.7. Nenhuma função publicada. Os fingerprints conferidos antes deram os da 0.1.3:
+   - o grupo `e80395d8` no Android (runtime `0e7c68ed`);
+   - o grupo `d9338955` no iPhone (runtime `fffd24f1`);
+   - o `01a2a7a5` no rodapé dos Ajustes, nos dois.
+3. **O que o servidor do EAS entrega:** o manifesto do canal, pedido com o runtime da 0.1.3, traz o update novo nos dois sistemas, e o SHA-256 do pacote é o do compilado da `main`.
+4. **No Xiaomi do dono, pelo cabo, às 7:43 e 7:44**, na segunda abertura e com o `01a2a7a5` no rodapé: a página inteira nos cartões, o "Convide um amigo" abrindo o convite, e "Fãs bloqueados" e "Editar perfil" abrindo e voltando para os Ajustes.
+
+Falta ver no iPhone.
