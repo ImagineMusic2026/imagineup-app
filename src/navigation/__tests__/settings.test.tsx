@@ -263,9 +263,9 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-/** As linhas dos Ajustes, as divisórias e os avisos, pelo testID (o rodapé da versão é o último). */
+/** O cartão do convite, as linhas dos Ajustes, as divisórias e os avisos, pelo testID (o rodapé da versão é o último). */
 const MENU_ROW =
-  /^settings-(menu-divider|edit-profile|invitees|change-email|change-password|invite-code|fan-club|fan-club-follows|blocked-fans|my-data|terms|privacy|report-problem|suggest-feature|general-feedback|rules|contact|contact-error|sign-out|delete-account|version)$/;
+  /^settings-(invite-friend|menu-divider|edit-profile|invitees|change-email|change-password|invite-code|fan-club|fan-club-follows|blocked-fans|my-data|terms|privacy|report-problem|suggest-feature|general-feedback|rules|contact|contact-error|sign-out|delete-account|version)$/;
 
 /** Os cabeçalhos e as linhas na ordem da tela: prende cada linha à seção dela. */
 function menuOrder(): string[] {
@@ -279,7 +279,7 @@ function menuOrder(): string[] {
 }
 
 describe('Ajustes', () => {
-  it('as seções e as linhas na ordem do menu de referência, cada linha na seção dela, e o rodapé no fim', () => {
+  it('o convite no topo, as seções em cartões com a linha fina só entre as linhas, e o rodapé no fim', () => {
     setSessionPassword(true);
     queryClient.setQueryData(['rewards', 'list'], {
       rulesUrl: 'https://imagineup-painel.vercel.app/regulamento/',
@@ -289,28 +289,33 @@ describe('Ajustes', () => {
 
     expect(menuOrder()).toEqual([
       'Ajustes',
+      'settings-invite-friend',
       'Perfil e conta',
       'settings-edit-profile',
-      'settings-invitees',
-      'settings-change-email',
-      'settings-change-password',
       'settings-menu-divider',
+      'settings-invitees',
+      'settings-menu-divider',
+      'settings-change-email',
+      'settings-menu-divider',
+      'settings-change-password',
       'Privacidade e segurança',
       'settings-blocked-fans',
-      'settings-my-data',
-      'settings-terms',
-      'settings-privacy',
       'settings-menu-divider',
+      'settings-my-data',
+      'settings-menu-divider',
+      'settings-terms',
+      'settings-menu-divider',
+      'settings-privacy',
       'Suporte',
       'settings-report-problem',
-      'settings-suggest-feature',
-      'settings-general-feedback',
       'settings-menu-divider',
+      'settings-suggest-feature',
+      'settings-menu-divider',
+      'settings-general-feedback',
       'Sobre',
       'settings-rules',
-      'settings-contact',
       'settings-menu-divider',
-      'Zona de perigo',
+      'settings-contact',
       'settings-sign-out',
       'settings-version',
     ]);
@@ -323,39 +328,57 @@ describe('Ajustes', () => {
 
     expect(menuOrder()).toEqual([
       'Ajustes',
+      'settings-invite-friend',
       'Perfil e conta',
       'settings-edit-profile',
-      'settings-invitees',
       'settings-menu-divider',
+      'settings-invitees',
       'Privacidade e segurança',
       'settings-blocked-fans',
-      'settings-my-data',
-      'settings-terms',
-      'settings-privacy',
       'settings-menu-divider',
+      'settings-my-data',
+      'settings-menu-divider',
+      'settings-terms',
+      'settings-menu-divider',
+      'settings-privacy',
       'Suporte',
       'settings-report-problem',
-      'settings-suggest-feature',
-      'settings-general-feedback',
       'settings-menu-divider',
+      'settings-suggest-feature',
+      'settings-menu-divider',
+      'settings-general-feedback',
       'Sobre',
       'settings-contact',
-      'settings-menu-divider',
-      'Zona de perigo',
       'settings-sign-out',
       'settings-version',
     ]);
   });
 
-  it('a linha fina entre as seções vai de ponta a ponta, por cima do recuo da tela, e fica fora do leitor', () => {
+  it('a linha fina entre as linhas de um cartão começa embaixo do título e fica fora do leitor', () => {
     renderRouter(appTree, { initialUrl: '/ajustes' });
 
     const dividers = screen.getAllByTestId('settings-menu-divider', hidden);
-    expect(dividers).toHaveLength(4);
+    expect(dividers).toHaveLength(6);
     for (const divider of dividers) {
-      expect(divider).toHaveStyle({ marginHorizontal: -spacing.gutter, height: 1 });
+      // O recuo da linha, o ícone de 22 e o vão até o título.
+      expect(divider).toHaveStyle({ marginLeft: spacing.gutter + 22 + spacing.lg, height: 1 });
       expect(divider.props.accessible).toBeFalsy();
     }
+  });
+
+  it('"Convide um amigo", no topo, é um botão só e abre o convite (seção 53)', async () => {
+    const view = renderRouter(appTree, { initialUrl: '/ajustes' });
+
+    const card = screen.getByRole('button', {
+      name: 'Convide um amigo. Quem vier pelo seu link vale pontos',
+    });
+    expect(card).toHaveProp('accessibilityHint', 'Abre o seu link de convite');
+    expect(within(card).getByText('Convide um amigo')).toBeTruthy();
+    // Só o próprio cartão: nada dentro dele recebe foco de botão.
+    expect(within(card).getAllByRole('button')).toEqual([card]);
+
+    fireEvent.press(card);
+    await waitFor(() => expect(view.getPathname()).toBe('/convidar'));
   });
 
   it('as linhas mostram só o título, sem a linha cinza embaixo, e o leitor ouve o título', () => {
@@ -391,13 +414,15 @@ describe('Ajustes', () => {
     expect(screen.getByRole('header', { name: 'Perfil e conta' })).not.toHaveStyle({
       textTransform: 'uppercase',
     });
-    expect(screen.getByRole('header', { name: 'Zona de perigo' })).toHaveStyle({
-      color: colors.textMuted,
+    expect(screen.getByRole('header', { name: 'Suporte' })).toHaveStyle({
+      color: colors.textSecondary,
     });
   });
 
-  it('a zona de perigo só com o Sair: o título e o ícone na cor de perigo, e sem a seta, porque sai na hora', () => {
+  it('o Sair num cartão só dele, sem nome em cima: o título e o ícone na cor de perigo, e sem a seta, porque sai na hora', () => {
     renderRouter(appTree, { initialUrl: '/ajustes' });
+
+    expect(screen.queryByText('Zona de perigo')).toBeNull();
 
     expect(screen.getByText('Sair')).toHaveStyle({ color: colors.danger });
     expect(screen.UNSAFE_getByType(LogOut).props.color).toBe(colors.danger);
@@ -865,11 +890,14 @@ describe('as páginas, o Sobre e o rodapé (seção 29, frente C)', () => {
     expect(error).toHaveTextContent(message);
     expect(error).toHaveProp('selectable', true);
     expect(announced()).toContain(message);
-    // Logo depois do contato, antes da seção seguinte.
+    // Logo depois do contato, antes do Sair.
     const order = menuOrder();
-    expect(order.slice(order.indexOf('settings-contact'), order.indexOf('Zona de perigo'))).toEqual(
-      ['settings-contact', 'settings-contact-error', 'settings-menu-divider'],
-    );
+    expect(order.slice(order.indexOf('settings-contact'))).toEqual([
+      'settings-contact',
+      'settings-contact-error',
+      'settings-sign-out',
+      'settings-version',
+    ]);
   });
 
   it('o rodapé: o nome e a versão do binário embutido, centralizados, sem toque', () => {
@@ -939,15 +967,19 @@ describe('o código de convite depois do cadastro (20.18)', () => {
     setSessionPassword(true);
     const view = renderRouter(appTree, { initialUrl: '/ajustes' });
 
-    expect(menuOrder().slice(0, 8)).toEqual([
+    expect(
+      menuOrder()
+        .filter((item) => item !== 'settings-menu-divider')
+        .slice(0, 8),
+    ).toEqual([
       'Ajustes',
+      'settings-invite-friend',
       'Perfil e conta',
       'settings-edit-profile',
       'settings-invitees',
       'settings-change-email',
       'settings-change-password',
       'settings-invite-code',
-      'settings-menu-divider',
     ]);
     const row = screen.getByRole('button', { name: 'Tenho um código de convite' });
     expect(row).toHaveProp('accessibilityHint', 'Abre o campo do código de quem te convidou');

@@ -15328,3 +15328,18 @@ Com o ok do dono ("Mesclei, publica"), pelo Claude, da worktree de deploy na `ma
 7. **O site saiu antes:** o PR #20 do `imagineup-LP` foi mesclado às 17:22:48Z, e o merge publica. Por uns 40 minutos, os textos falaram de uma sequência que os outros fãs ainda não viam.
 
 Falta ver no iPhone. A imagem do aparelho na home e na página Recursos do site ainda mostra o Perfil de antes.
+
+## 53. Os Ajustes em cartões e o "Convide um amigo" (24/12/2026)
+
+Pedido do dono de 24/12/2026, com quatro prints de um app de referência: a página de Ajustes nesse estilo, com as mesmas opções de hoje, e o botão dourado do topo da referência virando "Convide um amigo". Troca o molde de 26/10/2026 (linhas soltas, com a linha fina de ponta a ponta). Só JS: nada nativo, nenhum pacote, nenhum script e nenhuma mudança no servidor.
+
+1. **As seções:** cada uma é um cartão de raio 28 (`radii.group`), na `colors.surface` e sem borda, com o nome em cima, alinhado aos ícones, em 13 e no `textSecondary` (`SectionLabel variant="plain"`, que só os Ajustes usam). Entre as linhas, uma linha fina que começa embaixo do título e vai até a borda da direita. O `MenuSection` conta as divisórias pelas filhas diretas: uma linha condicional que não aparece não deixa divisória sobrando, mas duas linhas num fragmento contariam como uma.
+2. **As linhas:** as mesmas, na mesma ordem, com os mesmos destinos, dicas e rótulos. O ícone passa do branco para o `textSecondary`, como na referência. "Meus convidados" troca o `UserPlus` pelo `UserCheck`, porque o primeiro foi para o cartão do convite.
+3. **O cartão dourado (`InviteCard`):** o aro em degradê (`gradients.inviteRing`), um halo em volta e, por dentro, o mesmo dourado apagado, com uma faixa escura atrás do texto. Abre o `/convidar`, como a linha "Meus convidados", que fica por causa do número. Um pressável só; o leitor ouve "Convide um amigo. Quem vier pelo seu link vale pontos".
+4. **A cor:** o dourado foge da regra (rosa para ação, lima só para pontos). É a exceção pedida pelo dono, com as cores em `artwork.invite`, só para este cartão.
+5. **O Sair:** fica num cartão só dele, sem o nome "Zona de perigo", como na referência. O texto saiu do `translations.json`.
+6. **O que ficou diferente da referência:** o título "Ajustes" ao lado do voltar continua, como nas outras telas, e o cartão do perfil no topo não entrou, porque não é uma opção que os Ajustes têm hoje ("Editar perfil" faz esse papel).
+
+Conferido no emulador Android com o seed: a página inteira, o toque no cartão dourado abrindo o convite e a fonte do sistema em 1,0 e em 2,0 (os títulos quebram em duas linhas, sem corte). Não conferido: o iPhone e a tela com o aviso de conta suspensa em cima do cartão.
+
+Testes: `navigation/settings.test.tsx` (a ordem, as divisórias só entre as linhas, o cartão do convite e o Sair sem nome em cima), `navigation/fan-club.test.tsx` (as seções) e `section-label.test.tsx` (a cor do `plain`).

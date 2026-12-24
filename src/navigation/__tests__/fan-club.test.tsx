@@ -445,7 +445,6 @@ describe('o bloco "Fã-clube" dos Ajustes (34.9, item 1)', () => {
       'settings-blocked-fans',
       'Suporte',
       'Sobre',
-      'Zona de perigo',
     ]);
     fireEvent.press(row);
     await waitFor(() => expect(view.getPathname()).toBe('/meu-fa-clube'));

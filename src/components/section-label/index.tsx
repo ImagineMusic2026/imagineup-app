@@ -14,8 +14,8 @@ export type SectionLabelSpacing = 'default' | 'tight' | 'month';
 
 /**
  * - `overline` (padrão): a sobrelinha em caixa alta das outras telas;
- * - `plain`: como vem escrito, sem caixa alta (o menu dos Ajustes, no molde
- *   do menu de referência do dono).
+ * - `plain`: como vem escrito, sem caixa alta, maior e mais claro (os cartões
+ *   dos Ajustes, no molde da referência do dono).
  */
 export type SectionLabelVariant = 'overline' | 'plain';
 
@@ -46,8 +46,8 @@ export function SectionLabel({
   return (
     <Text
       ref={ref}
-      variant={variant === 'plain' ? 'labelSmall' : 'overline'}
-      color={colors.textMuted}
+      variant={variant === 'plain' ? 'body' : 'overline'}
+      color={variant === 'plain' ? colors.textSecondary : colors.textMuted}
       accessibilityRole="header"
       testID={testID}
       style={[styles[preset], style]}

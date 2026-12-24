@@ -133,6 +133,41 @@ export const gradients = {
     start: { x: 0, y: 0 },
     end: { x: 1, y: 1 },
   } as const satisfies LinearGradientToken,
+  // O cartão "Convide um amigo" dos Ajustes: o aro dourado, com o brilho no meio.
+  inviteRing: {
+    colors: [
+      artwork.invite.light,
+      artwork.invite.gold,
+      artwork.invite.shine,
+      artwork.invite.light,
+      artwork.invite.deep,
+    ],
+    locations: [0, 0.27, 0.52, 0.75, 1],
+    start: { x: 0, y: 0.5 },
+    end: { x: 1, y: 0.5 },
+  } as const satisfies LinearGradientToken,
+  // Por dentro do aro, o mesmo dourado bem apagado sobre a superfície.
+  inviteFill: {
+    colors: [
+      withAlpha(artwork.invite.gold, 0.2),
+      withAlpha(artwork.invite.gold, 0.28),
+      withAlpha(artwork.invite.shine, 0.2),
+      withAlpha(artwork.invite.gold, 0.28),
+      withAlpha(artwork.invite.deep, 0.18),
+    ],
+    locations: [0, 0.24, 0.52, 0.8, 1],
+    start: { x: 0, y: 0.5 },
+    end: { x: 1, y: 0.5 },
+  } as const satisfies LinearGradientToken,
+  // A faixa escura no meio da altura, atrás do texto: o dourado fica nas beiradas.
+  inviteVeil: {
+    colors: [
+      withAlpha(palette.surface, 0.1),
+      withAlpha(palette.surface, 0.6),
+      withAlpha(palette.surface, 0.1),
+    ],
+    locations: [0, 0.5, 1],
+  } as const satisfies LinearGradientToken,
   // Foto de show ausente (1m): ciano é a cor de shows.
   eventsTile: {
     colors: [palette.eventsDeep, palette.eventsDeeper],
