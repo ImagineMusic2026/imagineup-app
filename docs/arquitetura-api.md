@@ -15244,7 +15244,7 @@ Com o ok do dono ("Mesclei, publica"), pelo Claude, da worktree de deploy na `ma
 4. **O que o servidor entrega:** o manifesto do canal, pedido com o runtime da 0.1.3, traz o update novo nos dois sistemas, e o SHA-256 do pacote é o do compilado da `main`.
 5. **O update publicado no emulador:** a build de desenvolvimento do AVD é a 0.1.1. O update abre sem erro e para no "Atualize o ImagineUP", pelo mínimo 0.1.3 (43.9). As telas, por isso, só foram vistas pelo item 1.
 
-Falta ver no Xiaomi do dono e no iPhone.
+Visto no Xiaomi do dono em 23/12/2026, com o app da Play (0.1.3) e o `01a2a037` no rodapé: as fotos, o seletor nos dois lados e a barra certos. Falta o iPhone.
 
 ## 49. A fileira que trocava de aba no deslize rápido (23/12/2026)
 
@@ -15260,7 +15260,7 @@ Conferido no emulador Android, com o mesmo deslize de 120 ms: 6 de 6 nas centrai
 
 Testes: o `horizontal-scroll.test.tsx` (a rolagem de cada sistema, as props e a ref), o `centrals-carousel.test.tsx` (novo) e uma conferência em cada fileira (`chip-group.test.tsx`, `checkin-card.test.tsx` e `fan-club-reactions.test.tsx`).
 
-Falta ver no Xiaomi do dono.
+No ar em 23/12/2026 e visto no Xiaomi do dono (52.1). Falta o iPhone.
 
 ## 50. "Editar perfil" e "Convidar amigos" em ícones no topo do Perfil (23/12/2026)
 
@@ -15292,7 +15292,7 @@ Testes: `profile-cards.test.tsx` e `describe-profile.test.ts` (o número, a cham
 
 ## 52. A sequência no perfil público (23/12/2026)
 
-Decisão do dono de 23/12/2026 ("Mostrar para todos"), logo depois da seção 51: a sequência do check-in também aparece para quem abre o perfil do fã, respeitando a Conta privada. Muda o servidor: **as funções vão ao ar antes do EAS Update.** Nada nativo, nenhum pacote, nenhum índice e nenhuma regra do Firestore.
+Decisão do dono de 23/12/2026 ("Mostrar para todos"), logo depois da seção 51: a sequência do check-in também aparece para quem abre o perfil do fã, respeitando a Conta privada. Muda o servidor: **as funções vão ao ar antes do EAS Update** (foi assim, 52.1). Nada nativo, nenhum pacote, nenhum índice e nenhuma regra do Firestore.
 
 1. **O contrato:** `streak: number | null` no `FanPublicProfile` (`GET /fans/:fanId`). É a sequência que vale hoje em São Paulo (`effectiveStreak`: o último check-in foi hoje ou ontem; senão, 0), e não a guardada, que ficaria velha em quem parou.
 2. **Quando é `null`:** com o check-in desligado (`config/points.checkin.enabled`) e na visão fechada: conta privada, suspensa ou que bloqueou quem pede. O corpo fechado continua igual nos três casos, para o bloqueado não ficar sabendo. O próprio fã vê a dele mesmo com a Conta privada.
@@ -15300,8 +15300,31 @@ Decisão do dono de 23/12/2026 ("Mostrar para todos"), logo depois da seção 51
 4. **A página (`/fa/[fanId]`):** a pílula "12 dias seguidos", com a chama rosa e o texto branco, embaixo do @. O leitor ouve "Sequência de check-in: 12 dias". No 0, no `null` e na `api` de antes, que não manda o campo, a pílula não aparece.
 5. **O aviso da Conta privada**, no Editar perfil, passa a dizer "Os outros fãs não veem sua bio, suas redes nem sua sequência."
 6. **O pé do "g" na pílula:** o Android recortava o texto na altura da linha, como na tab bar (48). A `Pill` neutra ganhou a linha que a Manrope pede (1,366 do corpo), com a sobra na margem: nenhuma pílula muda de altura. Vale para todas as neutras do app. Com a fonte do sistema em 2,0, o pé ainda perde perto de 1 px, porque o Android escala a linha menos que o corpo.
-7. **Falta, com o ok do dono:** a Política de Privacidade e o FAQ do site dizem o que os outros fãs veem no perfil e ainda não citam a sequência. O texto do site vai ao ar junto com a mudança.
+7. **O site:** a Política de Privacidade, o FAQ e os Termos citam a sequência no que os outros fãs veem, e a home e a página Recursos dizem que os convidados ficam nos Ajustes, em "Meus convidados" (PR ImagineMusic2026/imagineup-LP#20, no ar em 23/12/2026).
 
 Conferido no emulador Android, com o servidor desta branch e o seed: 128 dias, 1 dia no singular, a perdida e a conta privada sem a pílula, e a fonte em 2,0.
 
 Testes: `fan-profile/details.test.ts` e `profile-edit.emulator.test.ts` (a que vale hoje, a perdida, a chave desligada, a privada, a suspensa, o bloqueio e o próprio fã); no app, `profile/api.test.ts`, `fan-fixtures.test.ts` e `navigation/fan-profile.test.tsx` (a pílula, o singular, o 0, a fechada e a `api` de antes) e `pill.test.tsx` (a linha que cabe a Manrope).
+
+### 52.1 No ar, com as seções 49 a 51 (23/12/2026)
+
+Com o ok do dono ("Mesclei, publica"), pelo Claude, da worktree de deploy na `main` `7be6a06`:
+
+1. **O CI pegou três testes antigos:** no `fan-club.test.tsx` e no `fan-club-follow.test.tsx`, os Ajustes não podiam chamar mais nada além do `GET /me/fan-club`. A linha "Meus convidados" (51) lê o `GET /me/progress`, e os testes passaram a aceitar só ele (commit `47e52ed`). Quem puser uma leitura nova nos Ajustes mexe nesses dois arquivos.
+2. **Merge:** o PR #151, às 17:54:21Z (14:54 em Brasília), com o CI verde (check, firestore-rules e functions).
+3. **O servidor, só a `api`:** a mudança só passa pelo `GET /fans/:fanId`, então saiu o `deploy --only functions:api`, das 17:55:09Z às 17:57:10Z, em vez das 70 funções. A revisão foi da `api-00020-xeh` para a `api-00021-foj`, com 100% do tráfego. Limites, memória, CPU, concorrência e chaves iguais.
+   - O deploy de uma função só troca a imagem compartilhada pela da própria `api` e tira a variável `FUNCTION_SIGNATURE_TYPE`, do Google. Sem efeito: as rotas respondem como antes.
+   - `/health` e `/app/version` com 200, `/me/wallet` e `/fans/:fanId` sem conta com 401, rota inexistente com 404, e nenhum erro nos registros até as 18:04Z.
+4. **EAS Update do canal `production`**, às 18:00:55Z (15:00 em Brasília), com o `EXPO_NO_DOTENV=1` e as duas variáveis de 42.7. Os fingerprints conferidos antes deram os da 0.1.3:
+   - o grupo `2379aa07` no Android (runtime `0e7c68ed`);
+   - o grupo `ceb8201d` no iPhone (runtime `fffd24f1`);
+   - o `01a2a410` no rodapé dos Ajustes, nos dois.
+5. **O que o servidor do EAS entrega:** o manifesto do canal, pedido com o runtime da 0.1.3, traz o update novo nos dois sistemas, e o SHA-256 do pacote é o do compilado da `main`.
+6. **No Xiaomi do dono, pelo cabo, das 14:59 às 15:04:**
+   - antes do update, o app de antes com a `api` nova: a 1e, o Ranking e um perfil com a conta privada, como sempre;
+   - depois, com o `01a2a410` no rodapé: os três números centralizados, com a chama; o lápis, o convite e a engrenagem abrindo o que devem; "Meus convidados" com o número; o aviso novo da Conta privada;
+   - deslizes de 120 ms em "Suas centrais" e nos chips do Ranking, sem troca de aba;
+   - no perfil público, "1 dia seguido" na conta do dono, e nada nos fãs sem sequência.
+7. **O site saiu antes:** o PR #20 do `imagineup-LP` foi mesclado às 17:22:48Z, e o merge publica. Por uns 40 minutos, os textos falaram de uma sequência que os outros fãs ainda não viam.
+
+Falta ver no iPhone. A imagem do aparelho na home e na página Recursos do site ainda mostra o Perfil de antes.
