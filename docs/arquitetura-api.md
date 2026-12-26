@@ -15379,6 +15379,20 @@ Pedido do dono de 26/12/2026, com o print da central do Netto: a página mais li
 
 O que cada toque faz não mudou: a foto de outro fã abre o perfil dele, "você" e a vaga ficam parados, e o "Ver ranking" abre a aba Ranking.
 
-Conferido no emulador Android com o seed: três fãs com foto e com iniciais, o próprio fã em 2º, a central com dois fãs, a sem nenhum (com e sem posts), a fonte do sistema em 1,0 e em 2,0, o toque no 1º e no "Ver ranking", o pódio do Ranking com a mesma coroa, as abas Mural, Missões, Ranking e Fã-clubes vazias, a de Fã-clubes com um e com três, o toque num deles e a volta para a mesma aba. Não conferido: a Agenda vazia (só o texto e o ícone mudam), o iPhone e o aparelho do dono.
+Conferido no emulador Android com o seed: três fãs com foto e com iniciais, o próprio fã em 2º, a central com dois fãs, a sem nenhum (com e sem posts), a fonte do sistema em 1,0 e em 2,0, o toque no 1º e no "Ver ranking", o pódio do Ranking com a mesma coroa, as abas Mural, Missões, Ranking e Fã-clubes vazias, a de Fã-clubes com um e com três, o toque num deles e a volta para a mesma aba. A Agenda vazia e o aparelho do dono foram vistos depois da publicação (54.1). Não conferido: o iPhone.
 
 Testes: `artist-page/__tests__/components.test.tsx` (a ordem para o leitor, as cores e a coroa), `navigation/artist.test.tsx` (o foco no título, o Mural vazio, sem os top fãs, e a aba "Fã-clubes": a busca só na aba, o toque, o vazio e a trava), `items.test.ts` (o Mural sem os top fãs e os fã-clubes), `fan-club-row.test.tsx` (o selo e o rótulo), `navigation/api-requests.test.tsx` (um pedido a menos), `empty-state.test.tsx` (o `prominent`) e `card.test.tsx`.
+
+### 54.1 No ar (26/12/2026)
+
+Com o ok do dono ("Mesclei, publica"), pelo Claude, da worktree de deploy na `main` `2c4ce34`:
+
+1. **Merge:** o PR #155, às 17:03:14Z (14:03 em Brasília), com o CI verde (check, firestore-rules e functions).
+2. **EAS Update do canal `production`**, às 17:06:53Z (14:06 em Brasília), com o `EXPO_NO_DOTENV=1` e as duas variáveis de 42.7. Nenhuma função publicada. Os fingerprints conferidos antes deram os da 0.1.3:
+   - o grupo `69a47fa4` no Android (runtime `0e7c68ed`);
+   - o grupo `bd9e5921` no iPhone (runtime `fffd24f1`);
+   - o `01a2b351` no rodapé dos Ajustes, nos dois.
+3. **O que o servidor do EAS entrega:** o manifesto do canal, pedido com o runtime da 0.1.3, traz o update novo nos dois sistemas, e o SHA-256 do pacote é o do compilado da `main`.
+4. **No Xiaomi do dono, pelo cabo, às 14:07 e 14:08**, na segunda abertura e com o `01a2b351` no rodapé: os top fãs em duas centrais, uma delas com o próprio dono em 1º (o anel rosa e a coroa), o nome só com o selo, os números centralizados, as cinco abas, com Missões, Agenda e Fã-clubes vazias, e o "Ver ranking" abrindo a aba Ranking.
+
+Falta ver no iPhone, e um fã-clube aberto pela aba nova em produção: a central em que ela foi aberta não tinha nenhum.
