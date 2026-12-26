@@ -3,7 +3,6 @@ import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaFrame } from 'react-native-safe-area-context';
 
-import { BrandBars } from '@/components/brand-bars';
 import { Glass } from '@/components/glass';
 import { Logo } from '@/components/logo';
 import { RemoteImage } from '@/components/remote-image';
@@ -23,18 +22,14 @@ import { artistHeadingLabel } from '../describe';
 // Logo da pílula "gestão oficial": 9 de altura, um pouco apagado (.9).
 const PILL_LOGO_HEIGHT = 9;
 const PILL_LOGO_OPACITY = 0.9;
-// O selo e as barras vão dentro do texto, logo depois da última palavra: a
-// peça pousa na linha de base do nome, e as barras sobem 2 acima do pé do selo.
-const BARS_LIFT = 2;
-// Sem largura, e sem quebra de linha dos dois lados: a última palavra e o
-// selo descem juntos para a linha de baixo quando não cabem.
+// O selo vai dentro do texto, logo depois da última palavra, e pousa na linha
+// de base do nome. Entre os dois, um caractere sem largura que não deixa a
+// linha quebrar ali: a última palavra e o selo descem juntos quando não cabem.
 const WORD_JOINER = '\u2060';
 // Esqueleto do nome enquanto a central chega.
 const NAME_SKELETON_WIDTH = 180;
-// O nome entra em fade no lugar do esqueleto, e as barras da marca acendem
-// uma depois da outra logo atrás dele.
+// O nome entra em fade no lugar do esqueleto.
 const IDENTITY_ENTERING = FadeIn.duration(motion.duration.base);
-const BARS_LIGHT_UP_DELAY = motion.duration.fast;
 
 const hiddenFromReader = {
   accessible: false,
@@ -72,13 +67,13 @@ function ManagedPill() {
 /**
  * Capa da página do artista (1d): a foto (placeholder de marca pelo id sem
  * ela), o véu escuro, as listras e, no pé, a pílula "gestão oficial" e o nome
- * com o selo e as barras da marca. O nome fica numa linha quando cabe e, longo,
+ * com o selo de verificado (as barras da marca que vinham depois dele saíram, a
+ * pedido do dono de 26/12/2026). O nome fica numa linha quando cabe e, longo,
  * quebra entre as palavras, sem limite de linhas nem fonte menor (pedido do
  * dono de 03/11/2026; o protótipo quebrava sempre no primeiro espaço). O selo
- * e as barras vão dentro do texto, colados à última palavra: ao lado do nome,
- * a caixa do texto quebrado ocupava a largura toda, e as barras iam para a
- * borda, longe dele. A foto rola na metade da velocidade da
- * página e, puxada para baixo no iOS, estica presa no topo; com reduzir
+ * vai dentro do texto, colado à última palavra: ao lado do nome, a caixa do
+ * texto quebrado ocupava a largura toda, e ele ia para a borda, longe do
+ * nome. A foto rola na metade da velocidade da página e, puxada para baixo no iOS, estica presa no topo; com reduzir
  * movimento, fica parada. Os botões ficam no header compacto, por cima; com
  * a fonte grande, a capa cresce para o nome não subir para baixo deles.
  *
@@ -145,16 +140,14 @@ export function ArtistCover({
             >
               <Text variant="displayLg" style={textShadows.hero}>
                 {artist.name}
-                {WORD_JOINER}
-                <View style={styles.marks}>
-                  {artist.verified ? <VerifiedBadge size={20} /> : null}
-                  <BrandBars
-                    size="title"
-                    lightUp
-                    lightUpDelay={BARS_LIGHT_UP_DELAY}
-                    style={styles.bars}
-                  />
-                </View>
+                {artist.verified ? (
+                  <>
+                    {WORD_JOINER}
+                    <View style={styles.badge}>
+                      <VerifiedBadge size={20} />
+                    </View>
+                  </>
+                ) : null}
               </Text>
             </View>
           </Animated.View>
@@ -195,14 +188,8 @@ const styles = StyleSheet.create({
     paddingRight: spacing.listGap,
     marginBottom: spacing.listGap,
   },
-  marks: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: spacing.tileGap,
+  badge: {
     paddingLeft: spacing.tileGap,
-  },
-  bars: {
-    marginBottom: BARS_LIFT,
   },
   nameSkeleton: {
     paddingBottom: spacing.xs,

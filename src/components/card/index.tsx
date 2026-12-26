@@ -11,23 +11,19 @@ import {
 
 import { PressableScale } from '@/components/pressable-scale';
 import type { HapticEvent } from '@/services/haptics';
-import { borderWidths, colors, radii, spacing, tints } from '@/theme';
-import { withAlpha } from '@/utils/color';
+import { borderWidths, colors, radii, spacing } from '@/theme';
 
-export type CardVariant = 'default' | 'large' | 'compact' | 'inset' | 'locked' | 'dashed';
+export type CardVariant = 'default' | 'large' | 'compact' | 'locked' | 'dashed';
 export type CardPadding = keyof typeof spacing | 'none';
 
 export interface CardProps {
   children: ReactNode;
   /**
    * `default` nas linhas de lista (1g 1h 1m), `large` nos cards de destaque
-   * (1e 1g), `compact` nas linhas de central (1e), `inset` no card dentro de
-   * card (top fãs da 1d), `locked` no que ainda não abriu (1g 1h), `dashed` nos
-   * alvos de "adicionar" (1l).
+   * (1e 1g), `compact` nas linhas de central (1e), `locked` no que ainda não
+   * abriu (1g 1h), `dashed` nos alvos de "adicionar" (1l).
    */
   variant?: CardVariant;
-  /** Borda lima: o 1º dos top fãs (1d). */
-  highlight?: boolean;
   /** Troca o padding da variante por um token de `spacing`, igual nos quatro lados. */
   padding?: CardPadding;
   style?: StyleProp<ViewStyle>;
@@ -56,7 +52,6 @@ export interface CardProps {
 export function Card({
   children,
   variant = 'default',
-  highlight = false,
   padding,
   style,
   onPress,
@@ -75,7 +70,6 @@ export function Card({
   const surface = [
     styles.base,
     styles[variant],
-    highlight && styles.highlight,
     padding !== undefined && paddingStyle(padding),
     style,
   ];
@@ -146,12 +140,6 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.tileGap,
     paddingHorizontal: spacing.md,
   },
-  inset: {
-    backgroundColor: colors.background,
-    borderRadius: radii.sm,
-    paddingVertical: spacing.listGap,
-    paddingHorizontal: spacing.sm,
-  },
   // Sem a opacidade .5 do protótipo, que levava a meta abaixo do texto mínimo
   // (.5): o conteúdo usa `textMuted` e só a borda apaga.
   locked: {
@@ -167,9 +155,5 @@ const styles = StyleSheet.create({
     borderRadius: radii.lg,
     paddingVertical: spacing.cardPadding,
     paddingHorizontal: spacing.cardPadding,
-  },
-  // O protótipo usa lima a .35; a borda das tintas (.4) é a mais próxima.
-  highlight: {
-    borderColor: withAlpha(colors.points, tints.soft.border),
   },
 });

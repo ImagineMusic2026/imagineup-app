@@ -246,7 +246,7 @@ export async function removeFanClubPost({
   return data;
 }
 
-/** Os fã-clubes do artista: o card da 1d e o "Ver todos" (20 por página). */
+/** Os fã-clubes do artista: a aba "Fã-clubes" da 1d (20 por página). */
 export async function fetchArtistFanClubs(
   artistId: string,
   cursor: string | null,

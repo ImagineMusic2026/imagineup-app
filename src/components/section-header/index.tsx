@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { PressableScale } from '@/components/pressable-scale';
@@ -46,6 +47,8 @@ export interface SectionHeaderProps {
   spacing?: SectionHeaderSpacing;
   /** Título e contagem lidos juntos ("Comentários, 327"), via `t()`. Sem ele, o leitor lê o texto. */
   accessibilityLabel?: string;
+  /** O cabeçalho (título e contagem), para levar o foco do leitor de tela até ele. */
+  headingRef?: Ref<View>;
   /** A margem dos lados é de quem chama: a linha segue o padding da tela. */
   style?: StyleProp<ViewStyle>;
   testID?: string;
@@ -63,6 +66,7 @@ export function SectionHeader({
   action,
   spacing: preset = 'default',
   accessibilityLabel,
+  headingRef,
   style,
   testID,
 }: SectionHeaderProps) {
@@ -76,9 +80,11 @@ export function SectionHeader({
       ]}
     >
       <View
+        ref={headingRef}
         accessible
         accessibilityRole="header"
         accessibilityLabel={accessibilityLabel}
+        testID={testID ? `${testID}-title` : undefined}
         style={[styles.heading, countPlacement === 'end' && styles.headingSpread]}
       >
         <Text variant="headingSection" style={styles.title}>
@@ -99,7 +105,7 @@ export function SectionHeader({
           testID={testID ? `${testID}-action` : undefined}
           style={styles.action}
         >
-          <Text variant="labelSmall" color={colors.accent}>
+          <Text variant="labelSmall" color={colors.accent} style={styles.actionLabel}>
             {action.label}
           </Text>
         </PressableScale>
@@ -152,6 +158,11 @@ const styles = StyleSheet.create({
   },
   title: {
     flexShrink: 1,
+  },
+  // Mais alta que a da variante, que no Android corta a perna do "g" ("Ver
+  // ranking"). Cabe folgada no alvo de 44: a linha não muda de altura.
+  actionLabel: {
+    lineHeight: 18,
   },
   action: {
     minHeight: layout.minTouchTarget,

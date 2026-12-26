@@ -1,7 +1,8 @@
+import type { Ref } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
-import { ListRow, type ListRowVariant } from '@/components/list-row';
+import { ListRow } from '@/components/list-row';
 import { Pill } from '@/components/pill';
 import { t } from '@/i18n';
 import { isLargeText, spacing } from '@/theme';
@@ -13,33 +14,33 @@ import { OfficialBadge } from './official-badge';
 export interface FanClubRowProps {
   club: FanClubCard;
   onPress: (club: FanClubCard) => void;
-  /** `compact` no card da 1d; `card` na lista do "Ver todos". */
-  variant?: ListRowVariant;
+  /** Para levar o foco do leitor de tela até o primeiro, quando a aba abre. */
+  ref?: Ref<View>;
   testID?: string;
 }
 
 /**
- * Um fã-clube da lista do artista (34.9, item 8): o gestor, o nome (com o selo
+ * Um fã-clube da aba "Fã-clubes" do artista (34.9, item 8): o gestor, o nome (com o selo
  * do fã-clube oficial, 34.23), "por @x · N publicações · N seguidores" (os
  * seguidores da cópia da noite, arredondados) e as pílulas "Destaque" e
  * "Seguindo". Um botão só, que abre a página; o leitor ouve o "fã-clube
  * oficial" logo depois do nome, e as pílulas no rótulo. Com a fonte grande, as
  * pílulas descem para baixo do nome.
  */
-export function FanClubRow({ club, onPress, variant = 'compact', testID }: FanClubRowProps) {
+export function FanClubRow({ club, onPress, ref, testID }: FanClubRowProps) {
   const { fontScale } = useWindowDimensions();
   const owner = personName(club.owner);
   const posts = postsCountText(club.postCount);
   const followers = roundFollowersText(club.followers);
   const label = [
-    t('fanClub.artistCard.rowLabel', {
+    t('fanClub.row.label', {
       name: clubNameLabel(club.name, club.official),
       owner,
       followers,
       posts,
     }),
-    club.featured ? t('fanClub.artistCard.featuredLabel') : null,
-    club.isFollowing ? t('fanClub.artistCard.followingLabel') : null,
+    club.featured ? t('fanClub.row.featuredLabel') : null,
+    club.isFollowing ? t('fanClub.row.followingLabel') : null,
   ]
     .filter(Boolean)
     .join(' ');
@@ -56,15 +57,16 @@ export function FanClubRow({ club, onPress, variant = 'compact', testID }: FanCl
     ) : undefined;
 
   const common = {
-    variant,
+    ref,
+    variant: 'card',
     leading: (
       <Avatar name={club.owner.name} id={club.owner.uid} photoUrl={club.owner.photoURL} size="sm" />
     ),
     title: club.name,
     titleBadge: club.official ? <OfficialBadge /> : undefined,
-    meta: t('fanClub.artistCard.rowMeta', { owner, posts, followers }),
+    meta: t('fanClub.row.meta', { owner, posts, followers }),
     onPress: () => onPress(club),
-    accessibilityHint: t('fanClub.artistCard.hint'),
+    accessibilityHint: t('fanClub.row.hint'),
     testID,
   } as const;
 

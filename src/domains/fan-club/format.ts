@@ -73,7 +73,7 @@ export function clubNameLabel(name: string, official: boolean): string {
   return official ? t('fanClub.officialName', { name }) : name;
 }
 
-/** "4,8 mil seguidores": o número da cópia da noite, arredondado, no card da 1d e na lista. */
+/** "4,8 mil seguidores": o número da cópia da noite, arredondado, na aba da 1d. */
 export function roundFollowersText(count: number): string {
   if (count === 1) return t('fanClub.page.followersOne');
   return t('fanClub.page.followers', { count: formatCompact(count) });
@@ -92,8 +92,8 @@ export function excerptOf(text: string): string {
 
 /** "3 publicações", "1 publicação": as publicações no ar. */
 export function postsCountText(count: number): string {
-  if (count === 1) return t('fanClub.artistCard.postsOne');
-  return t('fanClub.artistCard.posts', { count: formatNumber(count) });
+  if (count === 1) return t('fanClub.row.postsOne');
+  return t('fanClub.row.posts', { count: formatNumber(count) });
 }
 
 /**

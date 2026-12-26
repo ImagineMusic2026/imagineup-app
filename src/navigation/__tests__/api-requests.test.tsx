@@ -289,7 +289,6 @@ const appTree = {
   '(tabs)/(perfil)/ajustes': label('ajustes'),
   '(tabs)/(perfil)/extrato': label('extrato'),
   '(tabs)/(inicio,explorar,ranking,perfil)/artista/[artistaId]': ArtistRoute,
-  '(tabs)/(inicio,explorar,ranking,perfil)/fa-clubes-do-artista/[artistaId]': label('fã-clubes'),
   'sair-da-central/[artistaId]': label('sair da central'),
   'fa-clube/[clubeId]': label('fã-clube'),
   'post/[postId]': PostRoute,
@@ -588,7 +587,8 @@ describe('pedidos à api (estudo de custo de 30/11/2026)', () => {
       await openPostAndLike('p-texto');
       await goBack();
     });
-    expect(sent).toHaveLength(33);
+    // Eram 33 até 26/12/2026: os fã-clubes da central só são buscados na aba deles (seção 54).
+    expect(sent).toHaveLength(32);
   }, 30_000);
 
   it('dia com voltas: as abas visitadas e quatro voltas ao app na Início (antes, 104)', async () => {

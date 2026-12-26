@@ -50,13 +50,14 @@ const PLACES: readonly Place[] = [1, 2, 3];
 /**
  * Ouro, prata e bronze no anel e no número de cada lugar (a exceção de cor
  * aprovada pelo dono em 09/12/2026, 47.8 da nota). Os pontos dos três ficam em
- * lima, a cor dos pontos, e os degraus, escuros.
+ * lima, a cor dos pontos, e os degraus, escuros. Os top fãs da central (1d)
+ * usam as mesmas.
  */
-const PLACE_RING = { 1: 'gold', 2: 'silver', 3: 'bronze' } as const satisfies Record<
+export const PLACE_RING = { 1: 'gold', 2: 'silver', 3: 'bronze' } as const satisfies Record<
   Place,
   AvatarRing
 >;
-const PLACE_COLOR: Record<Place, string> = {
+export const PLACE_COLOR: Record<Place, string> = {
   1: colors.podiumGold,
   2: colors.podiumSilver,
   3: colors.podiumBronze,

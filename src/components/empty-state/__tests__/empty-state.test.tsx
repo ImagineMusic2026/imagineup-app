@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { MessageCircle } from 'lucide-react-native';
 
-import { colors } from '@/theme';
+import { colors, typography } from '@/theme';
 
 import { EmptyState } from '..';
 
@@ -19,6 +19,25 @@ describe('EmptyState', () => {
       color: colors.textTertiary,
     });
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('vazio com destaque: título e mensagem são um foco só, e o ícone fica branco', () => {
+    render(
+      <EmptyState
+        prominent
+        icon={MessageCircle}
+        title="Nenhuma atividade"
+        message="Os posts mais recentes vão aparecer aqui em breve."
+      />,
+    );
+
+    expect(
+      screen.getByLabelText(
+        'Nenhuma atividade. Os posts mais recentes vão aparecer aqui em breve.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('Nenhuma atividade')).toHaveStyle(typography.titleHeader);
+    expect(screen.UNSAFE_getByType(MessageCircle).props.color).toBe(colors.text);
   });
 
   it('vazio com ação: o botão leva o rótulo de quem chama', () => {

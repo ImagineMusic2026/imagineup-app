@@ -383,7 +383,7 @@ function ClubHeader({ club }: { club: FanClubPage }) {
       {club.featured ? (
         <Pill
           label={t('fanClub.page.featured')}
-          accessibilityLabel={t('fanClub.artistCard.featuredLabel')}
+          accessibilityLabel={t('fanClub.row.featuredLabel')}
           tone="accentStrong"
           size="xs"
           style={styles.featured}

@@ -46,7 +46,8 @@ export const palette = {
   electric: '#7A2BFF',
 
   // Pódio do ranking (1f): ouro, prata e bronze, a exceção de cor aprovada
-  // pelo dono em 09/12/2026 (seção 47.8 da nota). O ouro é o da coroa 3D.
+  // pelo dono em 09/12/2026 (seção 47.8 da nota). O ouro é o da coroa 3D. Desde
+  // 26/12/2026, também nos top fãs da central (1d, seção 54).
   gold: '#FFC61A',
   silver: '#C9D1DB',
   bronze: '#D9925A',
@@ -72,8 +73,9 @@ export const colors = {
 
   events: palette.cyan,
 
-  // Anel e número do 1º, do 2º e do 3º do pódio, e o título do líder (1f).
-  // Só no pódio: fora dele, os lugares não têm cor própria.
+  // Anel e número do 1º, do 2º e do 3º do pódio, e o título do líder (1f); anel,
+  // brilho e selo dos três top fãs da central (1d). Só neles: nas linhas do
+  // ranking, os lugares não têm cor própria.
   podiumGold: palette.gold,
   podiumSilver: palette.silver,
   podiumBronze: palette.bronze,

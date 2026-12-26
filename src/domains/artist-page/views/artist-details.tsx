@@ -6,6 +6,14 @@ import {
 } from '@shopify/flash-list';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import {
+  CalendarDays,
+  SquarePen,
+  Target,
+  Trophy,
+  Users,
+  type LucideIcon,
+} from 'lucide-react-native';
+import {
   useEffect,
   useEffectEvent,
   useRef,
@@ -40,7 +48,13 @@ import { SectionLabel } from '@/components/section-label';
 import { UnderlineTabs, type UnderlineTab } from '@/components/underline-tabs';
 import { EventRow, useArtistAgendaQuery } from '@/domains/agenda';
 import { useArtistQuery, useIsJoinPending, useJoinCentralMutation } from '@/domains/artists';
-import { ArtistFanClubsCard } from '@/domains/fan-club';
+import {
+  fanClubHref,
+  FanClubRow,
+  useArtistFanClubsQuery,
+  useFanClubGate,
+  type FanClubCard,
+} from '@/domains/fan-club';
 import {
   FeaturedMissionCard,
   MissionRow,
@@ -76,7 +90,7 @@ import { ArtistCover } from '../components/artist-cover';
 import { ArtistStats } from '../components/artist-stats';
 import { PostGridRow, PostGridSkeleton } from '../components/post-grid-row';
 import { TabSkeleton } from '../components/tab-skeleton';
-import { TopFansCard } from '../components/top-fans-card';
+import { TopFans } from '../components/top-fans';
 import {
   ARTIST_TABS,
   compactHeaderHeight,
@@ -89,6 +103,7 @@ import { useShareArtist } from '../hooks/use-share-artist';
 import {
   agendaItems,
   artistListItems,
+  fanClubItems,
   gapBetween,
   missionItems,
   muralItems,
@@ -112,6 +127,7 @@ const TAB_LABELS: Record<ArtistTab, TranslationKey> = {
   missions: 'artist.tabs.missions',
   agenda: 'artist.tabs.agenda',
   ranking: 'artist.tabs.ranking',
+  fanClubs: 'artist.tabs.fanClubs',
 };
 
 const TABS: UnderlineTab<ArtistTab>[] = ARTIST_TABS.map((tab) => ({
@@ -119,39 +135,73 @@ const TABS: UnderlineTab<ArtistTab>[] = ARTIST_TABS.map((tab) => ({
   label: t(TAB_LABELS[tab]),
 }));
 
+// Antes da resposta da trava do fã-clube (seção 34), a aba dele não existe.
+const TABS_WITHOUT_FAN_CLUBS = TABS.filter((tab) => tab.value !== 'fanClubs');
+
 // "Hoje" abre a lista a 22 das abas; "Esta semana" vem a 20 da última linha (1g).
 const MISSION_SECTION_SPACING = { today: 'default', week: 'tight' } as const;
 
+interface EmptyText {
+  icon: LucideIcon;
+  title: TranslationKey;
+  message: TranslationKey;
+}
+
 const STATUS_TEXT: Record<
   ArtistTab,
-  { loading: TranslationKey; empty: TranslationKey; error: TranslationKey }
+  { loading: TranslationKey; empty: EmptyText; error: TranslationKey }
 > = {
   mural: {
     loading: 'artist.posts.loading',
-    empty: 'artist.posts.empty',
+    empty: { icon: SquarePen, title: 'artist.posts.emptyTitle', message: 'artist.posts.empty' },
     error: 'artist.posts.loadError',
   },
   missions: {
     loading: 'artist.missions.loading',
-    empty: 'artist.missions.empty',
+    empty: {
+      icon: Target,
+      title: 'artist.missions.emptyTitle',
+      message: 'artist.missions.empty',
+    },
     error: 'artist.missions.loadError',
   },
   agenda: {
     loading: 'artist.agenda.loading',
-    empty: 'artist.agenda.empty',
+    empty: {
+      icon: CalendarDays,
+      title: 'artist.agenda.emptyTitle',
+      message: 'artist.agenda.empty',
+    },
     error: 'artist.agenda.loadError',
   },
   ranking: {
     loading: 'artist.ranking.loading',
-    empty: 'artist.ranking.empty',
+    empty: { icon: Trophy, title: 'artist.ranking.emptyTitle', message: 'artist.ranking.empty' },
     error: 'artist.ranking.loadError',
   },
+  fanClubs: {
+    loading: 'artist.fanClubs.loading',
+    empty: {
+      icon: Users,
+      title: 'artist.fanClubs.emptyTitle',
+      message: 'artist.fanClubs.empty',
+    },
+    error: 'artist.fanClubs.loadError',
+  },
+};
+
+// Na temporada encerrada, o ranking vazio é um resultado fechado, sem "ainda".
+const RANKING_ENDED_EMPTY: EmptyText = {
+  icon: Trophy,
+  title: 'artist.ranking.emptyEndedTitle',
+  message: 'artist.ranking.emptyEnded',
 };
 
 const MORE_ERROR: Partial<Record<ArtistTab, TranslationKey>> = {
   mural: 'artist.posts.moreError',
   agenda: 'artist.agenda.moreError',
   ranking: 'artist.ranking.moreError',
+  fanClubs: 'artist.fanClubs.moreError',
 };
 
 function loadOf(query: { isPending: boolean; data: unknown }): TabLoad {
@@ -218,8 +268,8 @@ function tabOfMission(mission: Mission, artistId: string): ArtistTab | null {
 
 /**
  * 1d. A página do artista (a central): capa, números e "Entrar na central" no
- * cabeçalho de uma FlashList só; as abas (Mural, Missões, Agenda, Ranking)
- * grudam embaixo do header compacto; e o conteúdo da aba escolhida vem depois
+ * cabeçalho de uma FlashList só; as abas (Mural, Missões, Agenda, Ranking e
+ * Fã-clubes) grudam embaixo do header compacto; e o conteúdo da aba escolhida vem depois
  * delas. Rota compartilhada: abre dentro da aba de onde veio, com a tab bar.
  *
  * O Mural tem os top fãs da temporada (os três primeiros do ranking da
@@ -239,8 +289,10 @@ function tabOfMission(mission: Mission, artistId: string): ArtistTab | null {
  * tela: a página nasce de novo (`key`), no Mural e no topo, sem a aba e a
  * rolagem da central anterior.
  *
- * Depois do botão da central, o card "Fã-clubes" (seção 34, 34.9, item 8),
- * só depois da trava do fã-clube e só com fã-clube no artista.
+ * A aba "Fã-clubes" (seção 34, 34.9, item 8; no lugar do card do cabeçalho e
+ * do "Ver todos" dele desde 26/12/2026, seção 54) só existe depois da trava do
+ * fã-clube, e a lista só é buscada quando o fã a abre. O conteúdo de fã nunca
+ * entra no Mural, na grade nem no `/feed`.
  */
 export function ArtistDetailsScreen() {
   const params = useLocalSearchParams<{ artistaId: string }>();
@@ -277,7 +329,10 @@ function ArtistPage({ artistId }: { artistId: string }) {
   const missions = useMissionsQuery();
   const agenda = useArtistAgendaQuery(artistId);
 
-  const [tab, setTab] = useState<ArtistTab>('mural');
+  const [chosenTab, setTab] = useState<ArtistTab>('mural');
+  const fanClubsLive = useFanClubGate().live !== null;
+  const tab = chosenTab === 'fanClubs' && !fanClubsLive ? 'mural' : chosenTab;
+  const fanClubs = useArtistFanClubsQuery(artistId, tab === 'fanClubs');
   const [stuck, setStuck] = useState(false);
   const [headerHeight, setHeaderHeight] = useState(0);
   // Espaço no pé para as abas continuarem grudadas numa aba curta.
@@ -323,24 +378,29 @@ function ArtistPage({ artistId }: { artistId: string }) {
   const artistPosts = posts.data?.pages.flatMap((page) => page.items) ?? [];
   const artistMissions = missionsOfArtist(missions.data?.missions ?? [], artistId);
   const artistEvents = agenda.data?.pages.flatMap((page) => page.items) ?? [];
+  const artistFanClubs = fanClubs.data?.pages.flatMap((page) => page.items) ?? [];
 
   const content = ((): ArtistListItem[] => {
     switch (tab) {
       case 'mural':
-        return muralItems(artistPosts, loadOf(posts));
+        return muralItems(artistPosts, loadOf(posts), {
+          topFans: board.isPending || topFans.length > 0,
+        });
       case 'missions':
         return missionItems(artistMissions, now, loadOf(missions));
       case 'agenda':
         return agendaItems(artistEvents, now, loadOf(agenda));
       case 'ranking':
         return rankingItems(leaderboard, loadOf(board));
+      case 'fanClubs':
+        return fanClubItems(artistFanClubs, loadOf(fanClubs));
     }
   })();
   const items = artistListItems(content);
 
-  const tabQuery = { mural: posts, missions, agenda, ranking: board }[tab];
-  const pagedQuery =
-    tab === 'mural' ? posts : tab === 'agenda' ? agenda : tab === 'ranking' ? board : null;
+  const tabQuery = { mural: posts, missions, agenda, ranking: board, fanClubs }[tab];
+  // As missões vêm inteiras, sem página seguinte.
+  const pagedQuery = { mural: posts, missions: null, agenda, ranking: board, fanClubs }[tab];
   // Na aba Ranking, a consulta da aba é a mesma dos top fãs.
   const pageQueries = [...new Set([artistQuery, board, tabQuery])];
   const { refreshing, refresh } = useArtistRefresh(pageQueries);
@@ -441,6 +501,10 @@ function ArtistPage({ artistId }: { artistId: string }) {
     router.push(fanProfileHref(entry.userId));
   };
 
+  const openFanClub = (club: FanClubCard): void => {
+    router.push(fanClubHref(club.id));
+  };
+
   const pressMission = (mission: Mission): void => {
     const destination = tabOfMission(mission, artistId);
     if (destination) {
@@ -477,10 +541,11 @@ function ArtistPage({ artistId }: { artistId: string }) {
     ref: Ref<View> | undefined,
   ): ReactNode => {
     const text = STATUS_TEXT[item.tab];
+    // Depois dos top fãs, que já trazem o vão, ou direto embaixo das abas.
+    const first = item.key === items[1]?.key;
     if (item.status === 'loading') {
-      // Depois do card de top fãs, que já traz o vão de 14 até a grade.
       return item.tab === 'mural' ? (
-        <PostGridSkeleton />
+        <PostGridSkeleton ref={ref} style={first ? styles.firstRow : undefined} />
       ) : (
         <TabSkeleton ref={ref} accessibilityLabel={t(text.loading)} />
       );
@@ -497,9 +562,17 @@ function ArtistPage({ artistId }: { artistId: string }) {
         />
       );
     }
-    // Na temporada encerrada, o ranking vazio é um resultado fechado, sem "ainda".
-    const empty = item.tab === 'ranking' && seasonOver ? 'artist.ranking.emptyEnded' : text.empty;
-    return <EmptyState ref={ref} message={t(empty)} style={styles.status} />;
+    const empty = item.tab === 'ranking' && seasonOver ? RANKING_ENDED_EMPTY : text.empty;
+    return (
+      <EmptyState
+        ref={ref}
+        prominent
+        icon={empty.icon}
+        title={t(empty.title)}
+        message={t(empty.message)}
+        style={item.tab === 'mural' && !first ? styles.status : styles.emptyTab}
+      />
+    );
   };
 
   const renderContent = (item: ArtistListItem, target: string): ReactNode => {
@@ -508,22 +581,25 @@ function ArtistPage({ artistId }: { artistId: string }) {
       case 'tabs':
         return null;
       case 'topFans':
-        // Sem o ranking, o card some; o resto da página continua.
-        if (board.isError && board.data === undefined) return null;
         return (
-          <View style={styles.topFans}>
-            <TopFansCard
-              entries={topFans}
-              state={board.isPending ? 'loading' : 'ready'}
-              self={self}
-              onSeeRanking={seeRanking}
-              onOpenFan={openFan}
-              titleRef={ref}
-            />
-          </View>
+          <TopFans
+            entries={topFans}
+            state={board.isPending ? 'loading' : 'ready'}
+            self={self}
+            onSeeRanking={seeRanking}
+            onOpenFan={openFan}
+            titleRef={ref}
+          />
         );
       case 'postRow':
-        return <PostGridRow posts={item.posts} now={now} />;
+        return (
+          <PostGridRow
+            ref={ref}
+            posts={item.posts}
+            now={now}
+            style={item.key === items[1]?.key ? styles.firstRow : undefined}
+          />
+        );
       case 'missionLabel':
         return (
           <SectionLabel
@@ -583,6 +659,17 @@ function ArtistPage({ artistId }: { artistId: string }) {
             />
           </View>
         );
+      case 'fanClub':
+        return (
+          <View style={[styles.gutter, item.key === items[1]?.key && styles.firstRow]}>
+            <FanClubRow
+              ref={ref}
+              club={item.club}
+              onPress={openFanClub}
+              testID={target === 'Cell' ? `artist-fan-club-${item.club.id}` : undefined}
+            />
+          </View>
+        );
       case 'status':
         return renderStatus(item, ref);
     }
@@ -601,7 +688,7 @@ function ArtistPage({ artistId }: { artistId: string }) {
           style={sticky ? styles.stuckTabs : undefined}
         >
           <UnderlineTabs
-            tabs={TABS}
+            tabs={fanClubsLive ? TABS : TABS_WITHOUT_FAN_CLUBS}
             value={tab}
             // Da grudada, o conteúdo novo fica para trás na ordem de leitura.
             onChange={(next) => selectTab(next, { focus: sticky })}
@@ -653,8 +740,6 @@ function ArtistPage({ artistId }: { artistId: string }) {
         joinPending={joinPending}
         award={award}
       />
-      {/* Os fã-clubes do artista (seção 34): só depois da trava e só com fã-clube. */}
-      <ArtistFanClubsCard artistId={artistId} artistName={artist?.name ?? null} />
       {/* O puxar para atualizar acontece aqui no topo: a falha aparece onde o fã puxou. */}
       {updateFailed ? (
         <EmptyState
@@ -688,7 +773,7 @@ function ArtistPage({ artistId }: { artistId: string }) {
           // se reciclam uma na outra; o tipo do item não muda.
           getItemType={(item) => (item.type === 'rank' && item.entry.isMe ? 'rankMe' : item.type)}
           renderItem={renderItem}
-          extraData={{ tab, stuck, now, self, board, season, artist, reducedMotion }}
+          extraData={{ tab, stuck, now, self, board, season, artist, fanClubsLive, reducedMotion }}
           ItemSeparatorComponent={ItemGap}
           ListHeaderComponent={header}
           // A FlashList põe o tamanho do `offset` entre o cabeçalho e o primeiro
@@ -746,15 +831,19 @@ const styles = StyleSheet.create({
   stuckTabs: {
     backgroundColor: colors.background,
   },
-  topFans: {
-    paddingTop: spacing.cardPadding,
-  },
   season: {
     paddingTop: spacing.lg,
     paddingBottom: spacing.sm,
   },
+  // A grade (sem os top fãs) e os fã-clubes, direto embaixo das abas.
+  firstRow: {
+    paddingTop: spacing.lg,
+  },
   status: {
     paddingTop: spacing.lg,
+  },
+  emptyTab: {
+    paddingTop: spacing.xl + spacing.lg,
   },
   nextPage: {
     paddingVertical: spacing.lg,

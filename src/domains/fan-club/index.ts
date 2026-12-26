@@ -1,14 +1,14 @@
 // O fã-clube gerido pelo fã (docs/arquitetura-api.md, seção 34): a base da
 // etapa 6 de 34.14, as telas da etapa 7 (os Ajustes, a candidatura e o "Meu
-// fã-clube") e as da etapa 8 (a página, o seguir, a denúncia, o card da 1d, a
+// fã-clube") e as da etapa 8 (a página, o seguir, a denúncia, a aba da 1d, a
 // Início e os seguidos). Os domínios de composição importam daqui, e o
 // `artists` e os `posts`, as chaves pelo arquivo (`fan-club/keys.ts`). Da
 // Fase 2 (seção 37, etapa 5 de 37.13): os tipos, a api, as chaves, as
 // fixtures e a reação no card; da etapa 6, a tela da publicação, com os
 // comentários, as respostas e as menções; da etapa 7, a moderação (a sheet de
 // opções do comentário, o ocultar e o pedido de revisão) e o modo gestor.
-export { ArtistFanClubsCard } from './components/artist-fan-clubs-card';
 export { FanClubFeedSection } from './components/fan-club-feed-section';
+export { FanClubRow } from './components/fan-club-row';
 export {
   FAN_CLUB_COMMENT_MAX,
   FAN_CLUB_ERROR_CODES,
@@ -52,6 +52,7 @@ export {
 } from './entry';
 export { fanClubKeys } from './keys';
 export {
+  useArtistFanClubsQuery,
   useCachedFanClubOwner,
   useFanClubGate,
   useLeaveCentralNotes,
@@ -96,7 +97,6 @@ export type {
   MyFanClubClub,
   OwnFanClubPost,
 } from './types';
-export { ArtistFanClubsScreen } from './views/artist-fan-clubs';
 export { FanClubCommentOptionsSheetScreen } from './views/comment-options-sheet';
 export { FanClubApplyScreen } from './views/fan-club-apply';
 export { FanClubPageScreen } from './views/fan-club-page';

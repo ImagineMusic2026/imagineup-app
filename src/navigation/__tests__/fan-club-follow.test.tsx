@@ -6,7 +6,6 @@ import { getDoc } from 'firebase/firestore';
 import type { ReactNode } from 'react';
 import { AccessibilityInfo, Alert, Share, Text, View, type AlertButton } from 'react-native';
 
-import ArtistClubsRoute from '@/app/(tabs)/(inicio,explorar,ranking,perfil)/fa-clubes-do-artista/[artistaId]';
 import SettingsRoute from '@/app/(tabs)/(perfil)/ajustes';
 import FollowedRoute from '@/app/(tabs)/(perfil)/fa-clubes-que-sigo';
 import UnfollowRoute from '@/app/deixar-de-seguir/[clubeId]';
@@ -15,9 +14,7 @@ import ReportPostRoute from '@/app/denunciar-publicacao/[publicacaoId]';
 import PageRoute from '@/app/fa-clube/[clubeId]';
 import LeaveRoute from '@/app/sair-da-central/[artistaId]';
 import {
-  ArtistFanClubsCard,
   FanClubFeedSection,
-  type FanClubCard,
   type FanClubPage,
   type FanClubPost,
   type MyFanClub,
@@ -35,12 +32,11 @@ import { useSessionStore } from '@/stores/session';
 
 // As telas da etapa 8 do fã-clube (seção 34, 34.9, itens 7 a 11): a página
 // pública, o seguir e a sheet de deixar de seguir, a denúncia da publicação, o
-// "Bloquear e denunciar" do gestor, "Fã-clubes que sigo", a lista do artista,
-// o card da 1d, "Dos seus fã-clubes" da Início, a linha dos Ajustes e as frases
-// da sheet "Sair da central". E a trava: com a `api` de antes da publicação (o
-// 404 do `GET /me/fan-club`), nada aparece, e nenhuma outra rota do fã-clube é
-// chamada. O card da 1d e a seção da Início entram em telas de teste, sem o
-// resto da 1d e da Início.
+// "Bloquear e denunciar" do gestor, "Fã-clubes que sigo", "Dos seus fã-clubes"
+// da Início, a linha dos Ajustes e as frases da sheet "Sair da central". E a
+// trava: com a `api` de antes da publicação (o 404 do `GET /me/fan-club`), nada
+// aparece, e nenhuma outra rota do fã-clube é chamada. A seção da Início entra numa tela de teste, sem o resto dela. A aba
+// "Fã-clubes" da 1d fica no `artist.test.tsx`.
 
 jest.mock('firebase/app', () => ({ FirebaseError: class FirebaseError extends Error {} }));
 jest.mock('firebase/auth', () => ({ onAuthStateChanged: jest.fn(), signOut: jest.fn() }));
@@ -142,15 +138,10 @@ function HomeProbe() {
   );
 }
 
-/** A 1d de teste: só o card "Fã-clubes". */
+/** A 1d de teste: a aba "Fã-clubes" dela fica no `artist.test.tsx`. */
 function ArtistProbe() {
   const { artistaId = '' } = useLocalSearchParams<{ artistaId: string }>();
-  return (
-    <View>
-      <Text>{`central ${artistaId}`}</Text>
-      <ArtistFanClubsCard artistId={artistaId} artistName="Nenho" />
-    </View>
-  );
+  return <Text>{`central ${artistaId}`}</Text>;
 }
 
 const appTree = {
@@ -174,7 +165,6 @@ const appTree = {
   '(tabs)/(perfil)/ajustes': SettingsRoute,
   '(tabs)/(perfil)/fa-clubes-que-sigo': FollowedRoute,
   '(tabs)/(inicio,explorar,ranking,perfil)/artista/[artistaId]': ArtistProbe,
-  '(tabs)/(inicio,explorar,ranking,perfil)/fa-clubes-do-artista/[artistaId]': ArtistClubsRoute,
   'fa/[fanId]': label('perfil público'),
   'fa-clube/[clubeId]': PageRoute,
   'denunciar-publicacao/[publicacaoId]': ReportPostRoute,
@@ -266,18 +256,6 @@ const post = (id: string, patch: Partial<FanClubPost> = {}): FanClubPost => ({
   photo: null,
   thumb: null,
   publishedAt: '2026-10-19T15:00:00.000Z',
-  ...patch,
-});
-
-const card = (id: string, patch: Partial<FanClubCard> = {}): FanClubCard => ({
-  id,
-  name: `Fã-clube ${id}`,
-  owner: OWNER,
-  followers: 41,
-  featured: false,
-  official: false,
-  postCount: 2,
-  isFollowing: false,
   ...patch,
 });
 
@@ -395,7 +373,7 @@ afterEach(() => {
 // --- A trava antes da abertura ----------------------------------------------------------
 
 describe('antes da abertura (o 404 da api de antes), nada aparece e nada mais é chamado', () => {
-  it.each(['/fa-clube/fc-1', '/fa-clubes-que-sigo', '/fa-clubes-do-artista/nenho'])(
+  it.each(['/fa-clube/fc-1', '/fa-clubes-que-sigo'])(
     '%s a frio diz que o fã-clube não está disponível',
     async (url) => {
       mocked.fetchMyFanClub.mockRejectedValue(routeMissing());
@@ -420,17 +398,13 @@ describe('antes da abertura (o 404 da api de antes), nada aparece e nada mais é
     },
   );
 
-  it('a Início, a 1d, os Ajustes e a sheet de sair ficam como eram', async () => {
+  it('a Início, os Ajustes e a sheet de sair ficam como eram', async () => {
     mocked.fetchMyFanClub.mockRejectedValue(routeMissing());
     renderRouter(appTree, { initialUrl: '/' });
     expect(await screen.findByText('home')).toBeTruthy();
     await waitFor(() => expect(mocked.fetchMyFanClub).toHaveBeenCalled());
     await act(async () => undefined);
     expect(screen.queryByTestId('home-fan-club-feed')).toBeNull();
-
-    act(() => router.push('/artista/nenho'));
-    expect(await screen.findByText('central nenho')).toBeTruthy();
-    expect(screen.queryByTestId('artist-fan-clubs')).toBeNull();
 
     act(() => router.push('/sair-da-central/nenho'));
     expect(await screen.findByText('Sair da central?')).toBeTruthy();
@@ -891,48 +865,6 @@ describe('"Fã-clubes que sigo" (34.9, item 10)', () => {
       ),
     ).toBeTruthy();
     expect(mocked.fetchFollowedFanClubs).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('o card da 1d e a lista do artista (34.9, item 8)', () => {
-  it('até 3, o oficial com o selo, sem "não oficial", e "Ver todos" abre a lista inteira na pilha da aba', async () => {
-    mocked.fetchArtistFanClubs.mockResolvedValue({
-      items: [
-        card('a', { featured: true, isFollowing: true, followers: 4_800, official: true }),
-        card('b'),
-        card('c', { followers: 1, postCount: 1 }),
-        card('d'),
-      ],
-      nextCursor: null,
-    });
-    const view = renderRouter(appTree, { initialUrl: '/artista/nenho' });
-
-    expect(await screen.findByTestId('artist-fan-clubs')).toBeTruthy();
-    const official = screen.getByLabelText(
-      'Fã-clube a, fã-clube oficial, feito por @thalitasan. 4,8 mil seguidores. 2 publicações. Em destaque. Você segue.',
-    );
-    expect(within(official).getByTestId('fan-club-official-badge', hiddenOk)).toBeTruthy();
-    const other = screen.getByLabelText(
-      'Fã-clube c, feito por @thalitasan. 1 seguidor. 1 publicação.',
-    );
-    expect(within(other).queryByTestId('fan-club-official-badge', hiddenOk)).toBeNull();
-    expect(
-      within(screen.getByTestId('artist-fan-clubs')).queryByText(/não oficia/iu, hiddenOk),
-    ).toBeNull();
-    expect(screen.queryByTestId('artist-fan-club-d')).toBeNull();
-    expect(mocked.fetchArtistFanClubs).toHaveBeenCalledWith('nenho', null);
-
-    fireEvent.press(screen.getByLabelText('Ver todos os fã-clubes de Nenho'));
-    await waitFor(() => expect(view.getPathname()).toBe('/fa-clubes-do-artista/nenho'));
-    expect(await screen.findByTestId('artist-fan-club-d')).toBeTruthy();
-  });
-
-  it('sem fã-clube, o card some', async () => {
-    renderRouter(appTree, { initialUrl: '/artista/nenho' });
-    expect(await screen.findByText('central nenho')).toBeTruthy();
-    await waitFor(() => expect(mocked.fetchArtistFanClubs).toHaveBeenCalled());
-    await act(async () => undefined);
-    expect(screen.queryByTestId('artist-fan-clubs')).toBeNull();
   });
 });
 
