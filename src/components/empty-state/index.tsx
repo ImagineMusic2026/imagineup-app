@@ -18,6 +18,11 @@ export interface EmptyStateProps {
   icon?: LucideIcon;
   /** Linha de cima, para o erro de tela inteira ("Algo deu errado"). */
   title?: string;
+  /**
+   * Vazio com destaque, no molde da referência do dono (abas da 1d): o ícone
+   * maior e branco e o título grande, com a mensagem apagada embaixo.
+   */
+  prominent?: boolean;
   /** No erro, o padrão é "Tentar de novo"; no vazio, sem rótulo não há botão. */
   actionLabel?: string;
   onAction?: () => void;
@@ -32,6 +37,7 @@ export interface EmptyStateProps {
 }
 
 const ICON_SIZE = 22;
+const PROMINENT_ICON_SIZE = 30;
 
 const messageColor: Record<EmptyStateTone, string> = {
   empty: colors.textTertiary,
@@ -48,6 +54,7 @@ export function EmptyState({
   tone = 'empty',
   icon,
   title,
+  prominent = false,
   actionLabel,
   onAction,
   actionLoading = false,
@@ -58,7 +65,13 @@ export function EmptyState({
 
   return (
     <View style={[styles.container, style]}>
-      {icon ? <Icon icon={icon} size={ICON_SIZE} color={colors.textMuted} /> : null}
+      {icon ? (
+        <Icon
+          icon={icon}
+          size={prominent ? PROMINENT_ICON_SIZE : ICON_SIZE}
+          color={prominent ? colors.text : colors.textMuted}
+        />
+      ) : null}
       <View
         ref={ref}
         accessible
@@ -66,7 +79,7 @@ export function EmptyState({
         style={styles.copy}
       >
         {title ? (
-          <Text variant="headingSection" style={styles.centered}>
+          <Text variant={prominent ? 'titleHeader' : 'headingSection'} style={styles.centered}>
             {title}
           </Text>
         ) : null}

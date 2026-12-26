@@ -22,7 +22,7 @@ export function isDefinitiveRefusal(error: unknown): boolean {
 }
 
 /**
- * A trava do que os fãs veem (a página, o card da 1d, a Início, os seguidos e
+ * A trava do que os fãs veem (a página, a aba da 1d, a Início, os seguidos e
  * o link do fã-clube): a resposta do servidor novo ao `GET /me/fan-club` nesta
  * abertura do app (34.15, passo 9). Sem resposta, com a `api` de antes da
  * publicação ou com outra recusa definitiva, nada aparece, mesmo com uma

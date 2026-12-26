@@ -16,11 +16,10 @@ import { colors, motion } from '@/theme';
  * Tamanho das barras, cada um de um lugar do protótipo:
  * - `pill`: pílula de saldo (1h), sobre lima;
  * - `badge`: selo de nível (1e);
- * - `title`: ao lado do nome do artista (1d);
  * - `hero`: ao lado do "ImagineUP" (1k);
  * - `moment`: dentro do anel do momento "Conta criada" do cadastro.
  */
-export type BrandBarsSize = 'pill' | 'badge' | 'title' | 'hero' | 'moment';
+export type BrandBarsSize = 'pill' | 'badge' | 'hero' | 'moment';
 
 /** `soft` (1, .6, .3) nas pequenas; `bold` (1, .6, .28) nas grandes em rosa. */
 export type BrandBarsOpacities = 'soft' | 'bold';
@@ -28,7 +27,7 @@ export type BrandBarsOpacities = 'soft' | 'bold';
 export interface BrandBarsProps {
   color?: string;
   size?: BrandBarsSize;
-  /** Sem valor, segue o protótipo: `bold` em `title` e `hero`, `soft` nas outras. */
+  /** Sem valor, segue o protótipo: `bold` em `hero` e `moment`, `soft` nas outras. */
   opacities?: BrandBarsOpacities;
   /**
    * As barras acendem uma depois da outra quando aparecem (80 ms entre elas),
@@ -53,7 +52,6 @@ const OPACITIES = {
 const DEFAULT_OPACITIES: Record<BrandBarsSize, BrandBarsOpacities> = {
   pill: 'soft',
   badge: 'soft',
-  title: 'bold',
   hero: 'bold',
   moment: 'bold',
 };
@@ -62,7 +60,6 @@ const DEFAULT_OPACITIES: Record<BrandBarsSize, BrandBarsOpacities> = {
 const MEASURES: Record<BrandBarsSize, { width: number; height: number; gap: number }> = {
   pill: { width: 2.5, height: 10, gap: 1.5 },
   badge: { width: 2.5, height: 9, gap: 1.5 },
-  title: { width: 4, height: 20, gap: 2.5 },
   hero: { width: 4, height: 21, gap: 2.5 },
   moment: { width: 9, height: 48, gap: 5.5 },
 };

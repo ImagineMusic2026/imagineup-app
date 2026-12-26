@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { CalendarDays, Play } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import type { Ref } from 'react';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { PressableScale } from '@/components/pressable-scale';
@@ -67,6 +68,9 @@ export interface PostGridRowProps {
   /** Até três posts; a última linha da grade pode vir incompleta. */
   posts: readonly Post[];
   now: Date;
+  style?: StyleProp<ViewStyle>;
+  /** O primeiro post, para levar o foco do leitor de tela até ele (o Mural sem os top fãs). */
+  ref?: Ref<View>;
 }
 
 /**
@@ -76,13 +80,14 @@ export interface PostGridRowProps {
  * o bloco ciano da agenda. Cada célula é um alvo só, lido com o autor, a hora
  * e o texto. Os lugares vazios da última linha seguram a largura das outras.
  */
-export function PostGridRow({ posts, now }: PostGridRowProps) {
+export function PostGridRow({ posts, now, style, ref }: PostGridRowProps) {
   const empty = Math.max(0, GRID_COLUMNS - posts.length);
   return (
-    <View style={styles.row}>
-      {posts.map((post) => (
+    <View style={[styles.row, style]}>
+      {posts.map((post, index) => (
         <PressableScale
           key={post.id}
+          ref={index === 0 ? ref : undefined}
           onPress={() => openPost(post.id)}
           accessibilityLabel={postCellLabel(post, now)}
           testID={`artist-post-${post.id}`}
@@ -99,9 +104,13 @@ export function PostGridRow({ posts, now }: PostGridRowProps) {
 }
 
 /** A grade chegando: duas linhas de células escuras. */
-export function PostGridSkeleton() {
+export function PostGridSkeleton({ style, ref }: Pick<PostGridRowProps, 'style' | 'ref'>) {
   return (
-    <SkeletonGroup accessibilityLabel={t('artist.posts.loading')} style={styles.skeleton}>
+    <SkeletonGroup
+      ref={ref}
+      accessibilityLabel={t('artist.posts.loading')}
+      style={[styles.skeleton, style]}
+    >
       {Array.from({ length: SKELETON_ROWS }, (_, row) => (
         <View key={row} style={styles.row}>
           {Array.from({ length: GRID_COLUMNS }, (_, column) => (

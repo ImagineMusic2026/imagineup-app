@@ -32,7 +32,7 @@ export const fanClubKeys = {
   clubPosts: (clubId: string) => [...fanClubKeys.public(), 'clubPosts', clubId] as const,
   /** Todas as listas de artista: o seguir muda o "Seguindo" delas. */
   artistLists: () => [...fanClubKeys.public(), 'artist'] as const,
-  /** O card da 1d e o "Ver todos" (`GET /artists/:artistId/fan-clubs`). */
+  /** A aba "Fã-clubes" da 1d (`GET /artists/:artistId/fan-clubs`). */
   byArtist: (artistId: string) => [...fanClubKeys.artistLists(), artistId] as const,
   /** "Fã-clubes que sigo" (`GET /me/fan-club-follows`). */
   follows: () => [...fanClubKeys.public(), 'follows'] as const,

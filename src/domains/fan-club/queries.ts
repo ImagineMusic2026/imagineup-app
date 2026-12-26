@@ -102,7 +102,7 @@ import type {
 
 // As consultas e as gravações das telas do fã-clube, pelo `api.ts`: as da
 // etapa 7 de 34.14 (os Ajustes, a candidatura e o "Meu fã-clube") e as da
-// etapa 8 (a página, o seguir, a denúncia, o card da 1d, a Início e os
+// etapa 8 (a página, o seguir, a denúncia, a aba da 1d, a Início e os
 // seguidos). Toda gravação fica fora da fila e do disco: `networkMode:
 // 'always'`, sem nova tentativa automática e com a chave da tentativa (34.22,
 // etapa 6): a mesma depois de uma falha incerta, nova depois de uma recusa
@@ -616,7 +616,7 @@ export function useShareFanClub(): (club: ShareableFanClub) => void {
 // --- O que os fãs veem (etapa 8 de 34.14) -----------------------------------------
 
 /**
- * A trava do que os fãs veem (a página, o card da 1d, a Início, os seguidos e
+ * A trava do que os fãs veem (a página, a aba da 1d, a Início, os seguidos e
  * o link do fã-clube): o mesmo `GET /me/fan-club` dos Ajustes, na mesma chave
  * e fora do disco, e o `liveFanClub` da resposta. Nenhuma outra rota do
  * fã-clube sai antes de ele responder; com a `api` de antes da publicação (o
@@ -686,7 +686,7 @@ export function useFanClubPostsQuery(clubId: string, enabled: boolean) {
 }
 
 /**
- * Os fã-clubes do artista (o card da 1d e o "Ver todos"), 20 por página: os
+ * Os fã-clubes do artista (a aba "Fã-clubes" da 1d), 20 por página: os
  * destacados primeiro, depois pelos seguidores da cópia da noite. Fora do
  * disco, como a página.
  */

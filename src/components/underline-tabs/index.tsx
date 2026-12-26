@@ -198,11 +198,11 @@ function revealTab(
 }
 
 /**
- * Abas internas com sublinhado (Mural, Missões, Agenda e Ranking da 1d). O
+ * Abas internas com sublinhado (Mural, Missões, Agenda, Ranking e Fã-clubes da 1d). O
  * traço de 2 pt desliza até a aba escolhida; a linha de baixo vai de ponta a
  * ponta, então a fileira não leva margem de quem chama.
  *
- * Com a fonte grande as abas não cabem na largura da tela: a fileira rola, como
+ * Com a fonte grande (ou na tela estreita) as abas não cabem: a fileira rola, como
  * os chips, e a aba escolhida é trazida para dentro da tela.
  *
  * Cada aba tem a largura do rótulo que mostra (Sora 800 na escolhida, Manrope
@@ -273,7 +273,7 @@ export function UnderlineTabs<T extends string>({
         ref={scrollRef}
         horizontal
         showsHorizontalScrollIndicator={false}
-        // Na fonte padrão as quatro cabem: a fileira não quica à toa no iOS.
+        // Quando todas cabem, a fileira não quica à toa no iOS.
         alwaysBounceHorizontal={false}
         onLayout={handleViewportLayout}
         onScroll={handleScroll}

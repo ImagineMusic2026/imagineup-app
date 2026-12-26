@@ -1,4 +1,5 @@
 import { buildAgendaEventsFixture } from '@/domains/agenda/fixtures';
+import type { FanClubCard } from '@/domains/fan-club';
 import { buildMissionsFixture } from '@/domains/missions/fixtures';
 import { missionsOfArtist } from '@/domains/missions';
 import { buildPostsFixture } from '@/domains/posts/fixtures';
@@ -7,6 +8,7 @@ import { buildLeaderboardPageFixture } from '@/domains/ranking/fixtures';
 import {
   agendaItems,
   artistListItems,
+  fanClubItems,
   gapBetween,
   missionItems,
   muralItems,
@@ -44,18 +46,23 @@ describe('Mural', () => {
     expect(rows.map((row) => row.length)).toEqual([3, 3, 1]);
   });
 
-  it('começa pelo card de top fãs e segue com a grade', () => {
-    const items = muralItems(netto, 'ready');
+  const withFans = { topFans: true };
+  const keys = (items: readonly ArtistListItem[]) => items.map((item) => item.key);
+
+  it('começa pelos top fãs e segue com a grade', () => {
+    const items = muralItems(netto, 'ready', withFans);
     expect(types(items)).toEqual(['topFans', 'postRow', 'postRow']);
   });
 
-  it('carregando, com erro ou sem post, o card de top fãs fica e o estado vem embaixo', () => {
-    expect(muralItems([], 'loading').map((item) => item.key)).toEqual([
-      'top-fans',
-      'mural-loading',
-    ]);
-    expect(muralItems([], 'error').map((item) => item.key)).toEqual(['top-fans', 'mural-error']);
-    expect(muralItems([], 'ready').map((item) => item.key)).toEqual(['top-fans', 'mural-empty']);
+  it('carregando, com erro ou sem post, os top fãs ficam e o estado vem embaixo', () => {
+    expect(keys(muralItems([], 'loading', withFans))).toEqual(['top-fans', 'mural-loading']);
+    expect(keys(muralItems([], 'error', withFans))).toEqual(['top-fans', 'mural-error']);
+    expect(keys(muralItems([], 'ready', withFans))).toEqual(['top-fans', 'mural-empty']);
+  });
+
+  it('sem nenhum fã com pontos, os top fãs não entram', () => {
+    expect(types(muralItems(netto, 'ready', { topFans: false }))).toEqual(['postRow', 'postRow']);
+    expect(keys(muralItems([], 'ready', { topFans: false }))).toEqual(['mural-empty']);
   });
 });
 
@@ -123,9 +130,37 @@ describe('Ranking', () => {
   });
 });
 
+describe('Fã-clubes', () => {
+  const club = (id: string): FanClubCard => ({
+    id,
+    name: `Fã-clube ${id}`,
+    owner: { uid: 'u', name: 'Thalita Santos', username: 'thalitasan', photoURL: null },
+    followers: 41,
+    featured: false,
+    official: false,
+    postCount: 2,
+    isFollowing: false,
+  });
+
+  it('um cartão por fã-clube, na ordem do servidor, com 10 entre eles', () => {
+    const items = fanClubItems([club('b'), club('a')], 'ready');
+    expect(items.map((item) => item.key)).toEqual(['fan-club-b', 'fan-club-a']);
+    expect(gapBetween(items[0]!, items[1]!)).toBe('listGap');
+  });
+
+  it('carregando, com erro ou sem nenhum, só o estado', () => {
+    expect(fanClubItems([], 'loading').map((item) => item.key)).toEqual(['fanClubs-loading']);
+    expect(fanClubItems([], 'error').map((item) => item.key)).toEqual(['fanClubs-error']);
+    expect(fanClubItems([], 'ready').map((item) => item.key)).toEqual(['fanClubs-empty']);
+  });
+});
+
 describe('a lista inteira', () => {
   it('as abas vêm sempre primeiro: são o item que gruda', () => {
-    expect(artistListItems(muralItems([], 'loading'))[0]).toEqual({ type: 'tabs', key: 'tabs' });
+    expect(artistListItems(muralItems([], 'loading', { topFans: true }))[0]).toEqual({
+      type: 'tabs',
+      key: 'tabs',
+    });
   });
 
   it('os vãos seguem o desenho de cada tela de origem', () => {
@@ -135,7 +170,7 @@ describe('a lista inteira', () => {
     const fans: ArtistListItem = { type: 'topFans', key: 'top-fans' };
     const label: ArtistListItem = { type: 'month', key: 'm', label: 'Outubro' };
     expect(gapBetween(row, row)).toBe('iconLabelGap');
-    expect(gapBetween(fans, row)).toBe('cardPadding');
+    expect(gapBetween(fans, row)).toBe('xl');
     expect(gapBetween(tabs, fans)).toBeNull();
     expect(gapBetween(label, row)).toBeNull();
   });

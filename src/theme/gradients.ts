@@ -196,6 +196,22 @@ export const gradients = {
   },
 } as const;
 
+/**
+ * O brilho na cor do lugar atrás da foto de cada top fã (1d). `reach` é quanto
+ * ele passa da foto, em fração do diâmetro dela; `at` vai da borda da foto (0)
+ * até o fim do brilho (1), onde ele já sumiu (o dono recusa corte seco).
+ */
+export const halo = {
+  reach: 0.42,
+  stops: [
+    { at: 0, alpha: 0.5 },
+    { at: 0.25, alpha: 0.28 },
+    { at: 0.5, alpha: 0.12 },
+    { at: 0.75, alpha: 0.03 },
+    { at: 1, alpha: 0 },
+  ],
+} as const;
+
 /** Listras diagonais da marca, na inclinação das barras do logo. */
 export interface StripeToken {
   color: string;

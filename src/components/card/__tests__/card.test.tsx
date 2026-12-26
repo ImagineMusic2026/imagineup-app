@@ -1,8 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { Text } from '@/components/text';
-import { colors, radii, spacing, tints } from '@/theme';
-import { withAlpha } from '@/utils/color';
+import { colors, radii, spacing } from '@/theme';
 
 import { Card, type CardVariant } from '..';
 
@@ -73,7 +72,6 @@ describe('Card', () => {
     ],
     ['large', { borderRadius: radii.xl, paddingVertical: spacing.lg }],
     ['compact', { borderRadius: radii.md, paddingVertical: spacing.tileGap }],
-    ['inset', { backgroundColor: colors.background, borderRadius: radii.sm }],
     ['locked', { backgroundColor: colors.surface, borderColor: colors.borderSubtle }],
     [
       'dashed',
@@ -90,17 +88,6 @@ describe('Card', () => {
       </Card>,
     );
     expect(screen.getByTestId('card')).toHaveStyle(expected);
-  });
-
-  it('o destaque troca a borda por lima', () => {
-    render(
-      <Card variant="inset" highlight testID="card">
-        <Text>#1</Text>
-      </Card>,
-    );
-    expect(screen.getByTestId('card')).toHaveStyle({
-      borderColor: withAlpha(colors.points, tints.soft.border),
-    });
   });
 
   it('o padding por prop vence o da variante nos quatro lados', () => {

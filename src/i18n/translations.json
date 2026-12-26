@@ -260,7 +260,15 @@
       "mural": "Mural",
       "missions": "Missões",
       "agenda": "Agenda",
-      "ranking": "Ranking"
+      "ranking": "Ranking",
+      "fanClubs": "Fã-clubes"
+    },
+    "fanClubs": {
+      "loading": "Carregando os fã-clubes",
+      "emptyTitle": "Nenhum fã-clube",
+      "empty": "Os fã-clubes desta central vão aparecer aqui.",
+      "loadError": "Não deu para carregar os fã-clubes.",
+      "moreError": "Não deu para carregar mais fã-clubes."
     },
     "topFans": {
       "title": "Top fãs da temporada",
@@ -276,7 +284,8 @@
     },
     "posts": {
       "loading": "Carregando os posts",
-      "empty": "Ainda não tem post nesta central.",
+      "emptyTitle": "Nenhuma atividade",
+      "empty": "Os posts mais recentes vão aparecer aqui em breve.",
       "loadError": "Não deu para carregar os posts.",
       "moreError": "Não deu para carregar mais posts.",
       "photoLabel": "Post de {{name}}, {{time}}: {{text}}",
@@ -288,19 +297,23 @@
     },
     "missions": {
       "loading": "Carregando as missões",
-      "empty": "Nenhuma missão desta central agora.",
+      "emptyTitle": "Nenhuma missão",
+      "empty": "As missões desta central vão aparecer aqui.",
       "loadError": "Não deu para carregar as missões."
     },
     "agenda": {
       "loading": "Carregando os shows",
-      "empty": "Nenhum show desta central na agenda.",
+      "emptyTitle": "Nenhum show",
+      "empty": "Os próximos shows desta central vão aparecer aqui.",
       "loadError": "Não deu para carregar os shows.",
       "moreError": "Não deu para carregar mais shows."
     },
     "ranking": {
       "loading": "Carregando o ranking da central",
-      "empty": "Ninguém pontuou nesta central ainda.",
-      "emptyEnded": "Ninguém pontuou nesta central na temporada.",
+      "emptyTitle": "Ninguém pontuou ainda",
+      "empty": "Os fãs que pontuarem nesta central vão aparecer aqui.",
+      "emptyEndedTitle": "Ninguém pontuou",
+      "emptyEnded": "A temporada acabou sem pontos nesta central.",
       "loadError": "Não deu para carregar o ranking da central.",
       "moreError": "Não deu para carregar mais posições."
     }
@@ -1808,25 +1821,14 @@
       "cancel": "Continuar seguindo",
       "done": "Você deixou de seguir o fã-clube {{name}}."
     },
-    "artistCard": {
-      "title": "Fã-clubes",
-      "seeAll": "Ver todos",
-      "seeAllLabel": "Ver todos os fã-clubes de {{artist}}",
-      "seeAllHint": "Abre a lista dos fã-clubes do artista",
-      "rowMeta": "por {{owner}} · {{posts}} · {{followers}}",
+    "row": {
+      "meta": "por {{owner}} · {{posts}} · {{followers}}",
       "posts": "{{count}} publicações",
       "postsOne": "1 publicação",
-      "rowLabel": "{{name}}, feito por {{owner}}. {{followers}}. {{posts}}.",
+      "label": "{{name}}, feito por {{owner}}. {{followers}}. {{posts}}.",
       "featuredLabel": "Em destaque.",
       "followingLabel": "Você segue.",
-      "hint": "Abre o fã-clube",
-      "listTitle": "Fã-clubes",
-      "listSubtitle": "Os fã-clubes de {{artist}}, feitos por fãs.",
-      "listSubtitleNoName": "Os fã-clubes deste artista, feitos por fãs.",
-      "listEmpty": "Este artista ainda não tem fã-clubes.",
-      "listError": "Não deu para carregar os fã-clubes.",
-      "listMoreError": "Não deu para carregar mais fã-clubes.",
-      "listLoading": "Carregando os fã-clubes"
+      "hint": "Abre o fã-clube"
     },
     "follows": {
       "title": "Fã-clubes que sigo",

@@ -1,15 +1,20 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  fireEvent,
+  isHiddenFromAccessibility,
+  render,
+  screen,
+} from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { AccessibilityInfo, StyleSheet } from 'react-native';
 
 import type { ArtistDetails } from '@/domains/artists';
 import { buildPostsFixture } from '@/domains/posts/fixtures';
 import type { LeaderboardEntry } from '@/domains/ranking';
-import { layout } from '@/theme';
+import { colors, layout } from '@/theme';
 
 import { ArtistActions } from '../components/artist-actions';
 import { PostGridRow } from '../components/post-grid-row';
-import { TopFansCard } from '../components/top-fans-card';
+import { TopFans } from '../components/top-fans';
 
 // Os índices dos domínios puxam telas com Firebase, que o Jest não roda (ESM).
 jest.mock('firebase/app', () => ({ FirebaseError: class FirebaseError extends Error {} }));
@@ -64,10 +69,10 @@ beforeEach(() => {
   jest.spyOn(router, 'push').mockImplementation(() => undefined);
 });
 
-describe('TopFansCard', () => {
+describe('TopFans', () => {
   it('cada lugar é um elemento só, com o nome curto e os pontos por extenso', () => {
     render(
-      <TopFansCard
+      <TopFans
         entries={[entry(1), entry(2), entry(3)]}
         state="ready"
         self={self}
@@ -83,7 +88,7 @@ describe('TopFansCard', () => {
 
   it('o fã no top 3 ouve "você" no lugar do nome', () => {
     render(
-      <TopFansCard
+      <TopFans
         entries={[entry(1), entry(2, { isMe: true, displayName: null })]}
         state="ready"
         self={self}
@@ -95,7 +100,7 @@ describe('TopFansCard', () => {
 
   it('sem onOpenFan, nenhum lugar é tocável', () => {
     render(
-      <TopFansCard
+      <TopFans
         entries={[entry(1), entry(2), entry(3)]}
         state="ready"
         self={self}
@@ -108,7 +113,7 @@ describe('TopFansCard', () => {
   it('com onOpenFan, o lugar de outro fã abre o perfil dele; "você" e a vaga ficam estáticos', () => {
     const onOpenFan = jest.fn();
     render(
-      <TopFansCard
+      <TopFans
         entries={[entry(1), entry(2, { isMe: true, displayName: null })]}
         state="ready"
         self={self}
@@ -128,21 +133,66 @@ describe('TopFansCard', () => {
   });
 
   it('com menos de três fãs, os lugares que faltam ficam como vaga aberta', () => {
-    render(<TopFansCard entries={[entry(1)]} state="ready" self={self} onSeeRanking={jest.fn()} />);
+    render(<TopFans entries={[entry(1)]} state="ready" self={self} onSeeRanking={jest.fn()} />);
     expect(screen.getByLabelText('2º lugar, vaga aberta')).toBeTruthy();
     expect(screen.getByLabelText('3º lugar, vaga aberta')).toBeTruthy();
   });
 
+  it('o leitor ouve 1º, 2º e 3º, embora o 1º fique no meio da tela', () => {
+    render(
+      <TopFans
+        entries={[entry(1), entry(2), entry(3)]}
+        state="ready"
+        self={self}
+        onSeeRanking={jest.fn()}
+      />,
+    );
+    const labels = screen.getAllByLabelText(/lugar/).map((node) => node.props.accessibilityLabel);
+    expect(labels.map((label: string) => label.slice(0, 2))).toEqual(['1º', '2º', '3º']);
+  });
+
+  it('cada foto tem o anel e o brilho na cor do lugar, e só o 1º tem a coroa', () => {
+    const hidden = { includeHiddenElements: true };
+    const { rerender } = render(
+      <TopFans
+        entries={[entry(1), entry(2), entry(3)]}
+        state="ready"
+        self={self}
+        onSeeRanking={jest.fn()}
+      />,
+    );
+    const halos = [1, 2, 3].map((place) =>
+      screen.getByTestId(`artist-top-fan-${place}-halo`, hidden),
+    );
+    const colorOf = (halo: (typeof halos)[number]) =>
+      halo.findAll((node) => node.props.stopColor !== undefined)[0]?.props.stopColor;
+    expect(halos.map(colorOf)).toEqual([
+      colors.podiumGold,
+      colors.podiumSilver,
+      colors.podiumBronze,
+    ]);
+    for (const halo of halos) expect(isHiddenFromAccessibility(halo)).toBe(true);
+
+    expect(isHiddenFromAccessibility(screen.getByTestId('artist-top-fan-1-crown', hidden))).toBe(
+      true,
+    );
+    expect(screen.queryByTestId('artist-top-fan-2-crown', hidden)).toBeNull();
+    expect(screen.queryByTestId('artist-top-fan-3-crown', hidden)).toBeNull();
+
+    // Sem ninguém no 1º, nem coroa nem brilho.
+    rerender(<TopFans entries={[]} state="ready" self={self} onSeeRanking={jest.fn()} />);
+    expect(screen.queryByTestId('artist-top-fan-1-crown', hidden)).toBeNull();
+    expect(screen.queryByTestId('artist-top-fan-1-halo', hidden)).toBeNull();
+  });
+
   it('carregando, o leitor ouve que os top fãs estão chegando', () => {
-    render(<TopFansCard entries={[]} state="loading" self={self} onSeeRanking={jest.fn()} />);
+    render(<TopFans entries={[]} state="loading" self={self} onSeeRanking={jest.fn()} />);
     expect(screen.getByLabelText('Carregando os top fãs')).toBeTruthy();
   });
 
   it('"Ver ranking" tem alvo de 44 e diz o que faz', () => {
     const onSeeRanking = jest.fn();
-    render(
-      <TopFansCard entries={[entry(1)]} state="ready" self={self} onSeeRanking={onSeeRanking} />,
-    );
+    render(<TopFans entries={[entry(1)]} state="ready" self={self} onSeeRanking={onSeeRanking} />);
     const link = screen.getByLabelText('Ver o ranking da central');
     expect(StyleSheet.flatten(link.props.style).minHeight).toBeGreaterThanOrEqual(
       layout.minTouchTarget,

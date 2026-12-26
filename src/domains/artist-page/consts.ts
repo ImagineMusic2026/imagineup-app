@@ -2,11 +2,19 @@ import { layout, spacing } from '@/theme';
 
 /**
  * Abas internas da página do artista (1d). "Playlists" do protótipo virou
- * "Missões": o montador de playlist está fora do contrato.
+ * "Missões": o montador de playlist está fora do contrato. "Fã-clubes" veio
+ * depois, no lugar do card do cabeçalho (pedido do dono de 26/12/2026), e só
+ * aparece com a trava do fã-clube respondida.
  */
-export type ArtistTab = 'mural' | 'missions' | 'agenda' | 'ranking';
+export type ArtistTab = 'mural' | 'missions' | 'agenda' | 'ranking' | 'fanClubs';
 
-export const ARTIST_TABS: readonly ArtistTab[] = ['mural', 'missions', 'agenda', 'ranking'];
+export const ARTIST_TABS: readonly ArtistTab[] = [
+  'mural',
+  'missions',
+  'agenda',
+  'ranking',
+  'fanClubs',
+];
 
 /** Colunas da grade de posts (Mural). */
 export const GRID_COLUMNS = 3;

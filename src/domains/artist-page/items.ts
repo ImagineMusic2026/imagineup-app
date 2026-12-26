@@ -1,4 +1,5 @@
 import { groupUpcomingByMonth, type AgendaEvent } from '@/domains/agenda';
+import type { FanClubCard } from '@/domains/fan-club';
 import { buildMissionItems, type Mission, type MissionSection } from '@/domains/missions';
 import type { Post } from '@/domains/posts';
 import type { LeaderboardEntry } from '@/domains/ranking';
@@ -28,6 +29,7 @@ export type ArtistListItem =
   | { type: 'event'; key: string; event: AgendaEvent }
   | { type: 'season'; key: 'season' }
   | { type: 'rank'; key: string; entry: LeaderboardEntry }
+  | { type: 'fanClub'; key: string; club: FanClubCard }
   | { type: 'status'; key: string; tab: ArtistTab; status: TabStatus };
 
 export type ArtistListItemType = ArtistListItem['type'];
@@ -47,9 +49,16 @@ export function postRows(posts: readonly Post[]): Post[][] {
   return rows;
 }
 
-/** Mural: o card de top fãs e a grade de posts. */
-export function muralItems(posts: readonly Post[], load: TabLoad): ArtistListItem[] {
-  const items: ArtistListItem[] = [{ type: 'topFans', key: 'top-fans' }];
+/**
+ * Mural: os top fãs e a grade de posts. Sem nenhum fã com pontos na central (ou
+ * sem o ranking), os top fãs não entram (pedido do dono de 26/12/2026).
+ */
+export function muralItems(
+  posts: readonly Post[],
+  load: TabLoad,
+  { topFans }: { topFans: boolean },
+): ArtistListItem[] {
+  const items: ArtistListItem[] = topFans ? [{ type: 'topFans', key: 'top-fans' }] : [];
   if (load !== 'ready') return [...items, status('mural', load)];
   if (posts.length === 0) return [...items, status('mural', 'empty')];
   for (const row of postRows(posts)) {
@@ -117,6 +126,17 @@ export function rankingItems(
   ];
 }
 
+/** Os fã-clubes da central, na ordem do servidor: os destacados primeiro, depois os mais seguidos. */
+export function fanClubItems(clubs: readonly FanClubCard[], load: TabLoad): ArtistListItem[] {
+  if (load !== 'ready') return [status('fanClubs', load)];
+  if (clubs.length === 0) return [status('fanClubs', 'empty')];
+  return clubs.map((club): ArtistListItem => ({
+    type: 'fanClub',
+    key: `fan-club-${club.id}`,
+    club,
+  }));
+}
+
 /** A lista inteira: as abas e o conteúdo da escolhida. */
 export function artistListItems(content: readonly ArtistListItem[]): ArtistListItem[] {
   return [TABS_ITEM, ...content];
@@ -124,16 +144,16 @@ export function artistListItems(content: readonly ArtistListItem[]): ArtistListI
 
 /**
  * O vão entre dois itens, pelo desenho de cada tela de origem: 5 entre as
- * linhas da grade (1d), 14 do card de top fãs à grade, 10 entre cards (1g e
- * 1m). As sobrelinhas trazem o próprio respiro, e as linhas do ranking são
- * divididas por traço, sem vão.
+ * linhas da grade (1d), 24 dos top fãs à grade (soltos, sem card), 10 entre
+ * cards (1g, 1m e fã-clubes). As sobrelinhas trazem o próprio respiro, e as
+ * linhas do ranking são divididas por traço, sem vão.
  */
 export function gapBetween(leading: ArtistListItem, trailing: ArtistListItem): GapToken | null {
   if (leading.type === 'tabs') return null;
   if (trailing.type === 'missionLabel' || trailing.type === 'month') return null;
   if (leading.type === 'missionLabel' || leading.type === 'month') return null;
   if (leading.type === 'postRow' && trailing.type === 'postRow') return 'iconLabelGap';
-  if (leading.type === 'topFans') return 'cardPadding';
+  if (leading.type === 'topFans') return 'xl';
   if (
     (leading.type === 'mission' || leading.type === 'featuredMission') &&
     (trailing.type === 'mission' || trailing.type === 'featuredMission')
@@ -141,7 +161,8 @@ export function gapBetween(leading: ArtistListItem, trailing: ArtistListItem): G
     return 'listGap';
   }
   if (leading.type === 'event' && trailing.type === 'event') return 'listGap';
+  if (leading.type === 'fanClub' && trailing.type === 'fanClub') return 'listGap';
   return null;
 }
 
-export type GapToken = 'iconLabelGap' | 'cardPadding' | 'listGap';
+export type GapToken = 'iconLabelGap' | 'xl' | 'listGap';

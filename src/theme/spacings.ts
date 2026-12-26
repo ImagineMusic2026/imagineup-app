@@ -124,7 +124,7 @@ export const layout = {
   avatar: {
     // Pilha da 1l.
     xs: { size: 28, initials: 9 },
-    // Top fãs (1d), centrais (1e), comentários.
+    // Centrais (1e), comentários.
     sm: { size: 34, initials: 11 },
     // Lista e card "Você" (1f).
     md: { size: 36, initials: 12 },
@@ -137,14 +137,17 @@ export const layout = {
     podium: { size: 58, initials: 18 },
     // 1º do pódio, com anel lima de 2,5 e a coroa (eram 62).
     podiumFirst: { size: 72, initials: 22 },
+    // Top fãs da central (1d): o 2º e o 3º, e o 1º, maior, com a coroa.
+    topFan: { size: 66, initials: 20 },
+    topFanFirst: { size: 88, initials: 28 },
     // 1e, dentro do ProgressRing de 96.
     hero: { size: 84, initials: 28 },
     // A foto grande da tela "Editar perfil" e do perfil público (seção 28).
     profile: { size: 104, initials: 34 },
   },
   // Espessura do anel do avatar: 2 no gradiente da 1b, no rosa do próprio fã
-  // e na prata e no bronze do 2º e do 3º do pódio, 2,5 no ouro do 1º (1f),
-  // que fica com miolo de 67.
+  // e na prata e no bronze do 2º e do 3º do pódio e dos top fãs, 2,5 no ouro
+  // do 1º, que no pódio (1f) fica com miolo de 67.
   avatarRing: { brand: 2, self: 2, gold: 2.5, silver: 2, bronze: 2 },
   // Quanto cada avatar da pilha (1l) entra sobre o anterior.
   avatarStackOverlap: 9,

@@ -62,7 +62,6 @@ describe('BrandBars', () => {
   it.each<[NonNullable<BrandBarsProps['size']>, number[], { width: number; height: number }]>([
     ['pill', [1, 0.6, 0.3], { width: 2.5, height: 10 }],
     ['badge', [1, 0.6, 0.3], { width: 2.5, height: 9 }],
-    ['title', [1, 0.6, 0.28], { width: 4, height: 20 }],
     ['hero', [1, 0.6, 0.28], { width: 4, height: 21 }],
   ])('%s: medidas e opacidades do protótipo', (size, opacities, { width, height }) => {
     render(<BrandBars size={size} />);

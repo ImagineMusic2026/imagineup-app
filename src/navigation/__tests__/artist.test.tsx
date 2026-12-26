@@ -30,6 +30,8 @@ import {
   followFixture,
   JOIN_CENTRAL_POINTS,
 } from '@/domains/artists/fixtures';
+import { fetchArtistFanClubs, fetchMyFanClub } from '@/domains/fan-club/api';
+import { fanClubFixture } from '@/domains/fan-club/fixtures';
 import { missionKeys, missionsFixture } from '@/domains/missions';
 import { buildMissionsFixture } from '@/domains/missions/fixtures';
 import { t } from '@/i18n';
@@ -71,6 +73,17 @@ jest.mock('@/domains/artists/api', () => {
     fetchArtist: jest.fn(actual.fetchArtist),
     joinCentral: jest.fn(actual.joinCentral),
     leaveCentral: jest.fn(actual.leaveCentral),
+  };
+});
+
+// Os fã-clubes também; um teste traz a `api` de antes da publicação deles (o 404).
+jest.mock('@/domains/fan-club/api', () => {
+  const actual =
+    jest.requireActual<typeof import('@/domains/fan-club/api')>('@/domains/fan-club/api');
+  return {
+    ...actual,
+    fetchMyFanClub: jest.fn(actual.fetchMyFanClub),
+    fetchArtistFanClubs: jest.fn(actual.fetchArtistFanClubs),
   };
 });
 
@@ -127,6 +140,7 @@ const appTree = {
   'post/[postId]': label('post'),
   'sair-da-central/[artistaId]': LeaveCentralRoute,
   'fa/[fanId]': label('fan'),
+  'fa-clube/[clubeId]': label('fan-club'),
 };
 
 type Router = ReturnType<typeof renderRouter>;
@@ -171,6 +185,7 @@ beforeEach(() => {
   followFixture.reset();
   missionsFixture.reset();
   fixtureWallet.reset();
+  fanClubFixture.reset();
   client = new QueryClient({
     defaultOptions: {
       queries: { retry: false, gcTime: Infinity, networkMode: 'always' },
@@ -199,24 +214,28 @@ describe('página do artista (1d)', () => {
     expect(await screen.findByLabelText('Você está na central de Netto Brito')).toBeTruthy();
   });
 
-  it('o nome da capa vai inteiro, com o selo e as barras colados à última palavra', async () => {
+  it('o nome da capa vai inteiro, com o selo colado à última palavra e sem as barras da marca', async () => {
     await openArtist('nettobrito');
 
     const heading = screen.getByTestId('artist-heading');
     // Numa linha só quando cabe: sem a quebra forçada no primeiro espaço (pedido do dono).
     const name = within(heading).getByText(/^Netto Brito/, hidden);
     expect(name).toHaveTextContent('Netto Brito\u2060', { exact: true });
-    // O selo e as barras vão dentro do texto, depois do word joiner, que não deixa
+    // O selo vai dentro do texto, depois do word joiner, que não deixa
     // a última palavra numa linha e o selo sozinho na de baixo.
     expect(within(name).UNSAFE_getByType(VerifiedBadge)).toBeTruthy();
-    expect(within(name).UNSAFE_getByType(BrandBars)).toBeTruthy();
+    // As barras saíram a pedido do dono (26/12/2026).
+    expect(within(name).UNSAFE_queryByType(BrandBars)).toBeNull();
   });
 
-  it('as abas são Mural, Missões, Agenda e Ranking, com o Mural escolhido; Playlists não existe', async () => {
+  it('as abas são Mural, Missões, Agenda, Ranking e Fã-clubes, com o Mural escolhido; Playlists não existe', async () => {
     await openArtist('nettobrito');
 
     expect(selected('Mural')).toBe(true);
-    for (const name of ['Missões', 'Agenda', 'Ranking']) expect(selected(name)).toBe(false);
+    // A de fã-clubes entra quando a trava responde.
+    await screen.findAllByLabelText('Fã-clubes');
+    for (const name of ['Missões', 'Agenda', 'Ranking', 'Fã-clubes'])
+      expect(selected(name)).toBe(false);
     expect(screen.queryByLabelText('Playlists')).toBeNull();
     // A fileira desenhada na lista e a grudada são a mesma tablist.
     const lists = [
@@ -225,6 +244,59 @@ describe('página do artista (1d)', () => {
     ];
     expect(lists.length).toBeGreaterThan(0);
     for (const list of lists) expect(list.props.accessibilityRole).toBe('tablist');
+  });
+
+  it('a aba Fã-clubes busca a lista só quando abre, e o toque leva ao fã-clube', async () => {
+    const view = await openArtist('nettobrito');
+    await screen.findAllByLabelText('Fã-clubes');
+    // Fora da aba, nem o cartão nem o pedido.
+    expect(screen.queryByText('Netto de Coração', hidden)).toBeNull();
+    expect(fetchArtistFanClubs).not.toHaveBeenCalled();
+
+    fireEvent.press(tab('Fã-clubes'));
+
+    expect(selected('Fã-clubes')).toBe(true);
+    const club = await screen.findByLabelText(/^Netto de Coração, fã-clube oficial, feito por @/);
+    expect(fetchArtistFanClubs).toHaveBeenCalledTimes(1);
+    expect(fetchArtistFanClubs).toHaveBeenCalledWith('nettobrito', null);
+
+    fireEvent.press(club);
+    await waitFor(() => expect(view.getPathname()).toMatch(/^\/fa-clube\//));
+  });
+
+  it('sem fã-clube na central, a aba diz isso com ícone, título e mensagem', async () => {
+    await openArtist('juninhomoraes');
+    await screen.findAllByLabelText('Fã-clubes');
+
+    fireEvent.press(tab('Fã-clubes'));
+
+    expect(
+      await screen.findByLabelText(
+        'Nenhum fã-clube. Os fã-clubes desta central vão aparecer aqui.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('antes da abertura do fã-clube (o 404 da api de antes), a aba não existe', async () => {
+    jest.mocked(fetchMyFanClub).mockRejectedValueOnce(new ApiError('notFound', 'not_found', 404));
+    await openArtist('nettobrito');
+    await waitFor(() => expect(fetchMyFanClub).toHaveBeenCalled());
+    await act(async () => undefined);
+
+    expect(screen.queryByLabelText('Fã-clubes')).toBeNull();
+    expect(selected('Mural')).toBe(true);
+    expect(fetchArtistFanClubs).not.toHaveBeenCalled();
+  });
+
+  it('sem fã com pontos e sem post, o Mural mostra só o aviso, com título e mensagem lidos juntos', async () => {
+    await openArtist('rocksalles');
+
+    expect(
+      await screen.findByLabelText(
+        'Nenhuma atividade. Os posts mais recentes vão aparecer aqui em breve.',
+      ),
+    ).toBeTruthy();
+    await waitFor(() => expect(screen.queryByTestId('artist-top-fans')).toBeNull());
   });
 
   it('os top fãs são os três primeiros do ranking da temporada na central, e "Ver ranking" abre a aba Ranking', async () => {
@@ -337,8 +409,8 @@ describe('página do artista (1d)', () => {
     await openArtist('nettobrito');
 
     fireEvent.press(tab('Ranking'));
-    expect(await screen.findByLabelText(t('artist.ranking.emptyEnded'))).toBeTruthy();
-    expect(screen.queryByLabelText(t('artist.ranking.empty'))).toBeNull();
+    expect(await screen.findByText(t('artist.ranking.emptyEnded'))).toBeTruthy();
+    expect(screen.queryByText(t('artist.ranking.empty'))).toBeNull();
   });
 
   it('trocar de aba pela barra grudada leva o foco do leitor ao começo do conteúdo novo; pela da lista, não', async () => {
@@ -377,7 +449,7 @@ describe('página do artista (1d)', () => {
     expect(selected('Mural')).toBe(true);
     expect(await screen.findByTestId('artist-top-fans')).toBeTruthy();
     afterScroll();
-    expect(focused()).toEqual(['TOP FÃS DA TEMPORADA']);
+    expect(focused()).toEqual(['artist-top-fans-header-title']);
   });
 
   it('a missão de presença num show do artista troca para a Agenda da página, sem sair dela', async () => {

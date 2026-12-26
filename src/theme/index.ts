@@ -12,6 +12,7 @@ export { blur, blurFallback, opacities, textShadows, type BlurStrength } from '.
 export {
   glows,
   gradients,
+  halo,
   STRIPE_ANGLE,
   stripes,
   type GlowPreset,

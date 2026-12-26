@@ -91,7 +91,7 @@ function FollowedRow({ club }: { club: FollowedFanClub }) {
         <PressableScale
           onPress={() => router.push(fanClubHref(club.id))}
           accessibilityLabel={label}
-          accessibilityHint={t('fanClub.artistCard.hint')}
+          accessibilityHint={t('fanClub.row.hint')}
           style={stacked ? undefined : styles.main}
           testID={`followed-fan-club-open-${club.id}`}
         >

@@ -51,8 +51,6 @@ const appTree = {
   'denunciar-publicacao/[publicacaoId]': label('report-fan-club-post'),
   'deixar-de-seguir/[clubeId]': label('unfollow-fan-club'),
   '(tabs)/(perfil)/fa-clubes-que-sigo': label('followed-fan-clubs'),
-  '(tabs)/(inicio,explorar,ranking,perfil)/fa-clubes-do-artista/[artistaId]':
-    label('artist-fan-clubs'),
   'recompensa/[recompensaId]': label('reward'),
   'convite/[codigo]': label('invite'),
 };
@@ -229,16 +227,6 @@ describe('rotas do app', () => {
     expect(view.getSegments()).toEqual(['(tabs)', '(perfil)', 'fa-clubes-que-sigo']);
     act(() => testRouter.back());
     expect(view.getPathname()).toBe('/perfil');
-  });
-
-  it('a lista dos fã-clubes do artista abre na pilha de uma aba, como a central (seção 34)', () => {
-    // O grupo da aba sai dos segmentos da última navegação, que no Jest ficam
-    // de um teste para o outro: aqui, só que é uma aba.
-    const view = renderRouter(appTree, { initialUrl: '/fa-clubes-do-artista/nenho' });
-    expect(view.getByText('artist-fan-clubs')).toBeTruthy();
-    const [tabs, , ...rest] = view.getSegments();
-    expect([tabs, ...rest]).toEqual(['(tabs)', 'fa-clubes-do-artista', '[artistaId]']);
-    expect(view.getSearchParams()).toEqual({ artistaId: 'nenho' });
   });
 
   it('o detalhe do resgate abre fora das abas, como a sheet do convite', () => {
